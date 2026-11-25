@@ -67,7 +67,7 @@ The run folder sits directly under the artifact root, next to the open-data run:
       fetch --dir data/private/catalog/aci-costs-2026-11-25
     uv run --frozen --project apps/api python apps/api/scripts/build_aci_costs.py \
       build --dir data/private/catalog/aci-costs-2026-11-25 \
-      --cars data/private/catalog/open-data-2026-11-24/cars.catalog-v2.json
+      --cars data/private/catalog/open-data-2026-11-25/cars.catalog-v2.json
     uv run --frozen --project apps/api python apps/api/scripts/import_catalog_v2.py \
       --check data/private/catalog/aci-costs-2026-11-25/aci.catalog-v2.json \
       --artifact-root data/private/catalog
@@ -135,7 +135,9 @@ first draft matched a Golf eTSI 96 kW to the 150 CV row and a Puma 92 kW to the
 
 ## Measured coverage
 
-Run of 2026-11-25 on the 2026 table and the 2026-11-24 car bundle (measured):
+Run of 2026-11-25 on the 2026 table (measured). The 2026-11-24 car bundle and
+the 2026-11-25 one, which adds the transmission and the driven wheels, give the
+same counts:
 
 - 1,154 in-production rows read; 378 belong to a catalogue model.
 - 130 of 218 variants have a cost; 74 of 100 models have at least one.

@@ -24,6 +24,10 @@ went to `main` without one.
 - A daily workflow that deletes Guided Decision sessions older than 30 days.
   ([#23])
 - A secret scan with gitleaks and a dependency audit in CI. ([#23])
+- The ACI running cost per km as a stored metric, `running_cost_eur_km`, with
+  `build_aci_costs.py` and migration 0017. It reads ACI's 2026 tables and
+  matches a row to a variant by make, model name, fuel, engine size and power.
+  No read view, ranking or API response uses it yet. (2026-11-26)
 - Transmission and driven wheels in the open-data catalogue, read from the bulk
   vehicle registers of Finland (Traficom), Lithuania (Regitra) and Switzerland
   (FEDRO). The same files fill length, width, height and seats where RDW has no
