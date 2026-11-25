@@ -26,7 +26,7 @@ by the project owners:
 | --- | --- | --- |
 | EEA CO2 monitoring of new cars | **Used** | Official, free reuse with attribution, covers every car registered in Italy. |
 | RDW open data (Netherlands) | **Used** | Official, public domain, has dimensions and two-wheelers by EU type approval. |
-| Manufacturer price lists and brochures | Not used | No reuse permission found; Fiat's `robots.txt` disallows PDFs; Stellantis press terms say "not for commercial use". Using them is a legal decision for the owners. |
+| Manufacturer price lists and brochures | Not used here | No reuse permission found; Fiat's `robots.txt` disallows PDFs; Stellantis press terms say "not for commercial use". Using them is a legal decision for the owners. A private collection, stored and not ranked, is in [manufacturer-price-lists.md](manufacturer-price-lists.md). |
 | Italian price databases (for example Motornet) | Not used | Paid; needs a quote and a budget. |
 | Car2DB | Not used | Paid (95 USD seen). |
 | MotoSpecDB | **Used** for two-wheelers (since 2026-11-24) | Free, CC BY 4.0: commercial reuse allowed with attribution. Its values cite owner's manuals and are not otherwise verified, so only measured fields of an entry that fits one model are imported. |
@@ -539,12 +539,12 @@ variants and `eDatenblatt` 9, one of them shared. Thirteen of the 37 variants
 without an exact RDW match now have all four values; 24 still have none.
 
 One check against another source: the manufacturer price lists collected the
-same day. For 20 variants a price-list row of the same model and power names the
-gearbox, and for 8 it names the driven wheels. The register value is among the
-listed ones for 18 and for 7. In the other three the list names only the
-automatic or the all-wheel-drive version of that engine and leaves the other
-unnamed; the register has the manual or the front-wheel-drive one. No row
-contradicts a register.
+same day ([manufacturer-price-lists.md](manufacturer-price-lists.md)). For 21
+variants a price-list row of the same model, fuel, powertrain and power names
+the gearbox, and for 11 it names the driven wheels. The register value is among
+the listed ones for 19 and for all 11. In the other two the list names only the
+automatic version of that engine and leaves the manual one unnamed; the
+register has the manual. No row contradicts a register.
 
 Local proof on a disposable PostgreSQL 18: both bundles published on an empty
 database and a repeat returned `unchanged`. On a database that holds the second

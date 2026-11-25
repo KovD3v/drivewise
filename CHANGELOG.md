@@ -28,6 +28,10 @@ went to `main` without one.
   `build_aci_costs.py` and migration 0017. It reads ACI's 2026 tables and
   matches a row to a variant by make, model name, fuel, engine size and power.
   No read view, ranking or API response uses it yet. (2026-11-26)
+- A private collection of manufacturer price lists and its join to the car
+  variants as `list_price_eur` facts, with `check_price_lists.py` and
+  `build_price_bundle.py`. The collection stays outside Git and every source is
+  `manual_validation_only`, so no ranking reads a price. (2026-11-26)
 - Transmission and driven wheels in the open-data catalogue, read from the bulk
   vehicle registers of Finland (Traficom), Lithuania (Regitra) and Switzerland
   (FEDRO). The same files fill length, width, height and seats where RDW has no
