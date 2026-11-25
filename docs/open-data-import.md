@@ -10,8 +10,9 @@ What it cannot fill is tracked in the generated register
 
 ## Why these sources
 
-The decision came from two research rounds (11 researchers) in November 2026,
-under three constraints set by the project owners:
+The decision came from two research rounds (11 researchers) in November 2026.
+A third round on 2026-11-25 added the candidates marked "Not used yet". All
+three rounds worked under three constraints set by the project owners:
 
 1. No spending until a budget is agreed.
 2. Commercial use must stay possible, because advertising or affiliate links are
@@ -26,7 +27,28 @@ under three constraints set by the project owners:
 | Italian price databases (for example Motornet) | Not used | Paid; needs a quote and a budget. |
 | Car2DB | Not used | Paid (95 USD seen). |
 | MotoSpecDB | **Used** for two-wheelers (since 2026-11-24) | Free, CC BY 4.0: commercial reuse allowed with attribution. Its values cite owner's manuals and are not otherwise verified, so only measured fields of an entry that fits one model are imported. |
-| FEDRO (Switzerland) | Not used yet | Free with citation; a candidate for a second opinion on type-approval data. |
+| FEDRO (Switzerland), `TAS` and `eDatenblatt` files | Not used yet | Free with FEDRO cited as the source ([newsletter 1/2026](https://opendata.astra.admin.ch/ivzod/5000-Newsletter/2026_1/Newsletter_Fahrzeugdaten_1_2026_EN.pdf), written for the `TAS` files). Knows 146 of the 216 versions. Has transmission, driven axles, electric motor power and dimensions. |
+| Traficom (Finland) | Not used yet | [CC BY 4.0](https://avoindata.suomi.fi/data/fi/dataset/ajoneuvojen-avoin-data). Knows 124 of the 216 versions. Has transmission and dimensions in millimetres. No driven axles. |
+| Regitra (Lithuania) | Not used yet | [CC BY 4.0](https://data.gov.lt/datasets/1211/). Knows 154 of the 216 versions. Has transmission. Its electric power and electric range columns hold wrong values. |
+| ACI running cost per kilometre, 2026 tables | Not used yet | [CC BY 4.0](https://aci.gov.it/attivita-e-progetti/studi-e-ricerche/open-data/). 1,150 versions in production, written as free text, so the match is by name and not by approval. |
+| ACI registrations by model and engine, 2025 | Not used yet | Same licence. Ranks the 2025 Italian registrations. 15 of its first 100 models are missing from the 2024 list used here. |
+| Wikidata | Not used | CC0. Names the generation on sale for 80 of the 100 models, gives a production start year for 17, and had wrong dimensions in 4 of 10 models checked. |
+| Official fuel-consumption guides (MIMIT, IDAE, ADEME, VCA) | Not used | MIMIT is a PDF without Kia, MG and the hybrid Toyotas. IDAE forbids commercial use. The ADEME models date from 2021 and 2022. VCA has no approval number. |
+| Registers of Denmark, Estonia, Czechia, Spain and Poland | Not used | None publishes approval number, variant and version together for recent cars. The Czech file stops at February 2023. |
+| Statens vegvesen (Norway) | Not used | The bulk file is offline, and the API key needs a Norwegian electronic identity. |
+
+A third round on 2026-11-25 (8 researchers) measured the rows from FEDRO down.
+"Knows" means an exact match on approval number without revision, variant and
+version, against the 216 distinct versions of the 2026-11-24 bundle. Together
+FEDRO, Traficom and Regitra give the transmission of 185 versions and the driven
+axles of 146. They recover dimensions for 13 of the 37 versions that RDW does not
+know. The match tables and the scripts that produced them are in the git-ignored
+`data/private/catalog/source-research-2026-11-25/`.
+
+The same round read the Italian sites of 28 brands. None declares a
+machine-readable reservation against text and data mining. Most forbid
+commercial reuse in their terms of use, and five Stellantis brands disallow PDFs
+in `robots.txt`. Use of manufacturer documents stays a decision for the owners.
 
 No open source was found for Italian list prices, boot volume, width with
 mirrors or under-seat storage. Seat height and fuel tank size come only from
