@@ -24,6 +24,11 @@ went to `main` without one.
 - A daily workflow that deletes Guided Decision sessions older than 30 days.
   ([#23])
 - A secret scan with gitleaks and a dependency audit in CI. ([#23])
+- Transmission and driven wheels in the open-data catalogue, read from the bulk
+  vehicle registers of Finland (Traficom), Lithuania (Regitra) and Switzerland
+  (FEDRO). The same files fill length, width, height and seats where RDW has no
+  value. The builder keeps a count per type-approval version, never a vehicle
+  row. (2026-11-26)
 - An open-data catalogue builder, `build_open_data_catalog.py`. It reads EEA CO2
   data, RDW open data, and MotoSpecDB, and writes a Catalog v2 bundle with a gap
   register. ([#22])

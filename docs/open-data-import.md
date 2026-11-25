@@ -1,8 +1,10 @@
 # Open-data import: cars from EEA, dimensions and two-wheelers from RDW
 
 This is the zero-cost way to fill the catalog. It reads two public registries
-and one open motorcycle dataset, keeps every raw response as evidence, and builds [catalog v2](catalog-v2.md)
-bundles. It needs no account, no API key and no paid service.
+through their APIs, the bulk files of three more national registers and one open
+motorcycle dataset. It keeps every raw response, or an extract of each bulk file,
+as evidence and builds [catalog v2](catalog-v2.md) bundles. It needs no account,
+no API key and no paid service.
 
 What it cannot fill is tracked in the generated register
 [`open-data-gaps.md`](open-data-gaps.md) (machine-readable copy:
@@ -11,8 +13,9 @@ What it cannot fill is tracked in the generated register
 ## Why these sources
 
 The decision came from two research rounds (11 researchers) in November 2026.
-A third round on 2026-11-25 added the candidates marked "Not used yet". All
-three rounds worked under three constraints set by the project owners:
+A third round on 2026-11-25 added the candidates from FEDRO down; three of them
+are read since the same day. All three rounds worked under three constraints set
+by the project owners:
 
 1. No spending until a budget is agreed.
 2. Commercial use must stay possible, because advertising or affiliate links are
@@ -27,9 +30,9 @@ three rounds worked under three constraints set by the project owners:
 | Italian price databases (for example Motornet) | Not used | Paid; needs a quote and a budget. |
 | Car2DB | Not used | Paid (95 USD seen). |
 | MotoSpecDB | **Used** for two-wheelers (since 2026-11-24) | Free, CC BY 4.0: commercial reuse allowed with attribution. Its values cite owner's manuals and are not otherwise verified, so only measured fields of an entry that fits one model are imported. |
-| FEDRO (Switzerland), `TAS` and `eDatenblatt` files | Not used yet | Free with FEDRO cited as the source ([newsletter 1/2026](https://opendata.astra.admin.ch/ivzod/5000-Newsletter/2026_1/Newsletter_Fahrzeugdaten_1_2026_EN.pdf), written for the `TAS` files). Knows 146 of the 216 versions. Has transmission, driven axles, electric motor power and dimensions. |
-| Traficom (Finland) | Not used yet | [CC BY 4.0](https://avoindata.suomi.fi/data/fi/dataset/ajoneuvojen-avoin-data). Knows 124 of the 216 versions. Has transmission and dimensions in millimetres. No driven axles. |
-| Regitra (Lithuania) | Not used yet | [CC BY 4.0](https://data.gov.lt/datasets/1211/). Knows 154 of the 216 versions. Has transmission. Its electric power and electric range columns hold wrong values. |
+| FEDRO (Switzerland), `TAS` and `eDatenblatt` files | **Used** (since 2026-11-25) | Free with FEDRO cited as the source ([newsletter 1/2026](https://opendata.astra.admin.ch/ivzod/5000-Newsletter/2026_1/Newsletter_Fahrzeugdaten_1_2026_EN.pdf), written for the `TAS` files). Knows 146 of the 216 versions. Has transmission, driven axles, electric motor power and dimensions. No licence text names the `eDatenblatt` file. |
+| Traficom (Finland) | **Used** (since 2026-11-25) | [CC BY 4.0](https://avoindata.suomi.fi/data/fi/dataset/ajoneuvojen-avoin-data). Knows 124 of the 216 versions. Has transmission and dimensions in millimetres. No driven axles. |
+| Regitra (Lithuania) | **Used** (since 2026-11-25) | [CC BY 4.0](https://data.gov.lt/datasets/1211/). Knows 154 of the 216 versions. Has transmission. Its electric power and electric range columns hold wrong values, so they are not read. |
 | ACI running cost per kilometre, 2026 tables | Not used yet | [CC BY 4.0](https://aci.gov.it/attivita-e-progetti/studi-e-ricerche/open-data/). 1,150 versions in production, written as free text, so the match is by name and not by approval. |
 | ACI registrations by model and engine, 2025 | Not used yet | Same licence. Ranks the 2025 Italian registrations. 15 of its first 100 models are missing from the 2024 list used here. |
 | Wikidata | Not used | CC0. Names the generation on sale for 80 of the 100 models, gives a production start year for 17, and had wrong dimensions in 4 of 10 models checked. |
@@ -66,12 +69,27 @@ MotoSpecDB, for the few two-wheelers it describes without ambiguity.
 | Used for | Which cars sell in Italy, mass, engine power, displacement, CO2, consumption, electric range | Car length, width, height, seats and body style (sedan only); mild or full hybrid; everything for two-wheelers | Seat height, wet weight and fuel tank of two-wheelers |
 | Access rule | No robots file | `robots.txt` asks for one request per second | `robots.txt` allows the API; one request per run |
 
-All three sources stay `manual_validation_only` until a person signs their review:
-[`source-reviews/eea-co2-cars.md`](source-reviews/eea-co2-cars.md),
-[`source-reviews/rdw-open-data.md`](source-reviews/rdw-open-data.md) and
-[`source-reviews/motospecdb.md`](source-reviews/motospecdb.md). Until then
-their facts are stored and visible, but `eligible` is false and the Advisor
-ignores them.
+Three more registers are read from their bulk files. Each file has one row per
+registered vehicle, or per approved type in the `TAS` file, and is replaced in
+place by its publisher.
+
+| | Traficom | Regitra | FEDRO `eDatenblatt` | FEDRO `TAS` |
+| --- | --- | --- | --- | --- |
+| `source_key` | `traficom-open-data` | `regitra-open-data` | `astra-edatenblatt` | `astra-tas` |
+| What it is | The Finnish vehicle register | The Lithuanian vehicle register | Swiss data sheets of vehicles registered on an EU certificate of conformity | Swiss type approvals of cars |
+| Licence | [CC BY 4.0](https://avoindata.suomi.fi/data/fi/dataset/ajoneuvojen-avoin-data) | [CC BY 4.0](https://data.gov.lt/datasets/1211/) | Not written down for this file | Free with FEDRO cited as the source |
+| File | `https://opendata.traficom.fi/Content/Ajoneuvorekisteri.zip` | `https://www.regitra.lt/wp-content/uploads/failai/Atviri_TP_parko_duomenys.zip` | `https://opendata.astra.admin.ch/ivzod/3000-eDatenblatt/eDatenblatt.csv` | `https://opendata.astra.admin.ch/ivzod/4000-Typengenehmigungen_TAS/4300-Datensaetze/TAS_Automobil.csv` |
+| Used for | Transmission; length, width, height and seats where RDW has none | Transmission | Transmission, driven wheels; dimensions and seats where RDW and Traficom have none | Transmission, driven wheels |
+
+All seven sources stay `manual_validation_only` until a person signs their review:
+[`eea-co2-cars.md`](source-reviews/eea-co2-cars.md),
+[`rdw-open-data.md`](source-reviews/rdw-open-data.md),
+[`motospecdb.md`](source-reviews/motospecdb.md),
+[`traficom-open-data.md`](source-reviews/traficom-open-data.md),
+[`regitra-open-data.md`](source-reviews/regitra-open-data.md),
+[`astra-edatenblatt.md`](source-reviews/astra-edatenblatt.md) and
+[`astra-tas.md`](source-reviews/astra-tas.md). Until then their facts are stored
+and visible, but `eligible` is false and the Advisor ignores them.
 
 The EEA year is fixed to 2024 because it is the latest year with final data
 (1,555,580 Italian records). The 2025 data is provisional.
@@ -87,7 +105,8 @@ so never rename a run folder after its bundle is published.
 ROOT=data/private/catalog
 RUN=$ROOT/open-data-2026-11-23
 
-# 1. Download. About 800 requests, 14 minutes. Safe to repeat: it resumes.
+# 1. Download. About 800 requests, then the four bulk files (1.6 GB).
+#    Safe to repeat: it resumes. --no-bulk skips the bulk files.
 uv run --frozen --project apps/api python apps/api/scripts/build_open_data_catalog.py \
   fetch --run-dir "$RUN"
 
@@ -110,12 +129,22 @@ The run directory holds:
 
 | File | Content |
 | --- | --- |
-| `artifacts/` | Every raw response, unchanged |
-| `manifest.json` | For each response: URL, retrieval time, SHA-256 |
+| `artifacts/` | Every raw response, unchanged, and one extract per bulk file |
+| `manifest.json` | For each response or extract: URL, retrieval time, SHA-256 |
+| `bulk/` | The downloaded bulk files. A cache: delete it after the fetch, or point `--bulk-dir` elsewhere |
 | `cars.catalog-v2.json` | The car bundle |
 | `two-wheelers.catalog-v2.json` | The motorcycle and scooter bundle |
 | `report.json` | Per model: registrations, chosen versions, gaps |
 | `open-data-gaps.md`, `.json` | The gap register for this run |
+
+A bulk file is too large to keep as evidence and holds one row per vehicle. The
+run keeps an extract instead (`artifacts/<register>/versions-<hash>.json`): for
+each type-approval version the run asks about and each make spelling, how many
+rows hold each value of the columns read. The extract also records the file's
+URL, size, SHA-256, `Last-Modified` date and retrieval time, and the number of
+rows read. Nothing that identifies one vehicle is stored. A run fetched with
+`--no-bulk` still builds; the fields the registers decide stay empty with the
+reason `registries_not_fetched`.
 
 `fetch` is the only step that uses the network. `build` reads only the run
 directory and checks each file against its hash, so the same run directory always
@@ -178,7 +207,7 @@ at twice the engine power. The rule is the same for both sources:
    (`too_many_values`).
 
 Every published value gets one `verified` decision with `actor_kind: rule`,
-`actor_id: open-data-builder` and `policy_version: open-data-v1`.
+`actor_id: open-data-builder` and `policy_version: open-data-v2`.
 
 | Metric | Source field | Notes |
 | --- | --- | --- |
@@ -191,6 +220,7 @@ Every published value gets one `verified` decision with `actor_kind: rule`,
 | `electric_range_km` | EEA `Zr` | Electric cars only |
 | `length_mm`, `body_width_mm`, `height_mm` | RDW `lengte`, `breedte`, `hoogte_voertuig` | Whole centimetres, multiplied by 10; the raw value and unit are kept |
 | `seats` | RDW `aantal_zitplaatsen` | |
+| The same four, where RDW has no value | Traficom `ajonKokPituus`, `ajonLeveys`, `ajonKorkeus`, `istumapaikkojenLkm`, then `eDatenblatt` `5. Length`, `6. Width`, `7. Height`, `42. NrOfSeatingPositions` | Millimetres. The first register that settles the value supplies it |
 
 CO2 and fuel consumption of plug-in hybrids use `cycle: weighted_combined` and
 `battery_condition: weighted`: their values (16 to 43 g/km) are the weighted ones.
@@ -203,6 +233,46 @@ centimetre. The other models are **not** checked against manufacturer documents.
 RDW values are used only when RDW has registrations of the **same** approval
 number, variant and version, under the same make. A match on the approval number
 alone is not enough, because one approval covers several bodies and engines.
+
+### Transmission and driven wheels
+
+Neither EEA nor RDW names the gearbox or the driven wheels. The bulk registers
+do, as codes. Both are identity fields of a variant, not facts with a decision.
+
+A register is asked about every candidate version of every kept powertrain, and
+it answers for a variant only with rows of the **same** approval number, variant
+and version under the same make. The approval number is compared in lower case,
+without its revision, without amending acts and without leading zeros. A make
+matches after the usual normalisation; the builder also accepts the spellings it
+found on most rows of one make ("Volkswagen, VW", "VW", "MG, Roewe"). Rows under
+any other make are left out.
+
+| Field | Register column | Reads as |
+| --- | --- | --- |
+| Transmission | Traficom `vaihteisto` | 1 manual; 2, 3 and 5 automatic |
+| | Regitra `PAVARU_DEZES_TIPAS` | `MCHNCT` manual; `ATMTCT` and `CVT` automatic; `NTST` is "not stated" |
+| | `eDatenblatt` `28. GearboxTypeCode` | `M` manual; `A` and `C` automatic |
+| | `TAS` `gearboxEmissions1..4.chGearboxType` | `m6` manual; `a8`, `m7a` (automated manual) and `s` (stepless) automatic |
+| Driven wheels | `eDatenblatt` `N2 Antri`, `TAS` `driveType` | `V` front, `H` rear, `A` all |
+
+Inside one register the rule is the one used for numbers: a code held by fewer
+than 2% of the filled rows is an entry error. Then:
+
+- a code the table does not explain decides nothing (`registry_code_unexplained`).
+  That is Finland's 4 ("manual or automatic"), 6 ("variable ratio") and `Y`
+  ("other"), its 8 and 9, which its code list of 2014 does not contain, and the
+  Swiss `F` and `O`, which no list read explains;
+- two meanings left in one register decide nothing (`registry_codes_disagree`).
+  That is a version sold with both gearboxes;
+- registers that state a value must agree, or the field stays empty
+  (`registries_disagree`). A register that knows the version but states nothing
+  usable does not block another that does.
+
+Every register that states the chosen value is cited as evidence of the variant.
+
+A published variant keeps its identity. A later run that could add the
+transmission to a variant already published without one leaves it as it is and
+lists it in `report.json` under `update.identity_differs`.
 
 ### Mild or full hybrid
 
@@ -244,8 +314,10 @@ the two kinds (a mild Mercedes GLC has 10.0 kW, a full Hyundai Kona 10.1 kW).
   gives one number without naming the fuel, so neither is published.
 - **Plug-in electric consumption and range.** EEA does not say whether they are
   weighted or pure-electric values.
-- **Trim, transmission, drivetrain, generation, model year.** Neither source
-  names them.
+- **Trim, generation, model year.** No source names them.
+- **Transmission and driven wheels without an exact register match.** See
+  "Transmission and driven wheels". The driven wheels come only from the two
+  Swiss files.
 - **Body style, except sedan.** See below.
 
 ### Body style
@@ -430,6 +502,59 @@ the 100 models; the imported versions themselves are 26.7% of them.
 Local proof on a disposable PostgreSQL 18: `--check`, `--stage` and `--publish`
 succeeded for both bundles, and a second `--publish` returned `unchanged`.
 
+## Third run: 2026-11-25
+
+The EEA API was still down, so the run folder `open-data-2026-11-25` started as a
+copy of the second run. The builder fetched 136 RDW responses (the hybrid queries
+changed after the second run) and the four bulk files:
+
+| File | Snapshot | Size | Rows read |
+| --- | --- | --- | --- |
+| Traficom | 2026-09-30 | 206 MB zipped, 956 MB unpacked | 5,260,993 |
+| Regitra | modified 2026-10-21 | 168 MB zipped, 961 MB unpacked | 2,502,084 |
+| FEDRO `eDatenblatt` | modified 2026-11-04 | 871 MB | 631,129 |
+| FEDRO `TAS` | modified 2026-10-29 | 355 MB | 211,789 |
+
+The registers were asked about 526 versions: every candidate version of every
+kept powertrain. The bundle was built with the earlier name table, as the second
+run was, and without `--previous`.
+
+| | Second run | Third run |
+| --- | --- | --- |
+| Car variants with a transmission | 0 of 218 | 180 (135 automatic, 45 manual) |
+| Car variants with the driven wheels | 0 of 218 | 156 (126 front, 26 all, 4 rear) |
+| Car variants with length, width, height and seats | 180 | 194 |
+| Car values | 1,760 | 1,814, none revised |
+
+Of the 218 variants, 186 have their exact version in at least one register:
+Regitra knows 154, `eDatenblatt` 127, Traficom 124 and `TAS` 56. Six of the 186
+have no transmission: two versions are registered with both gearboxes (Renault
+Captur LPG, Kia Sportage diesel hybrid), two have an empty field (Hyundai i20,
+Opel Mokka) and two electric cars have a code no list explains (Volvo EX30, Dacia
+Spring). The driven wheels are known for the 156 variants the Swiss files hold.
+No two registers disagreed on any variant.
+
+The 54 new values are dimensions and seats of 14 variants: Traficom supplies 6
+variants and `eDatenblatt` 9, one of them shared. Thirteen of the 37 variants
+without an exact RDW match now have all four values; 24 still have none.
+
+One check against another source: the manufacturer price lists collected the
+same day. For 20 variants a price-list row of the same model and power names the
+gearbox, and for 8 it names the driven wheels. The register value is among the
+listed ones for 18 and for 7. In the other three the list names only the
+automatic or the all-wheel-drive version of that engine and leaves the other
+unnamed; the register has the manual or the front-wheel-drive one. No row
+contradicts a register.
+
+Local proof on a disposable PostgreSQL 18: both bundles published on an empty
+database and a repeat returned `unchanged`. On a database that holds the second
+run, the same car bundle is refused (`UniqueViolation`, nothing published),
+because a published identity does not change. A build with
+`--previous open-data-2026-11-24` publishes there: it adds the 54 values and
+lists 182 variants under `update.identity_differs`, without a transmission.
+Production holds no publication yet, so the bundle built without `--previous` is
+the one to publish first.
+
 ## Second run: 2026-11-24
 
 The EEA API did not answer on 2026-11-24 (one try, timed out). The run folder
@@ -540,6 +665,11 @@ What to change for each kind of update:
   data, and review the unmapped names. A model whose best-selling version changed
   gets a new variant key; the old variant stays published.
 - **More models.** Raise `TOP_FAMILIES`, or add rules to the name table.
+- **Newer bulk files.** Nothing to change: each fetch downloads the files as
+  they are that day, and the extract records which snapshot it read. A layout
+  change (a renamed column) stops the fetch.
+- **A new make spelling.** Add it to `REGISTRY_MAKES` only when it is on most rows
+  of one make in a file you read.
 - **More two-wheelers.** Add entries to the two-wheeler table. Check the exact RDW
   name and displacement first, because one name can cover a 50 cc and a 125 cc.
 - **A changed rule.** Bump `VERSION`. It is part of every evidence ID, so the

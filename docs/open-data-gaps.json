@@ -1,6 +1,6 @@
 {
- "version": "open-data-v1",
- "data_retrieved_at": "2026-11-24T17:33:10+00:00",
+ "version": "open-data-v2",
+ "data_retrieved_at": "2026-11-25T23:01:53+00:00",
  "scope": {
   "market": "IT",
   "eea_year": 2024,
@@ -20,6 +20,11 @@
    "responses": 1
   },
   {
+   "host": "opendata.astra.admin.ch",
+   "date": "2026-11-25",
+   "responses": 2
+  },
+  {
    "host": "opendata.rdw.nl",
    "date": "2026-11-23",
    "responses": 517
@@ -28,6 +33,21 @@
    "host": "opendata.rdw.nl",
    "date": "2026-11-24",
    "responses": 179
+  },
+  {
+   "host": "opendata.rdw.nl",
+   "date": "2026-11-25",
+   "responses": 136
+  },
+  {
+   "host": "opendata.traficom.fi",
+   "date": "2026-11-25",
+   "responses": 1
+  },
+  {
+   "host": "www.regitra.lt",
+   "date": "2026-11-25",
+   "responses": 1
   }
  ],
  "coverage": {
@@ -35,17 +55,19 @@
    "variants": 218,
    "vehicles": 100,
    "body_style": 1,
-   "body_width_mm": 181,
+   "transmission": 180,
+   "drivetrain": 156,
+   "body_width_mm": 194,
    "co2_g_km": 203,
    "electric_consumption_kwh_100km": 13,
    "electric_range_km": 13,
    "engine_displacement_cc": 205,
    "engine_power_kw": 205,
-   "height_mm": 180,
-   "length_mm": 180,
+   "height_mm": 194,
+   "length_mm": 194,
    "liquid_consumption_l_100km": 181,
    "mass_kg (mass_in_running_order)": 218,
-   "seats": 181
+   "seats": 194
   },
   "two_wheelers": {
    "variants": 20,
@@ -84,9 +106,9 @@
   },
   {
    "applies_to": "car",
-   "field": "trim, transmission, drivetrain",
+   "field": "trim",
    "reason": "not_in_source",
-   "detail": "EEA and RDW do not name them."
+   "detail": "No registry names it."
   },
   {
    "applies_to": "car",
@@ -146,7 +168,7 @@
    "applies_to": "all",
    "field": "attribution",
    "reason": "no_ui_location",
-   "detail": "The EEA and MotoSpecDB terms need a visible credit in the product."
+   "detail": "The EEA, Traficom, Regitra, FEDRO and MotoSpecDB terms need a visible credit in the product."
   }
  ],
  "summary": [
@@ -172,13 +194,19 @@
    "applies_to": "car",
    "field": "body_width_mm",
    "reason": "rdw_no_exact_version",
-   "count": 37
+   "count": 24
   },
   {
    "applies_to": "car",
    "field": "co2_g_km",
    "reason": "bifuel_value_ambiguous",
    "count": 15
+  },
+  {
+   "applies_to": "car",
+   "field": "drivetrain",
+   "reason": "no_registry_version",
+   "count": 62
   },
   {
    "applies_to": "car",
@@ -201,26 +229,14 @@
   {
    "applies_to": "car",
    "field": "height_mm",
-   "reason": "rdw_field_empty",
-   "count": 1
-  },
-  {
-   "applies_to": "car",
-   "field": "height_mm",
    "reason": "rdw_no_exact_version",
-   "count": 37
-  },
-  {
-   "applies_to": "car",
-   "field": "length_mm",
-   "reason": "rdw_field_empty",
-   "count": 1
+   "count": 24
   },
   {
    "applies_to": "car",
    "field": "length_mm",
    "reason": "rdw_no_exact_version",
-   "count": 37
+   "count": 24
   },
   {
    "applies_to": "car",
@@ -262,13 +278,37 @@
    "applies_to": "car",
    "field": "seats",
    "reason": "rdw_no_exact_version",
-   "count": 37
+   "count": 24
   },
   {
    "applies_to": "car",
    "field": "system_power_kw",
    "reason": "bev_power_definition_unknown",
    "count": 13
+  },
+  {
+   "applies_to": "car",
+   "field": "transmission",
+   "reason": "no_registry_version",
+   "count": 32
+  },
+  {
+   "applies_to": "car",
+   "field": "transmission",
+   "reason": "registry_code_unexplained",
+   "count": 2
+  },
+  {
+   "applies_to": "car",
+   "field": "transmission",
+   "reason": "registry_codes_disagree",
+   "count": 2
+  },
+  {
+   "applies_to": "car",
+   "field": "transmission",
+   "reason": "registry_field_empty",
+   "count": 2
   },
   {
    "applies_to": "car",
@@ -365,10 +405,31 @@
   },
   {
    "type": "car",
+   "model": "Dacia Sandero",
+   "variant": "petrol (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
    "model": "Jeep Avenger",
    "variant": null,
    "field": "body_style",
    "reason": "rdw_body_code_not_catalogue"
+  },
+  {
+   "type": "car",
+   "model": "Jeep Avenger",
+   "variant": "petrol (M)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Jeep Avenger",
+   "variant": "petrol (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
   },
   {
    "type": "car",
@@ -387,9 +448,30 @@
   {
    "type": "car",
    "model": "Citroën C3",
+   "variant": "petrol (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Citroën C3",
    "variant": "diesel (M)",
    "field": "variant",
    "reason": "version_covers_small_share"
+  },
+  {
+   "type": "car",
+   "model": "Citroën C3",
+   "variant": "diesel (M)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Citroën C3",
+   "variant": "diesel (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
   },
   {
    "type": "car",
@@ -432,6 +514,48 @@
    "variant": "lpg (B)",
    "field": "liquid_consumption_l_100km",
    "reason": "bifuel_value_ambiguous"
+  },
+  {
+   "type": "car",
+   "model": "Renault Clio",
+   "variant": "lpg (B)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Renault Clio",
+   "variant": "lpg (B)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Renault Clio",
+   "variant": "petrol (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Renault Clio",
+   "variant": "petrol (H)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Renault Clio",
+   "variant": "diesel (M)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Renault Clio",
+   "variant": "diesel (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
   },
   {
    "type": "car",
@@ -478,6 +602,20 @@
   {
    "type": "car",
    "model": "Lancia Ypsilon",
+   "variant": "petrol (H)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Lancia Ypsilon",
+   "variant": "petrol (H)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Lancia Ypsilon",
    "variant": "lpg (B)",
    "field": "co2_g_km",
    "reason": "bifuel_value_ambiguous"
@@ -516,6 +654,20 @@
    "variant": "lpg (B)",
    "field": "seats",
    "reason": "rdw_no_exact_version"
+  },
+  {
+   "type": "car",
+   "model": "Lancia Ypsilon",
+   "variant": "lpg (B)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Lancia Ypsilon",
+   "variant": "lpg (B)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
   },
   {
    "type": "car",
@@ -565,6 +717,27 @@
    "variant": "lpg (B)",
    "field": "liquid_consumption_l_100km",
    "reason": "bifuel_value_ambiguous"
+  },
+  {
+   "type": "car",
+   "model": "Renault Captur",
+   "variant": "lpg (B)",
+   "field": "transmission",
+   "reason": "registry_codes_disagree"
+  },
+  {
+   "type": "car",
+   "model": "Renault Captur",
+   "variant": "lpg (B)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Renault Captur",
+   "variant": "petrol (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
   },
   {
    "type": "car",
@@ -639,6 +812,13 @@
   {
    "type": "car",
    "model": "Dacia Duster",
+   "variant": "lpg (B)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Dacia Duster",
    "variant": "diesel (M)",
    "field": "length_mm",
    "reason": "rdw_no_exact_version"
@@ -663,6 +843,20 @@
    "variant": "diesel (M)",
    "field": "seats",
    "reason": "rdw_no_exact_version"
+  },
+  {
+   "type": "car",
+   "model": "Dacia Duster",
+   "variant": "diesel (M)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Dacia Duster",
+   "variant": "diesel (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
   },
   {
    "type": "car",
@@ -737,6 +931,27 @@
   {
    "type": "car",
    "model": "Kia Sportage",
+   "variant": "diesel (H)",
+   "field": "transmission",
+   "reason": "registry_codes_disagree"
+  },
+  {
+   "type": "car",
+   "model": "Kia Sportage",
+   "variant": "diesel (H)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Kia Sportage",
+   "variant": "petrol (H)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Kia Sportage",
    "variant": "lpg (B)",
    "field": "co2_g_km",
    "reason": "bifuel_value_ambiguous"
@@ -747,6 +962,13 @@
    "variant": "lpg (B)",
    "field": "liquid_consumption_l_100km",
    "reason": "bifuel_value_ambiguous"
+  },
+  {
+   "type": "car",
+   "model": "Kia Sportage",
+   "variant": "lpg (B)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
   },
   {
    "type": "car",
@@ -856,6 +1078,20 @@
   {
    "type": "car",
    "model": "Fiat 500",
+   "variant": "petrol (H)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Fiat 500",
+   "variant": "petrol (H)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Fiat 500",
    "variant": "electric (E)",
    "field": "system_power_kw",
    "reason": "bev_power_definition_unknown"
@@ -960,6 +1196,20 @@
   },
   {
    "type": "car",
+   "model": "Hyundai i10",
+   "variant": "lpg (B)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Hyundai i10",
+   "variant": "lpg (B)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
    "model": "Jeep Compass",
    "variant": null,
    "field": "body_style",
@@ -992,6 +1242,20 @@
    "variant": "diesel (M)",
    "field": "seats",
    "reason": "rdw_no_exact_version"
+  },
+  {
+   "type": "car",
+   "model": "Jeep Compass",
+   "variant": "diesel (M)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Jeep Compass",
+   "variant": "diesel (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
   },
   {
    "type": "car",
@@ -1087,34 +1351,6 @@
   {
    "type": "car",
    "model": "Mercedes-Benz GLA",
-   "variant": "diesel (M)",
-   "field": "length_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Mercedes-Benz GLA",
-   "variant": "diesel (M)",
-   "field": "body_width_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Mercedes-Benz GLA",
-   "variant": "diesel (M)",
-   "field": "height_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Mercedes-Benz GLA",
-   "variant": "diesel (M)",
-   "field": "seats",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Mercedes-Benz GLA",
    "variant": "petrol/electric (P)",
    "field": "electric_consumption_kwh_100km",
    "reason": "phev_electric_definition_unknown"
@@ -1178,6 +1414,20 @@
   {
    "type": "car",
    "model": "Jeep Renegade",
+   "variant": "diesel (M)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Jeep Renegade",
+   "variant": "diesel (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Jeep Renegade",
    "variant": "petrol/electric (P)",
    "field": "electric_consumption_kwh_100km",
    "reason": "phev_electric_definition_unknown"
@@ -1219,6 +1469,20 @@
   },
   {
    "type": "car",
+   "model": "Jeep Renegade",
+   "variant": "petrol (M)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Jeep Renegade",
+   "variant": "petrol (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
    "model": "Ford Kuga",
    "variant": null,
    "field": "body_style",
@@ -1228,15 +1492,8 @@
    "type": "car",
    "model": "Ford Kuga",
    "variant": "diesel (M)",
-   "field": "length_mm",
-   "reason": "rdw_field_empty"
-  },
-  {
-   "type": "car",
-   "model": "Ford Kuga",
-   "variant": "diesel (M)",
-   "field": "height_mm",
-   "reason": "rdw_field_empty"
+   "field": "drivetrain",
+   "reason": "no_registry_version"
   },
   {
    "type": "car",
@@ -1293,6 +1550,13 @@
    "variant": null,
    "field": "body_style",
    "reason": "rdw_body_code_not_catalogue"
+  },
+  {
+   "type": "car",
+   "model": "Hyundai Tucson",
+   "variant": "diesel (H)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
   },
   {
    "type": "car",
@@ -1402,6 +1666,20 @@
   {
    "type": "car",
    "model": "Fiat 500X",
+   "variant": "diesel (M)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Fiat 500X",
+   "variant": "diesel (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Fiat 500X",
    "variant": "petrol (M)",
    "field": "powertrain",
    "reason": "below_share_threshold"
@@ -1478,34 +1756,6 @@
   },
   {
    "type": "car",
-   "model": "Cupra Formentor",
-   "variant": "diesel (M)",
-   "field": "length_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Cupra Formentor",
-   "variant": "diesel (M)",
-   "field": "body_width_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Cupra Formentor",
-   "variant": "diesel (M)",
-   "field": "height_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Cupra Formentor",
-   "variant": "diesel (M)",
-   "field": "seats",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
    "model": "Škoda Fabia",
    "variant": null,
    "field": "body_style",
@@ -1517,6 +1767,20 @@
    "variant": null,
    "field": "body_style",
    "reason": "rdw_body_code_not_catalogue"
+  },
+  {
+   "type": "car",
+   "model": "Suzuki Ignis",
+   "variant": "petrol (H)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Suzuki Ignis",
+   "variant": "petrol (H)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
   },
   {
    "type": "car",
@@ -1535,6 +1799,27 @@
   {
    "type": "car",
    "model": "Hyundai i20",
+   "variant": "petrol (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Hyundai i20",
+   "variant": "petrol (H)",
+   "field": "transmission",
+   "reason": "registry_field_empty"
+  },
+  {
+   "type": "car",
+   "model": "Hyundai i20",
+   "variant": "petrol (H)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Hyundai i20",
    "variant": "lpg (B)",
    "field": "co2_g_km",
    "reason": "bifuel_value_ambiguous"
@@ -1573,6 +1858,20 @@
    "variant": "lpg (B)",
    "field": "seats",
    "reason": "rdw_no_exact_version"
+  },
+  {
+   "type": "car",
+   "model": "Hyundai i20",
+   "variant": "lpg (B)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Hyundai i20",
+   "variant": "lpg (B)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
   },
   {
    "type": "car",
@@ -1626,6 +1925,20 @@
   {
    "type": "car",
    "model": "DR 5.0",
+   "variant": "lpg (B)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "DR 5.0",
+   "variant": "lpg (B)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "DR 5.0",
    "variant": "petrol (M)",
    "field": "length_mm",
    "reason": "rdw_no_exact_version"
@@ -1650,6 +1963,20 @@
    "variant": "petrol (M)",
    "field": "seats",
    "reason": "rdw_no_exact_version"
+  },
+  {
+   "type": "car",
+   "model": "DR 5.0",
+   "variant": "petrol (M)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "DR 5.0",
+   "variant": "petrol (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
   },
   {
    "type": "car",
@@ -1692,6 +2019,20 @@
    "variant": "diesel (M)",
    "field": "seats",
    "reason": "rdw_no_exact_version"
+  },
+  {
+   "type": "car",
+   "model": "Audi Q3 Sportback",
+   "variant": "diesel (M)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Audi Q3 Sportback",
+   "variant": "diesel (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
   },
   {
    "type": "car",
@@ -1808,6 +2149,20 @@
   {
    "type": "car",
    "model": "Opel Mokka",
+   "variant": "petrol (M)",
+   "field": "transmission",
+   "reason": "registry_field_empty"
+  },
+  {
+   "type": "car",
+   "model": "Opel Mokka",
+   "variant": "petrol (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Opel Mokka",
    "variant": "diesel (M)",
    "field": "powertrain",
    "reason": "below_share_threshold"
@@ -1864,6 +2219,13 @@
   {
    "type": "car",
    "model": "Mercedes-Benz GLC",
+   "variant": "diesel/electric (P)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Mercedes-Benz GLC",
    "variant": "petrol (H)",
    "field": "powertrain",
    "reason": "below_share_threshold"
@@ -1895,6 +2257,13 @@
    "variant": null,
    "field": "body_style",
    "reason": "rdw_body_code_not_catalogue"
+  },
+  {
+   "type": "car",
+   "model": "Volvo XC40",
+   "variant": "petrol (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
   },
   {
    "type": "car",
@@ -1934,34 +2303,6 @@
   {
    "type": "car",
    "model": "BMW Serie 1",
-   "variant": "diesel (M)",
-   "field": "length_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "BMW Serie 1",
-   "variant": "diesel (M)",
-   "field": "body_width_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "BMW Serie 1",
-   "variant": "diesel (M)",
-   "field": "height_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "BMW Serie 1",
-   "variant": "diesel (M)",
-   "field": "seats",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "BMW Serie 1",
    "variant": "petrol (M)",
    "field": "variant",
    "reason": "version_covers_small_share"
@@ -2004,6 +2345,20 @@
   {
    "type": "car",
    "model": "Audi Q2",
+   "variant": "diesel (M)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Audi Q2",
+   "variant": "diesel (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Audi Q2",
    "variant": "petrol (M)",
    "field": "variant",
    "reason": "version_covers_small_share"
@@ -2042,6 +2397,13 @@
    "variant": "diesel (M)",
    "field": "seats",
    "reason": "rdw_no_exact_version"
+  },
+  {
+   "type": "car",
+   "model": "Audi Q3",
+   "variant": "diesel (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
   },
   {
    "type": "car",
@@ -2151,6 +2513,20 @@
   {
    "type": "car",
    "model": "Fiat Tipo",
+   "variant": "diesel (M)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Fiat Tipo",
+   "variant": "diesel (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Fiat Tipo",
    "variant": "petrol (H)",
    "field": "variant",
    "reason": "version_covers_small_share"
@@ -2168,6 +2544,13 @@
    "variant": null,
    "field": "body_style",
    "reason": "rdw_body_code_not_catalogue"
+  },
+  {
+   "type": "car",
+   "model": "Renault Austral",
+   "variant": "petrol (H)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
   },
   {
    "type": "car",
@@ -2196,6 +2579,20 @@
    "variant": null,
    "field": "body_style",
    "reason": "rdw_body_code_not_catalogue"
+  },
+  {
+   "type": "car",
+   "model": "Fiat 600",
+   "variant": "petrol (H)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Fiat 600",
+   "variant": "petrol (H)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
   },
   {
    "type": "car",
@@ -2271,34 +2668,6 @@
    "type": "car",
    "model": "Audi A4",
    "variant": "diesel (H)",
-   "field": "length_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Audi A4",
-   "variant": "diesel (H)",
-   "field": "body_width_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Audi A4",
-   "variant": "diesel (H)",
-   "field": "height_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Audi A4",
-   "variant": "diesel (H)",
-   "field": "seats",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Audi A4",
-   "variant": "diesel (H)",
    "field": "powertrain_type",
    "reason": "hybrid_type_unknown"
   },
@@ -2308,6 +2677,20 @@
    "variant": "petrol (H)",
    "field": "variant",
    "reason": "version_covers_small_share"
+  },
+  {
+   "type": "car",
+   "model": "Audi A4",
+   "variant": "petrol (H)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Audi A4",
+   "variant": "petrol (H)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
   },
   {
    "type": "car",
@@ -2332,6 +2715,20 @@
   },
   {
    "type": "car",
+   "model": "Dacia Jogger",
+   "variant": "lpg (B)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Dacia Jogger",
+   "variant": "petrol (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
    "model": "Hyundai Kona",
    "variant": null,
    "field": "body_style",
@@ -2343,6 +2740,13 @@
    "variant": null,
    "field": "generation",
    "reason": "several_type_approvals"
+  },
+  {
+   "type": "car",
+   "model": "Hyundai Kona",
+   "variant": "petrol (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
   },
   {
    "type": "car",
@@ -2423,6 +2827,20 @@
   },
   {
    "type": "car",
+   "model": "Seat Arona",
+   "variant": "petrol (M)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Seat Arona",
+   "variant": "petrol (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
    "model": "Mini Cooper",
    "variant": null,
    "field": "body_style",
@@ -2447,62 +2865,6 @@
    "model": "BMW X2",
    "variant": null,
    "field": "body_style",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "BMW X2",
-   "variant": "diesel (M)",
-   "field": "length_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "BMW X2",
-   "variant": "diesel (M)",
-   "field": "body_width_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "BMW X2",
-   "variant": "diesel (M)",
-   "field": "height_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "BMW X2",
-   "variant": "diesel (M)",
-   "field": "seats",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "BMW X2",
-   "variant": "diesel (H)",
-   "field": "length_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "BMW X2",
-   "variant": "diesel (H)",
-   "field": "body_width_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "BMW X2",
-   "variant": "diesel (H)",
-   "field": "height_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "BMW X2",
-   "variant": "diesel (H)",
-   "field": "seats",
    "reason": "rdw_no_exact_version"
   },
   {
@@ -2602,6 +2964,27 @@
    "variant": "diesel (H)",
    "field": "powertrain_type",
    "reason": "hybrid_type_unknown"
+  },
+  {
+   "type": "car",
+   "model": "Mini Countryman",
+   "variant": "diesel (H)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Mini Countryman",
+   "variant": "diesel (H)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Mini Countryman",
+   "variant": "petrol (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
   },
   {
    "type": "car",
@@ -2676,34 +3059,6 @@
   {
    "type": "car",
    "model": "Citroën C4",
-   "variant": "diesel (M)",
-   "field": "length_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Citroën C4",
-   "variant": "diesel (M)",
-   "field": "body_width_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Citroën C4",
-   "variant": "diesel (M)",
-   "field": "height_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Citroën C4",
-   "variant": "diesel (M)",
-   "field": "seats",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Citroën C4",
    "variant": "electric (E)",
    "field": "system_power_kw",
    "reason": "bev_power_definition_unknown"
@@ -2732,6 +3087,13 @@
   {
    "type": "car",
    "model": "Škoda Karoq",
+   "variant": "diesel (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Škoda Karoq",
    "variant": "petrol (M)",
    "field": "variant",
    "reason": "version_covers_small_share"
@@ -2741,34 +3103,6 @@
    "model": "Mercedes-Benz Classe A",
    "variant": null,
    "field": "body_style",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Mercedes-Benz Classe A",
-   "variant": "diesel (M)",
-   "field": "length_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Mercedes-Benz Classe A",
-   "variant": "diesel (M)",
-   "field": "body_width_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Mercedes-Benz Classe A",
-   "variant": "diesel (M)",
-   "field": "height_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Mercedes-Benz Classe A",
-   "variant": "diesel (M)",
-   "field": "seats",
    "reason": "rdw_no_exact_version"
   },
   {
@@ -2802,6 +3136,20 @@
   {
    "type": "car",
    "model": "Cupra Leon",
+   "variant": "petrol (M)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Cupra Leon",
+   "variant": "petrol (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Cupra Leon",
    "variant": "petrol/electric (P)",
    "field": "liquid_consumption_l_100km",
    "reason": "eea_field_empty"
@@ -2825,34 +3173,6 @@
    "model": "Citroën C5 Aircross",
    "variant": null,
    "field": "body_style",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Citroën C5 Aircross",
-   "variant": "diesel (M)",
-   "field": "length_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Citroën C5 Aircross",
-   "variant": "diesel (M)",
-   "field": "body_width_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Citroën C5 Aircross",
-   "variant": "diesel (M)",
-   "field": "height_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Citroën C5 Aircross",
-   "variant": "diesel (M)",
-   "field": "seats",
    "reason": "rdw_no_exact_version"
   },
   {
@@ -2914,6 +3234,20 @@
   {
    "type": "car",
    "model": "Renault Twingo",
+   "variant": "petrol (M)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Renault Twingo",
+   "variant": "petrol (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Renault Twingo",
    "variant": "electric (E)",
    "field": "system_power_kw",
    "reason": "bev_power_definition_unknown"
@@ -2945,6 +3279,20 @@
    "variant": "electric (E)",
    "field": "seats",
    "reason": "rdw_no_exact_version"
+  },
+  {
+   "type": "car",
+   "model": "Renault Twingo",
+   "variant": "electric (E)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Renault Twingo",
+   "variant": "electric (E)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
   },
   {
    "type": "car",
@@ -2962,6 +3310,20 @@
   },
   {
    "type": "car",
+   "model": "Opel Crossland",
+   "variant": "petrol (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Opel Crossland",
+   "variant": "diesel (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
    "model": "DR 6.0",
    "variant": null,
    "field": "body_style",
@@ -3012,6 +3374,20 @@
   {
    "type": "car",
    "model": "DR 6.0",
+   "variant": "lpg (B)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "DR 6.0",
+   "variant": "lpg (B)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "DR 6.0",
    "variant": "petrol (M)",
    "field": "length_mm",
    "reason": "rdw_no_exact_version"
@@ -3036,6 +3412,20 @@
    "variant": "petrol (M)",
    "field": "seats",
    "reason": "rdw_no_exact_version"
+  },
+  {
+   "type": "car",
+   "model": "DR 6.0",
+   "variant": "petrol (M)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "DR 6.0",
+   "variant": "petrol (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
   },
   {
    "type": "car",
@@ -3069,29 +3459,15 @@
    "type": "car",
    "model": "Škoda Kodiaq",
    "variant": "diesel (M)",
-   "field": "length_mm",
-   "reason": "rdw_no_exact_version"
+   "field": "drivetrain",
+   "reason": "no_registry_version"
   },
   {
    "type": "car",
    "model": "Škoda Kodiaq",
-   "variant": "diesel (M)",
-   "field": "body_width_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Škoda Kodiaq",
-   "variant": "diesel (M)",
-   "field": "height_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Škoda Kodiaq",
-   "variant": "diesel (M)",
-   "field": "seats",
-   "reason": "rdw_no_exact_version"
+   "variant": "petrol (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
   },
   {
    "type": "car",
@@ -3105,34 +3481,6 @@
    "model": "Audi Q5 Sportback",
    "variant": null,
    "field": "body_style",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Audi Q5 Sportback",
-   "variant": "diesel (H)",
-   "field": "length_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Audi Q5 Sportback",
-   "variant": "diesel (H)",
-   "field": "body_width_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Audi Q5 Sportback",
-   "variant": "diesel (H)",
-   "field": "height_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Audi Q5 Sportback",
-   "variant": "diesel (H)",
-   "field": "seats",
    "reason": "rdw_no_exact_version"
   },
   {
@@ -3167,34 +3515,6 @@
    "type": "car",
    "model": "Audi Q5 Sportback",
    "variant": "petrol (H)",
-   "field": "length_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Audi Q5 Sportback",
-   "variant": "petrol (H)",
-   "field": "body_width_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Audi Q5 Sportback",
-   "variant": "petrol (H)",
-   "field": "height_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Audi Q5 Sportback",
-   "variant": "petrol (H)",
-   "field": "seats",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "Audi Q5 Sportback",
-   "variant": "petrol (H)",
    "field": "powertrain_type",
    "reason": "hybrid_type_unknown"
   },
@@ -3214,6 +3534,13 @@
   },
   {
    "type": "car",
+   "model": "Volvo EX30",
+   "variant": "electric (E)",
+   "field": "transmission",
+   "reason": "registry_code_unexplained"
+  },
+  {
+   "type": "car",
    "model": "Hyundai Bayon",
    "variant": null,
    "field": "body_style",
@@ -3225,6 +3552,13 @@
    "variant": null,
    "field": "generation",
    "reason": "several_type_approvals"
+  },
+  {
+   "type": "car",
+   "model": "Hyundai Bayon",
+   "variant": "petrol (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
   },
   {
    "type": "car",
@@ -3270,6 +3604,27 @@
   },
   {
    "type": "car",
+   "model": "Hyundai Bayon",
+   "variant": "lpg (B)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Hyundai Bayon",
+   "variant": "lpg (B)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "Hyundai Bayon",
+   "variant": "petrol (H)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
    "model": "Peugeot 5008",
    "variant": null,
    "field": "body_style",
@@ -3302,6 +3657,13 @@
    "variant": "electric (E)",
    "field": "system_power_kw",
    "reason": "bev_power_definition_unknown"
+  },
+  {
+   "type": "car",
+   "model": "Dacia Spring",
+   "variant": "electric (E)",
+   "field": "transmission",
+   "reason": "registry_code_unexplained"
   },
   {
    "type": "car",
@@ -3320,34 +3682,6 @@
   {
    "type": "car",
    "model": "DS DS 7",
-   "variant": "diesel (M)",
-   "field": "length_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "DS DS 7",
-   "variant": "diesel (M)",
-   "field": "body_width_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "DS DS 7",
-   "variant": "diesel (M)",
-   "field": "height_mm",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "DS DS 7",
-   "variant": "diesel (M)",
-   "field": "seats",
-   "reason": "rdw_no_exact_version"
-  },
-  {
-   "type": "car",
-   "model": "DS DS 7",
    "variant": "petrol/electric (P)",
    "field": "electric_consumption_kwh_100km",
    "reason": "phev_electric_definition_unknown"
@@ -3411,6 +3745,20 @@
   {
    "type": "car",
    "model": "EVO 5",
+   "variant": "lpg (B)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "EVO 5",
+   "variant": "lpg (B)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "EVO 5",
    "variant": "petrol (M)",
    "field": "length_mm",
    "reason": "rdw_no_exact_version"
@@ -3435,6 +3783,20 @@
    "variant": "petrol (M)",
    "field": "seats",
    "reason": "rdw_no_exact_version"
+  },
+  {
+   "type": "car",
+   "model": "EVO 5",
+   "variant": "petrol (M)",
+   "field": "transmission",
+   "reason": "no_registry_version"
+  },
+  {
+   "type": "car",
+   "model": "EVO 5",
+   "variant": "petrol (M)",
+   "field": "drivetrain",
+   "reason": "no_registry_version"
   },
   {
    "type": "scooter",

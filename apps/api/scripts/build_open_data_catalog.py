@@ -1,12 +1,19 @@
-"""Fetch EEA and RDW open data into a run directory, then build catalog v2 bundles."""
+"""Fetch open registry data into a run directory, then build catalog v2 bundles."""
 
 import argparse
+import csv
+import hashlib
+import io
 import json
 import os
 import sys
 import time
 import urllib.error
 import urllib.request
+import zipfile
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -16,16 +23,28 @@ from app.core.config import PROJECT_ROOT
 from app.ingestion import open_data
 
 DATA = PROJECT_ROOT / "data" / "open-data"
-USER_AGENT = "open-data-catalog-builder/1 (python-urllib)"
+# The Lithuanian host answers a library's default name with a challenge page; it
+# serves a client that says who it is.
+USER_AGENT = "drivewise-open-data-builder/2 (+https://github.com/KovD3v/drivewise)"
 CARS, TWO_WHEELERS = "cars.catalog-v2.json", "two-wheelers.catalog-v2.json"
 # Only the registries the builder asks, over HTTPS, may answer or redirect.
 ALLOWED_HOSTS = frozenset(
     urlsplit(url).hostname
-    for url in (open_data.EEA_URL, open_data.RDW_URL, open_data.MOTOSPECDB_URL)
+    for url in (
+        open_data.EEA_URL,
+        open_data.RDW_URL,
+        open_data.MOTOSPECDB_URL,
+        *(registry.url for registry in open_data.REGISTRIES),
+    )
 )
 # The largest response kept; the MotoSpecDB dataset, the biggest, is far below it.
 MAX_RESPONSE_BYTES = 50 * 1024 * 1024
 CHUNK_BYTES = 1024 * 1024
+# A bulk register is one file of up to 1 GB. It is cached, never kept as evidence.
+MAX_BULK_BYTES = 2 * 1024**3
+MAX_BULK_CSV_BYTES = 4 * 1024**3
+# The Swiss approval file holds cells of several thousand characters.
+MAX_CSV_FIELD = 4 * 1024 * 1024
 
 
 class UnsafeResponse(open_data.OpenDataError):
@@ -93,6 +112,125 @@ def http_get(url: str, *, attempts: int = 4, pause: float = 1.0) -> bytes:
     raise AssertionError("unreachable")
 
 
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as file:
+        while chunk := file.read(CHUNK_BYTES):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def download_bulk(url: str, target: Path, *, attempts: int = 3) -> dict:
+    """Stream one bulk file to disk; return what the extract records about it."""
+    check_url(url)
+    partial = target.with_name(f".{target.name}.{os.getpid()}.part")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        for attempt in range(1, attempts + 1):
+            time.sleep(1.0)
+            request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+            try:
+                with _opener().open(request, timeout=90) as response:
+                    final_url = check_url(response.geturl())
+                    declared = response.headers.get("Content-Length")
+                    if (
+                        declared
+                        and declared.isdigit()
+                        and int(declared) > MAX_BULK_BYTES
+                    ):
+                        raise UnsafeResponse(
+                            f"{url} declares {declared} bytes; the limit is "
+                            f"{MAX_BULK_BYTES}."
+                        )
+                    digest, size = hashlib.sha256(), 0
+                    with partial.open("wb") as file:
+                        while chunk := response.read(CHUNK_BYTES):
+                            size += len(chunk)
+                            if size > MAX_BULK_BYTES:
+                                raise UnsafeResponse(
+                                    f"{url} exceeds {MAX_BULK_BYTES} bytes."
+                                )
+                            digest.update(chunk)
+                            file.write(chunk)
+                    if declared and declared.isdigit() and int(declared) != size:
+                        raise TimeoutError(f"{url} ended after {size} bytes")
+                    os.replace(partial, target)
+                    return {
+                        "url": url,
+                        "final_url": final_url,
+                        "retrieved_at": datetime.now(UTC).isoformat(timespec="seconds"),
+                        "last_modified": response.headers.get("Last-Modified"),
+                        "bytes": size,
+                        "sha256": digest.hexdigest(),
+                    }
+            except urllib.error.HTTPError as error:
+                if error.code < 500 and error.code != 429:
+                    raise
+                failure = error
+            except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+                failure = error
+            if attempt == attempts:
+                raise failure
+            time.sleep(2**attempt)
+    finally:
+        partial.unlink(missing_ok=True)
+    raise AssertionError("unreachable")
+
+
+def bulk_file(registry: open_data.Registry, directory: Path) -> tuple[Path, dict]:
+    """The registry's file in the cache folder, downloaded when it is not there.
+
+    A cached file is used again only while it still has the recorded hash."""
+    target = directory / f"{registry.key}.download"
+    record = directory / f"{registry.key}.json"
+    if target.is_file() and record.is_file():
+        info = json.loads(record.read_text())
+        if info.get("url") == registry.url and info.get("sha256") == _sha256(target):
+            return target, info
+    info = download_bulk(registry.url, target)
+    _write(record, _json(info))
+    return target, info
+
+
+@contextmanager
+def bulk_lines(path: Path, registry: open_data.Registry) -> Iterator[tuple]:
+    """(lines of the registry's CSV, the zip member read or None)."""
+    if not zipfile.is_zipfile(path):
+        with path.open(encoding=registry.encoding, newline="") as lines:
+            yield lines, None
+        return
+    with zipfile.ZipFile(path) as archive:
+        members = [m for m in archive.infolist() if not m.is_dir()]
+        if len(members) != 1 or not members[0].filename.lower().endswith(".csv"):
+            raise UnsafeResponse(
+                f"{registry.key}: the archive must hold one CSV file; it holds "
+                f"{[m.filename for m in members][:5]}."
+            )
+        member = members[0]
+        if member.file_size > MAX_BULK_CSV_BYTES:
+            raise UnsafeResponse(
+                f"{registry.key}: {member.filename} unpacks to {member.file_size} bytes."
+            )
+        with archive.open(member) as raw:
+            lines = io.TextIOWrapper(raw, encoding=registry.encoding, newline="")
+            yield lines, {"name": member.filename, "bytes": member.file_size}
+
+
+def bulk_get(directory: Path):
+    """How `fetch` turns the request of a bulk registry into its stored extract."""
+
+    def get(request: open_data.Request) -> bytes:
+        registry = next(r for r in open_data.REGISTRIES if r.key == request.registry)
+        print(f"{registry.key}: reading {registry.url}", flush=True)
+        path, info = bulk_file(registry, directory)
+        csv.field_size_limit(MAX_CSV_FIELD)
+        with bulk_lines(path, registry) as (lines, member):
+            file = info | ({"member": member} if member else {})
+            return open_data.registry_extract(request, lines, file)
+
+    return get
+
+
 def _write(path: Path, text: str) -> None:
     """Replace the file whole: readers see the old file or the new one, never half."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -151,6 +289,19 @@ def main(argv=None) -> int:
         help="The run directory whose bundles are already published. The new bundles "
         "then keep its vehicles, variants and history, and add only what changed.",
     )
+    parser.add_argument(
+        "--bulk-dir",
+        type=Path,
+        help="Where fetch caches the bulk registers of Finland, Lithuania and "
+        "Switzerland (1.6 GB). Default: bulk/ in the run directory. Delete it after "
+        "the fetch: the run keeps an extract of each file.",
+    )
+    parser.add_argument(
+        "--no-bulk",
+        action="store_true",
+        help="Fetch without the bulk registers; the build then leaves transmission "
+        "and drivetrain unknown.",
+    )
     args = parser.parse_args(argv)
     if args.previous and args.previous.resolve() == args.run_dir.resolve():
         # Building into the published run would rewrite its bundles and report.
@@ -165,7 +316,15 @@ def main(argv=None) -> int:
     run = open_data.Run(args.run_dir)
     try:
         if args.command == "fetch":
-            fetched = open_data.fetch(run, name_map, two_wheelers, http_get)
+            fetched = open_data.fetch(
+                run,
+                name_map,
+                two_wheelers,
+                http_get,
+                bulk_get=None
+                if args.no_bulk
+                else bulk_get(args.bulk_dir or args.run_dir / "bulk"),
+            )
             print(f"Fetched {fetched} responses; the run holds {len(run.manifest)}.")
             return 0
         earlier = {CARS: None, TWO_WHEELERS: None}

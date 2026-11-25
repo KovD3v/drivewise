@@ -1,23 +1,25 @@
-"""Build catalog v2 bundles from two open registries: EEA (cars) and RDW (dimensions,
-two-wheelers). Fetching saves every raw response once; building is offline and
-deterministic, so the same run directory always yields the same bundle."""
+"""Build catalog v2 bundles from open registries: EEA (cars), RDW (dimensions,
+two-wheelers) and the bulk files of Traficom, Regitra and FEDRO (gearbox, driven
+axles, dimensions RDW lacks). Fetching saves every raw response once; building is
+offline and deterministic, so the same run directory always yields the same bundle."""
 
+import csv
 import hashlib
 import json
 import os
 import re
 import unicodedata
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from urllib.parse import quote, urlencode, urlsplit
 from uuid import NAMESPACE_URL, uuid5
 
 from app.ingestion.catalog_v2 import METRIC_UNITS, CatalogV2, SourceSnapshot
 
-VERSION = "open-data-v1"
+VERSION = "open-data-v2"
 EEA_YEAR = 2024
 EEA_STATUS = "F"  # final data; provisional rows duplicate the same registrations
 EEA_URL = "https://co2cars.apps.eea.europa.eu/tools/api"
@@ -70,6 +72,174 @@ CAR_DIMENSIONS = ("lengte", "breedte", "hoogte_voertuig", "aantal_zitplaatsen")
 # Only "sedan" names one of the catalogue's body styles; the other codes stay unknown.
 RDW_BODY_STYLES = {"sedan": "sedan"}
 
+
+@dataclass(frozen=True)
+class Registry:
+    """A national register published as one bulk file, one row per vehicle or approval.
+
+    The file is too large to keep. The run stores an extract: for each wanted
+    type-approval version and make, how many rows hold each value of the columns
+    listed here."""
+
+    key: str
+    source_key: str
+    url: str
+    encoding: str
+    delimiter: str
+    approval: str
+    variant: str
+    version: str
+    make: str
+    fields: tuple[str, ...]
+    # The Swiss approval file names several versions in one cell ("03B, -/03D").
+    version_list: bool = False
+
+
+TRAFICOM = Registry(
+    key="traficom",
+    source_key="traficom-open-data",
+    url="https://opendata.traficom.fi/Content/Ajoneuvorekisteri.zip",
+    encoding="latin-1",
+    delimiter=";",
+    approval="tyyppihyvaksyntanro",
+    variant="variantti",
+    version="versio",
+    make="merkkiSelvakielinen",
+    fields=(
+        "vaihteisto",
+        "ajonKokPituus",
+        "ajonLeveys",
+        "ajonKorkeus",
+        "istumapaikkojenLkm",
+    ),
+)
+REGITRA = Registry(
+    key="regitra",
+    source_key="regitra-open-data",
+    url="https://www.regitra.lt/wp-content/uploads/failai/Atviri_TP_parko_duomenys.zip",
+    encoding="utf-8-sig",
+    delimiter=",",
+    approval="ES_TIPO_PATVIRTINIMO_NR",
+    variant="VARIANTAS",
+    version="VERSIJA",
+    make="MARKE",
+    fields=("PAVARU_DEZES_TIPAS",),
+)
+EDATENBLATT = Registry(
+    key="astra-edatenblatt",
+    source_key="astra-edatenblatt",
+    url="https://opendata.astra.admin.ch/ivzod/3000-eDatenblatt/eDatenblatt.csv",
+    encoding="utf-8-sig",
+    delimiter=";",
+    approval="0.2. TypeApprovalNumber",
+    variant="0.2. Variant",
+    version="0.2. Version",
+    make="0.1. Make",
+    fields=(
+        "28. GearboxTypeCode",
+        "N2 Antri",
+        "5. Length",
+        "6. Width",
+        "7. Height",
+        "42. NrOfSeatingPositions",
+        "27.3. MaximumNetPowerElectricEngine",
+    ),
+)
+TAS = Registry(
+    key="astra-tas",
+    source_key="astra-tas",
+    url="https://opendata.astra.admin.ch/ivzod/4000-Typengenehmigungen_TAS/"
+    "4300-Datensaetze/TAS_Automobil.csv",
+    encoding="utf-8-sig",
+    delimiter=";",
+    approval="typeApprovalNumber",
+    variant="variant",
+    version="version",
+    make="makeName",
+    fields=(
+        "driveType",
+        "gearboxEmissions1.chGearboxType",
+        "gearboxEmissions2.chGearboxType",
+        "gearboxEmissions3.chGearboxType",
+        "gearboxEmissions4.chGearboxType",
+    ),
+    version_list=True,
+)
+REGISTRIES = (TRAFICOM, REGITRA, EDATENBLATT, TAS)
+# The Swiss approval file writes a gearbox as kind and gears: "m6" manual, "a8"
+# automatic, "m7a" automated manual, "s" stepless. A driver shifts only the first.
+_TAS_GEARBOX = (
+    (re.compile(r"m\d+"), "manual"),
+    (re.compile(r"a\d+|m\d+a|s"), "automatic"),
+)
+
+
+def _tas_gearbox(code: str) -> str | None:
+    return next((v for p, v in _TAS_GEARBOX if p.fullmatch(code.lower())), None)
+
+
+# Per registry: the columns that state the value, how a code reads, and the codes
+# that mean "not filled in". A code outside the table decides nothing: Finland's 4
+# ("manual or automatic"), 6 ("variable ratio") and Y ("other"), its 8 and 9, which
+# its code list of 2014 does not contain, and the Swiss F and O, which no list
+# read explains. All are in the files of 2026-11-25.
+TRANSMISSIONS = (
+    (
+        TRAFICOM,
+        ("vaihteisto",),
+        {"1": "manual", "2": "automatic", "3": "automatic", "5": "automatic"}.get,
+        frozenset(),
+    ),
+    (
+        REGITRA,
+        ("PAVARU_DEZES_TIPAS",),
+        {"MCHNCT": "manual", "ATMTCT": "automatic", "CVT": "automatic"}.get,
+        frozenset({"NTST"}),
+    ),
+    (
+        EDATENBLATT,
+        ("28. GearboxTypeCode",),
+        {"M": "manual", "A": "automatic", "C": "automatic"}.get,
+        frozenset(),
+    ),
+    (TAS, TAS.fields[1:], _tas_gearbox, frozenset()),
+)
+_SWISS_DRIVE = {"V": "FWD", "H": "RWD", "A": "AWD"}
+DRIVETRAINS = (
+    (EDATENBLATT, ("N2 Antri",), _SWISS_DRIVE.get, frozenset()),
+    (TAS, ("driveType",), lambda code: _SWISS_DRIVE.get(code.upper()), frozenset()),
+)
+# How a bulk register writes a make when it is not the name table's spelling. Each
+# entry was read in the files of 2026-11-25: Finland writes "Volkswagen, VW" and
+# Lithuania "VOLKSWAGEN. VW" on most Volkswagen rows. Any other spelling under a
+# wanted version is another make, and its rows are left out.
+REGISTRY_MAKES = {
+    "volkswagen": frozenset({"volkswagen-vw", "vw"}),
+    "mg": frozenset({"mg-roewe"}),
+}
+# Millimetres, used only where RDW has no value. Traficom first: its licence is
+# explicit for this file.
+REGISTRY_DIMENSIONS = (
+    (
+        TRAFICOM,
+        {
+            "length_mm": "ajonKokPituus",
+            "body_width_mm": "ajonLeveys",
+            "height_mm": "ajonKorkeus",
+            "seats": "istumapaikkojenLkm",
+        },
+    ),
+    (
+        EDATENBLATT,
+        {
+            "length_mm": "5. Length",
+            "body_width_mm": "6. Width",
+            "height_mm": "7. Height",
+            "seats": "42. NrOfSeatingPositions",
+        },
+    ),
+)
+
 SOURCES = [
     {
         "source_key": "eea-co2-cars",
@@ -92,6 +262,53 @@ SOURCES = [
         "url": "https://opendata.rdw.nl/",
         "license": "Public domain, as declared in the RDW dataset metadata (CC0).",
         "notes": "Dutch registry; values are matched by EU type-approval version.",
+    },
+    {
+        "source_key": "traficom-open-data",
+        "name": "Traficom open data: vehicles in the Finnish register",
+        "source_type": "public_dataset",
+        "market": "FI",
+        "ranking_permission": "manual_validation_only",
+        "url": "https://avoindata.suomi.fi/data/fi/dataset/ajoneuvojen-avoin-data",
+        "license": "Creative Commons Attribution 4.0 (CC BY 4.0), commercial reuse "
+        "allowed. Attribution: Traficom.",
+        "notes": "Finnish registry; values are matched by EU type-approval version.",
+    },
+    {
+        "source_key": "regitra-open-data",
+        "name": "Regitra open data: vehicles in the Lithuanian register",
+        "source_type": "public_dataset",
+        "market": "LT",
+        "ranking_permission": "manual_validation_only",
+        "url": "https://data.gov.lt/datasets/1211/",
+        "license": "Creative Commons Attribution 4.0 (CC BY 4.0), commercial reuse "
+        "allowed. Attribution: Regitra.",
+        "notes": "Lithuanian registry; only the gearbox type is read. Its electric "
+        "power and electric range columns hold wrong values.",
+    },
+    {
+        "source_key": "astra-edatenblatt",
+        "name": "FEDRO vehicle data: eDatenblatt (electronic certificates of conformity)",
+        "source_type": "public_dataset",
+        "market": "CH",
+        "ranking_permission": "manual_validation_only",
+        "url": "https://opendata.astra.admin.ch/ivzod/3000-eDatenblatt/",
+        "license": "Published by FEDRO as open vehicle data. The explicit free-use "
+        "sentence (FEDRO newsletter 1/2026) is written for the TAS files; whether "
+        "it covers this file is not confirmed.",
+        "notes": "Swiss registrations by certificate of conformity; values are "
+        "matched by EU type-approval version.",
+    },
+    {
+        "source_key": "astra-tas",
+        "name": "FEDRO vehicle data: Swiss type approvals (TAS)",
+        "source_type": "public_dataset",
+        "market": "CH",
+        "ranking_permission": "manual_validation_only",
+        "url": "https://opendata.astra.admin.ch/ivzod/4000-Typengenehmigungen_TAS/",
+        "license": "Free use with FEDRO cited as the source (FEDRO newsletter 1/2026).",
+        "notes": "Swiss type approvals; a row is read only where it names the exact "
+        "EU approval, variant and version.",
     },
     {
         "source_key": "motospecdb",
@@ -124,12 +341,7 @@ DATASET_GAPS = [
         "no_open_source",
         "Only in manufacturer documents.",
     ),
-    (
-        "car",
-        "trim, transmission, drivetrain",
-        "not_in_source",
-        "EEA and RDW do not name them.",
-    ),
+    ("car", "trim", "not_in_source", "No registry names it."),
     (
         "car",
         "generation, model_year",
@@ -184,7 +396,8 @@ DATASET_GAPS = [
         "all",
         "attribution",
         "no_ui_location",
-        "The EEA and MotoSpecDB terms need a visible credit in the product.",
+        "The EEA, Traficom, Regitra, FEDRO and MotoSpecDB terms need a visible "
+        "credit in the product.",
     ),
 ]
 
@@ -197,6 +410,10 @@ class OpenDataError(ValueError):
 class Request:
     artifact_path: str
     url: str
+    # Set for the extract of a bulk registry file: the registry, and the versions
+    # (approval, variant, version) the extract answers for.
+    registry: str | None = None
+    wanted: tuple = ()
 
 
 def slug(value: str) -> str:
@@ -542,6 +759,153 @@ def two_wheel_power_request(
             },
         ),
     )
+
+
+_APPROVAL = re.compile(r"(e\d{1,2})\*([^*]+)\*(\d+)(?:\*.*)?")
+
+
+def approval_key(value: str | None) -> str | None:
+    """An EU approval number as every registry can be compared: lower case, without
+    its revision, without amending acts, without leading zeros.
+
+    EEA writes "E3*2007/46*0064*72". The Swiss approval file writes
+    "e3*2007/46-2018/858*0064": the base act, then the latest amending act."""
+    match = _APPROVAL.fullmatch(re.sub(r"\s", "", value or "").lower())
+    if not match:
+        return None
+    country, act, number = match.groups()
+    return f"{country}*{act.split('-')[0]}*{number.lstrip('0') or '0'}"
+
+
+def _compact(value: str | None) -> str:
+    return re.sub(r"\s", "", value or "").upper()
+
+
+def version_key(tan: str, variant: str, version: str) -> tuple[str, str, str] | None:
+    """One type-approval version as the bulk registries are searched for it."""
+    approval = approval_key(tan)
+    if not approval or not _compact(variant) or not _compact(version):
+        return None
+    return approval, _compact(variant), _compact(version)
+
+
+def _listed_versions(cell: str) -> list[str]:
+    """The versions a Swiss approval row names for its own variant.
+
+    "03B, -/03D" names versions 03B and 03D. An entry for another variant
+    ("C1A00/25") or a pattern ("4EAAN?115B") names none: only exact codes count."""
+    versions = []
+    for part in re.split(r"[,;]", cell or ""):
+        words = part.strip().removeprefix("-/").split()
+        token = _compact(words[0]) if words else ""
+        if token and not set(token) & set("/?*"):
+            versions.append(token)
+    return versions
+
+
+def registry_request(registry: Registry, wanted: tuple) -> Request:
+    """The extract of one bulk file for these versions. Other versions, another file."""
+    listed = json.dumps(wanted, separators=(",", ":"))
+    return Request(
+        f"{registry.key}/versions-{_short(listed)}.json",
+        registry.url,
+        registry.key,
+        wanted,
+    )
+
+
+def extract_versions(registry: Registry, lines: Iterable[str], wanted: tuple) -> dict:
+    """What a bulk file says about the wanted versions.
+
+    Per version and make: the rows found, and for each kept column how many rows
+    hold each value. Values stay as the registry writes them; the build reads them."""
+    reader = csv.reader(lines, delimiter=registry.delimiter)
+    header = [name.lstrip("\ufeff") for name in next(reader, [])]
+    needed = (
+        registry.approval,
+        registry.variant,
+        registry.version,
+        registry.make,
+        *registry.fields,
+    )
+    for name in needed:
+        if header.count(name) != 1:
+            raise OpenDataError(
+                f"{registry.key}: the file has no single column {name!r}; "
+                "its layout changed."
+            )
+    approval_at, variant_at, version_at, make_at, *field_at = (
+        header.index(name) for name in needed
+    )
+    width = max(approval_at, variant_at, version_at, make_at, *field_at) + 1
+    keys = set(wanted)
+    approvals = {key[0] for key in keys}
+    found: dict[tuple, dict] = {}
+    rows = 0
+    for row in reader:
+        rows += 1
+        if len(row) < width or not row[approval_at]:
+            continue
+        approval = approval_key(row[approval_at])
+        if approval not in approvals:
+            continue
+        variant = _compact(row[variant_at])
+        versions = (
+            _listed_versions(row[version_at])
+            if registry.version_list
+            else [_compact(row[version_at])]
+        )
+        for version in dict.fromkeys(versions):
+            if (approval, variant, version) not in keys:
+                continue
+            entry = found.setdefault(
+                (approval, variant, version, row[make_at].strip()),
+                {"rows": 0, "values": {name: {} for name in registry.fields}},
+            )
+            entry["rows"] += 1
+            for name, index in zip(registry.fields, field_at, strict=True):
+                counts = entry["values"][name]
+                value = row[index].strip()
+                counts[value] = counts.get(value, 0) + 1
+    return {
+        "rows_read": rows,
+        "versions": [
+            {
+                "approval": approval,
+                "variant": variant,
+                "version": version,
+                "make": make,
+                "rows": entry["rows"],
+                "values": {
+                    name: dict(sorted(counts.items()))
+                    for name, counts in entry["values"].items()
+                },
+            }
+            for (approval, variant, version, make), entry in sorted(found.items())
+        ],
+    }
+
+
+def registry_extract(request: Request, lines: Iterable[str], file: dict) -> bytes:
+    """The stored evidence of a bulk file: where it came from, and what it says.
+
+    `file` describes the downloaded file (URL, SHA-256, size, dates)."""
+    registry = next(r for r in REGISTRIES if r.key == request.registry)
+    extract = extract_versions(registry, lines, request.wanted)
+    document = {
+        "registry": registry.key,
+        "file": file,
+        "columns": {
+            "approval": registry.approval,
+            "variant": registry.variant,
+            "version": registry.version,
+            "make": registry.make,
+            "fields": list(registry.fields),
+        },
+        "wanted": [list(key) for key in request.wanted],
+        **extract,
+    }
+    return (json.dumps(document, indent=1, ensure_ascii=False) + "\n").encode()
 
 
 def motospecdb_request() -> Request:
@@ -902,6 +1266,26 @@ def settle(
     return low, high
 
 
+def settle_code(
+    counts: dict[str, int], read: Callable[[str], str | None], blank: frozenset
+) -> tuple[str | None, str | None]:
+    """Turn the rows per registry code into (catalogue value, None) or (None, reason).
+
+    Codes held by under 2% of the filled rows are entry errors, as for numbers. A
+    code the table does not explain decides nothing, and neither do two meanings."""
+    filled = {code: n for code, n in counts.items() if code and code not in blank}
+    total = sum(filled.values())
+    if not total:
+        return None, "registry_field_empty"
+    kept = [code for code, n in filled.items() if n >= total * RARE_SHARE]
+    values = {read(code) for code in kept}
+    if None in values:
+        return None, "registry_code_unexplained"
+    if len(values) > 1:
+        return None, "registry_codes_disagree"
+    return values.pop(), None
+
+
 def _rdw_counts(rows: list[dict], field: str) -> dict[Decimal, int]:
     counts: dict[Decimal, int] = {}
     for row in rows:
@@ -1019,8 +1403,28 @@ def _families(run: Run, name_map: dict) -> tuple[list[dict], list[dict]]:
     return resolve_families(name_map, run.read(names_request()), partition_counter(run))
 
 
-def plan(run: Run, name_map: dict, two_wheelers: dict) -> Iterator[Request]:
-    """Yield every request still missing, given what the run already holds."""
+def wanted_versions(run: Run, name_map: dict) -> tuple:
+    """Every candidate version of every kept powertrain, as the registries key them.
+
+    It follows from the EEA responses alone, so the fetch and the build agree on it."""
+    wanted = set()
+    for family in _families(run, name_map)[0]:
+        groups, _ = powertrain_groups(family, run.read(family_request(family)))
+        for group in groups:
+            for bucket in group["versions"]:
+                key = version_key(*bucket["key"][2:])
+                if key:
+                    wanted.add(key)
+    return tuple(sorted(wanted))
+
+
+def plan(
+    run: Run, name_map: dict, two_wheelers: dict, bulk: bool = False
+) -> Iterator[Request]:
+    """Yield every request still missing, given what the run already holds.
+
+    With `bulk`, also the extracts of the bulk registries, once every EEA response
+    that names the wanted versions is stored."""
     validate_two_wheelers(two_wheelers)  # before any request names a file
     names = names_request()
     if not run.has(names):
@@ -1029,9 +1433,11 @@ def plan(run: Run, name_map: dict, two_wheelers: dict) -> Iterator[Request]:
         missing = missing_partitions(run, name_map)
         yield from missing
         families, _ = ([], []) if missing else _families(run, name_map)
+        complete = not missing
         for family in families:
             request = family_request(family)
             if not run.has(request):
+                complete = False
                 yield request
                 continue
             groups, _ = powertrain_groups(family, run.read(request))
@@ -1044,6 +1450,12 @@ def plan(run: Run, name_map: dict, two_wheelers: dict) -> Iterator[Request]:
                         yield body
                 if not missing and group["mode"] == "H":
                     yield from plan_hybrid(run, bucket, rdw_request, family["make"])[1]
+        if bulk and complete:
+            wanted = wanted_versions(run, name_map)
+            for registry in REGISTRIES:
+                request = registry_request(registry, wanted)
+                if wanted and not run.has(request):
+                    yield request
     for entry in two_wheelers["models"]:
         yield from plan_two_wheeler(run, entry)[1]
     if not run.has(motospecdb_request()):
@@ -1056,16 +1468,24 @@ def fetch(
     two_wheelers: dict,
     http_get: Callable[[str], bytes],
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
+    bulk_get: Callable[[Request], bytes] | None = None,
 ) -> int:
-    """Download what is missing. Safe to repeat: stored responses are never refetched."""
+    """Download what is missing. Safe to repeat: stored responses are never refetched.
+
+    `bulk_get` turns the request of a bulk registry into its extract (see
+    registry_extract). Without it the bulk registries are left out."""
     fetched = 0
     while True:
         # Two powertrains or two families can share one type-approval version.
-        missing = {r.artifact_path: r for r in plan(run, name_map, two_wheelers)}
+        missing = {
+            r.artifact_path: r
+            for r in plan(run, name_map, two_wheelers, bulk=bulk_get is not None)
+        }
         if not missing:
             return fetched
         for request in missing.values():
-            run.store(request, http_get(request.url), now())
+            data = bulk_get(request) if request.registry else http_get(request.url)
+            run.store(request, data, now())
             fetched += 1
 
 
@@ -1222,6 +1642,122 @@ class _Bundle:
         }
         # Validating here means a bundle on disk has always passed the contract.
         return CatalogV2.model_validate(bundle).model_dump(mode="json")
+
+
+CODE_GAPS = (
+    "registries_disagree",
+    "registry_codes_disagree",
+    "registry_code_unexplained",
+    "registry_field_empty",
+)
+
+
+class _Extracts:
+    """The extracts of the bulk registries a run holds, by version and make."""
+
+    def __init__(self, bundle: _Bundle, name_map: dict):
+        self.bundle = bundle
+        self.requests: dict[str, Request] = {}
+        self.versions: dict[str, dict[tuple, list[dict]]] = {}
+        wanted = wanted_versions(bundle.run, name_map)
+        for registry in REGISTRIES:
+            request = registry_request(registry, wanted)
+            if not wanted or not bundle.run.has(request):
+                continue  # a run fetched without the bulk registries still builds
+            self.requests[registry.key] = request
+            by_version = self.versions.setdefault(registry.key, {})
+            for entry in bundle.run.read(request)["versions"]:
+                key = (entry["approval"], entry["variant"], entry["version"])
+                by_version.setdefault(key, []).append(entry)
+
+    def rows(self, registry: Registry, make: str, key: tuple | None) -> list[dict]:
+        """The registry's entries for one version under the family's make only."""
+        entries = self.versions.get(registry.key, {}).get(key, [])
+        spellings = {slug(make)} | REGISTRY_MAKES.get(slug(make), frozenset())
+        return [e for e in entries if slug(e["make"]) in spellings]
+
+    def counts(self, entries: list[dict], fields: Iterable[str]) -> dict[str, int]:
+        counts: dict[str, int] = {}
+        for entry in entries:
+            for field in fields:
+                for value, n in entry["values"][field].items():
+                    counts[value] = counts.get(value, 0) + n
+        return counts
+
+    def snapshot(self, registry: Registry) -> str:
+        return self.bundle.snapshot(self.requests[registry.key], registry.source_key)
+
+    def coded(self, table: tuple, make: str, key: tuple | None) -> tuple:
+        """(value, gap reason, snapshots that state the value) across registries.
+
+        Registries that know the version must agree. One that knows it but states
+        nothing usable does not block another that does."""
+        stated: dict[str, list[Registry]] = {}
+        reasons = set()
+        for registry, fields, read, blank in table:
+            entries = self.rows(registry, make, key)
+            if not entries:
+                continue
+            value, reason = settle_code(self.counts(entries, fields), read, blank)
+            if value:
+                stated.setdefault(value, []).append(registry)
+            else:
+                reasons.add(reason)
+        if len(stated) == 1:
+            value, registries = next(iter(stated.items()))
+            return value, None, [self.snapshot(r) for r in registries]
+        if len(stated) > 1:
+            return None, "registries_disagree", []
+        if not self.requests:
+            return None, "registries_not_fetched", []
+        reason = next((r for r in CODE_GAPS if r in reasons), "no_registry_version")
+        return None, reason, []
+
+    def measure(self, variant_key: str, make: str, key: tuple, metric: str) -> bool:
+        """Record a dimension from the first bulk registry that settles it."""
+        approval, variant, version = key or (None, None, None)
+        for registry, fields in REGISTRY_DIMENSIONS:
+            entries = self.rows(registry, make, key)
+            counts: dict[Decimal, int] = {}
+            for raw, n in self.counts(entries, [fields[metric]]).items():
+                try:
+                    value = _number(raw.replace(",", "."))
+                except InvalidOperation:
+                    continue
+                if value > 0:  # a zero means "not filled in"
+                    counts[value] = counts.get(value, 0) + n
+            outcome = settle(counts, single_valued=True)
+            if isinstance(outcome, str):
+                continue
+            self.bundle.observe(
+                variant_key=variant_key,
+                metric=metric,
+                snapshot_id=self.snapshot(registry),
+                low=outcome[0],
+                high=outcome[1],
+                raw_unit="count" if metric == "seats" else "mm",
+                excerpt={
+                    "registry": registry.key,
+                    "approval": approval,
+                    "variant": variant,
+                    "version": version,
+                    "make": sorted({e["make"] for e in entries}),
+                    fields[metric]: _shown(counts),
+                },
+                locator=f"versions[approval={approval},variant={variant},"
+                f"version={version}].values.{fields[metric]}",
+            )
+            return True
+        return False
+
+    def known(self, make: str, key: tuple | None) -> dict[str, int]:
+        """Rows per registry for one version: what the report shows."""
+        found = {}
+        for registry in REGISTRIES:
+            rows = sum(e["rows"] for e in self.rows(registry, make, key))
+            if rows:
+                found[registry.key] = rows
+        return found
 
 
 BUNDLE_PARTS = (
@@ -1525,6 +2061,7 @@ def build_cars(
 ) -> tuple[dict | None, dict]:
     """The car bundle of a run; `previous` is the published bundle it continues."""
     bundle = _Bundle(run, previous)
+    extracts = _Extracts(bundle, name_map)
     families, unmapped = _families(run, name_map)
     report = {"families": [], "unmapped_names": unmapped}
     for family in families:
@@ -1574,6 +2111,7 @@ def build_cars(
                     bucket,
                     rdw_request,
                     eea_snapshot,
+                    extracts,
                 )
             )
         _vehicle_body(bundle.vehicles[-1], entry)
@@ -1632,7 +2170,7 @@ def _vehicle_body(vehicle: dict, entry: dict) -> None:
 
 
 def _car_variant(
-    bundle, vehicle_key, make, group, bucket, rdw_request, eea_snapshot
+    bundle, vehicle_key, make, group, bucket, rdw_request, eea_snapshot, extracts
 ) -> dict:
     fuel, mode, tan, variant, version = bucket["key"]
     variant_key = f"{vehicle_key}.{slug(fuel)}-{mode.lower()}.{_short('|'.join((tan, variant, version)))}"
@@ -1717,28 +2255,31 @@ def _car_variant(
             )
     rdw_match, body_code, body_codes, body_snapshot = "none", None, {}, None
     body_truncated = False
-    if rdw_request is None:
-        for metric in ("length_mm", "body_width_mm", "height_mm", "seats"):
-            gaps.append({"metric": metric, "reason": "rdw_no_exact_version"})
-    else:
+    registry_key = version_key(tan, variant, version)
+    raw_rows, rows, rdw_snapshot = [], [], None
+    if rdw_request is not None:
         raw_rows = bundle.run.read(rdw_request)
         rows = make_rows(make, raw_rows)
         rdw_snapshot = bundle.snapshot(rdw_request, "rdw-open-data")
         evidence.append(rdw_snapshot)
         rdw_match = "exact"
-        for metric, field, unit, factor in (
-            ("length_mm", "lengte", "cm", 10),
-            ("body_width_mm", "breedte", "cm", 10),
-            ("height_mm", "hoogte_voertuig", "cm", 10),
-            ("seats", "aantal_zitplaatsen", None, 1),
-        ):
-            if _truncated(raw_rows, RDW_GROUP_LIMIT):
-                gaps.append({"metric": metric, "reason": "rdw_rows_truncated"})
-                continue
+    for metric, field, unit, factor in (
+        ("length_mm", "lengte", "cm", 10),
+        ("body_width_mm", "breedte", "cm", 10),
+        ("height_mm", "hoogte_voertuig", "cm", 10),
+        ("seats", "aantal_zitplaatsen", None, 1),
+    ):
+        # RDW first. Where it has no value, the first bulk registry that has one.
+        unfilled, values = [], len(bundle.observations)
+        if rdw_request is None:
+            unfilled.append({"metric": metric, "reason": "rdw_no_exact_version"})
+        elif _truncated(raw_rows, RDW_GROUP_LIMIT):
+            unfilled.append({"metric": metric, "reason": "rdw_rows_truncated"})
+        else:
             counts = _rdw_counts(rows, field)
             _record(
                 bundle,
-                gaps,
+                unfilled,
                 metric=metric,
                 counts=counts,
                 empty_reason="rdw_field_empty",
@@ -1754,6 +2295,11 @@ def _car_variant(
                 },
                 locator=f"rows[*].{field}",
             )
+        if len(bundle.observations) == values and not extracts.measure(
+            variant_key, make, registry_key, metric
+        ):
+            gaps += unfilled
+    if rdw_request is not None:
         body_request = rdw_body_request(tan, variant, version)
         if not bundle.run.has(body_request):
             raise OpenDataError("RDW body-style responses are missing; fetch first.")
@@ -1775,6 +2321,13 @@ def _car_variant(
             evidence += [bundle.snapshot(r, "rdw-open-data") for r in requests]
         else:
             gaps.append({"metric": "powertrain_type", "reason": "hybrid_type_unknown"})
+    stated = {}
+    for field, table in (("transmission", TRANSMISSIONS), ("drivetrain", DRIVETRAINS)):
+        stated[field], reason, snapshots = extracts.coded(table, make, registry_key)
+        if reason:
+            gaps.append({"metric": field, "reason": reason})
+        # Both are part of the identity, so the extracts that state them are too.
+        evidence += [s for s in snapshots if s not in evidence]
     bundle.variants.append(
         {
             "variant_key": variant_key,
@@ -1782,8 +2335,8 @@ def _car_variant(
             "trim": None,
             "powertrain_type": powertrain,
             "fuel": FUELS[fuel],
-            "transmission": None,
-            "drivetrain": None,
+            "transmission": stated["transmission"],
+            "drivetrain": stated["drivetrain"],
             "external_references": [
                 {"namespace": "eu-type-approval", "value": tan},
                 {"namespace": "eu-type-approval-variant", "value": variant},
@@ -1802,6 +2355,9 @@ def _car_variant(
         "registrations_of_version": bucket["doc_count"],
         "registrations_of_powertrain": group["registrations"],
         "rdw_match": rdw_match,
+        "transmission": stated["transmission"],
+        "drivetrain": stated["drivetrain"],
+        "registry_rows": extracts.known(make, registry_key),
         "rdw_body_code": body_code,
         "rdw_body_codes": body_codes,
         "rdw_body_snapshot": body_snapshot,
@@ -2015,7 +2571,16 @@ def _motospecdb_facts(bundle, item, entry, bikes, variant_key, requests) -> None
 GAP_REASONS = {
     "no_open_source": "No free source with a reuse licence publishes this field.",
     "no_verified_source": "A free dataset has it, but its origin is not verified.",
-    "not_in_source": "EEA and RDW do not carry this field.",
+    "not_in_source": "No registry read by the import carries this field.",
+    "no_registry_version": "No bulk register that states this field holds this "
+    "exact type-approval version under this make.",
+    "registry_field_empty": "A registry has the version but leaves this field empty.",
+    "registry_code_unexplained": "A registry has the version with a code that its "
+    "code list does not explain, so the code decides nothing.",
+    "registry_codes_disagree": "The rows of one registry state two different values "
+    "for this version.",
+    "registries_disagree": "Two registries state different values for this version.",
+    "registries_not_fetched": "The run holds no extract of the bulk registries.",
     "hand_made_list": "The model list is hand-made, not an official ranking.",
     "unsigned": "A person has not signed the source review yet.",
     "no_ui_location": "The product has no place to show the required credit yet.",
@@ -2108,6 +2673,10 @@ def coverage(bundle: dict | None) -> dict:
             per_metric.setdefault(metric, set()).add(decision["variant_key"])
     result = {"variants": len(bundle["variants"]), "vehicles": len(bundle["vehicles"])}
     result["body_style"] = sum(1 for v in bundle["vehicles"] if v["body_style"])
+    if any(v["vehicle_type"] == "car" for v in bundle["vehicles"]):
+        # The bulk registers are asked about cars only.
+        for field in ("transmission", "drivetrain"):
+            result[field] = sum(1 for v in bundle["variants"] if v[field])
     result.update({m: len(keys) for m, keys in sorted(per_metric.items())})
     return result
 
