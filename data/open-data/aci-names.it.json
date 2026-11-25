@@ -1,0 +1,29 @@
+{
+ "schema_version": 1,
+ "market": "IT",
+ "note": "Hand-reviewed spellings for matching ACI costi chilometrici rows to catalogue models. A make or model not listed here is matched by its own name, upper case, without accents. An ACI model string belongs to the longest name it starts with on a word boundary; names under not_catalogued are other models that take their rows away from a shorter catalogue name.",
+ "makes": [
+  {"make": "Mercedes-Benz", "aci": "MERCEDES"},
+  {"make": "DR", "aci": "DR AUTOMOBILES"}
+ ],
+ "models": [
+  {"make": "Fiat", "model": "Panda", "aci": ["PANDINA"], "note": "The Panda sold since 2024 is listed as Pandina; GRANDE PANDA is another model."},
+  {"make": "Fiat", "model": "600", "aci": ["600", "600E"]},
+  {"make": "Citroën", "model": "C4", "aci": ["C4", "E-C4"]},
+  {"make": "Peugeot", "model": "3008", "aci": ["3008", "E-3008"]},
+  {"make": "Mini", "model": "Cooper", "aci": ["MINI COOPER"]},
+  {"make": "Mini", "model": "Countryman", "aci": ["MINI COUNTRYMAN"]},
+  {"make": "DR", "model": "5.0", "aci": ["DR 5.0"]},
+  {"make": "DR", "model": "6.0", "aci": ["DR 6.0"]},
+  {"make": "EVO", "model": "5", "aci": ["EVO 5"]},
+  {"make": "DS", "model": "DS 7", "aci": ["DS 7", "DS7"]},
+  {"make": "BMW", "model": "Serie 1", "aci": ["116", "118", "118D", "118I", "120", "120D", "120I", "123", "M 135", "M135I"]},
+  {"make": "BMW", "model": "Serie 3", "aci": ["316D", "316I", "318D", "318I", "320D", "320E", "320I", "330D", "330E", "330I", "M340D", "M340I"]},
+  {"make": "Mercedes-Benz", "model": "Classe A", "aci": ["A 180", "A180", "A180D", "A 200", "A200", "A200D", "A 220D", "A220D", "A 250", "A250", "A 250E", "A250E", "A 35"]}
+ ],
+ "not_catalogued": [
+  {"aci_make": "TOYOTA", "aci": ["COROLLA CROSS"], "note": "A separate model from the Corolla."},
+  {"aci_make": "CITROEN", "aci": ["C4 X", "E-C4 X"], "note": "The C4 X is a separate model from the C4."},
+  {"aci_make": "VOLKSWAGEN", "aci": ["T-ROC CABRIO"], "note": "The T-Roc Cabrio has its own type approval."}
+ ]
+}
