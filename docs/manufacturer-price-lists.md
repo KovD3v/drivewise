@@ -43,6 +43,13 @@ A row records the amount as printed and its basis: `incl_vat`, `excl_vat`, or
 without that charge is not recorded, because it cannot be brought back to the
 list price.
 
+An amount is read in the notation it is printed in: Italian (`25.013,70`),
+English (`40,900` or `35,803.28`), or a plain number of a data file
+(`19713.11`). The form tells them apart, except for `25.013`, which is 25,013
+euro in Italian and 25 in English. So the checker refuses a document whose rows
+print some amounts with a point between thousands and others in English
+notation.
+
 ## Check and build
 
 ```sh
@@ -80,15 +87,18 @@ price is the cheapest list row of its engine: the entry price of that engine.
 1. **Same engine.** A row fits when nothing it states contradicts the variant's
    fuel, powertrain, transmission or driven wheels, and its printed power is the
    registered one: within 0.5 kW, or within 1 CV when the row prints only CV.
+   The registered power is the engine's. For an electric car it is the motor
+   power of the Swiss register (`system_power_kw`), and a car without one
+   matches no row.
 2. **Substitute.** When no row fits, a row may stand in if it states the
    variant's own fuel and powertrain and contradicts nothing else. The nearest
    power wins, then the lowest price. The observation carries a
    `substitute_note` that names the registered and the printed power. A register
    gives a hybrid's engine power and a price list its system power, so most
    hybrids are priced this way. For a combustion engine, mild hybrids included,
-   the row must print a power within 15% of the registered one. Nearer than
-   that it is a retune of the same engine; farther it is another engine, and
-   the variant keeps no price.
+   and for an electric car, the row must print a power within 15% of the
+   registered one. Nearer than that it is a retune of the same engine or motor;
+   farther it is another one, and the variant keeps no price.
 3. A list row is preferred to a "from" price of a model page.
 4. Rows of a document that `robots.txt` disallows stay in the collection and are
    never used.
@@ -105,58 +115,78 @@ A variant without a price has one of three reasons in `prices.report.json`:
 ## Run of 2026-11-25
 
 The collection covers the 115 models wanted for the 2025 list, in 36 brand
-folders: 167 documents, 1,212 price rows from 24 brands, and 69 fact rows. The
+folders: 167 documents, 1,280 price rows from 24 brands, and 69 fact rows. The
 checker reports 0 errors. A second check, independent of it, sampled 70 rows
 across the 24 brands: the amount is in a fresh text extraction of the saved
 file, and the file hash equals the manifest's, for all 70.
 
-Joined to the 218 car variants of the open-data bundle of the same day:
+Joined on 2026-11-26 to the 218 car variants of the open-data bundle of the same
+run:
 
 | Outcome | Variants |
 | --- | --- |
-| Priced at the registered power | 41 |
-| Priced by a substitute row | 21 |
-| `no_row_for_this_engine` | 58 |
-| `no_document` | 82 |
+| Priced at the registered power | 45 |
+| Priced by a substitute row | 22 |
+| `no_row_for_this_engine` | 64 |
+| `no_document` | 71 |
 | `robots_disallowed` | 16 |
 
-The 62 prices come from 15 brands and reach 38 of the 100 models. They run from
-19,800 to 66,770 EUR, with a median of 37,850. `import_catalog_v2.py --check`
+The 67 prices come from 17 brands and reach 42 of the 100 models. They run from
+19,800 to 66,770 EUR, with a median of 37,640. `import_catalog_v2.py --check`
 accepts the bundle. No database holds it.
+
+Five of the 67 are electric cars, priced since the car bundle states their motor
+power: Jeep Avenger, Fiat 500 and 600 and Mini Cooper at the registered power,
+and Mini Countryman by a substitute row (230 kW printed, 225 registered).
 
 Local proof on a disposable PostgreSQL 18: the car bundle, this overlay and the
 ACI cost overlay were staged and published in that order on an empty database.
-`catalog_current_facts` then held 62 `list_price_eur` rows, none of them
+`catalog_current_facts` then held 67 `list_price_eur` rows, none of them
 eligible.
 
-Why 58 variants have rows for the model and none that fits:
+Why 64 variants have rows for the model and none that fits:
 
 | Cause | Variants |
 | --- | --- |
-| The rows that could fit leave the fuel or the powertrain unstated, and none prints the registered power | 41 |
+| The rows that could fit leave the fuel or the powertrain unstated, and none prints the registered power | 50 |
 | Every row states another fuel, powertrain, gearbox or driven wheels | 8 |
-| Battery-electric: the registers give no motor power to compare | 6 |
-| Rows of the same fuel and powertrain exist, all more than 15% away in power | 3 |
+| Rows of the same fuel and powertrain exist, all more than 15% away in power | 4 |
+| Battery-electric without a registered motor power | 2 |
 
-The likely reason behind the first cause is age, though it was not counted: the
-variants come from the 2024 registrations and the lists from November 2026, so an
-engine that left the range has no row.
+Two reasons sit behind the first cause. One is age, though it was not counted:
+the variants come from the 2024 registrations and the lists from November 2026,
+so an engine that left the range has no row. The other is what a price page
+prints. The Peugeot pages name an engine "Hybrid 145" or "BlueHDI 130", with no
+unit and no fuel, so the 68 rows of the 308, 3008 and 5008 price none of their
+11 variants. The technical sheet in the same PDF prints the engine's own power:
+100 kW for the Hybrid 145, which is the registered power of the hybrid 308, 2008,
+3008 and 5008. A row has no field for that figure yet.
 
-Why 82 variants have no document, by brand: Audi 17, Peugeot 11, Mercedes-Benz 8,
-Citroën 6, Fiat 5, and four or fewer for 13 other brands. The causes found:
+Why 71 variants have no document, by brand: Audi 17, Mercedes-Benz 8, Citroën 6,
+Fiat 5, and four or fewer for 13 other brands. The causes found:
 
 - The site prints only a turnkey price and no on-road amount: Audi, DR, EVO,
   Mazda, MG, Nissan, Opel, and Citroën C3 and C4, whose price table is an image.
 - The site refuses automated access: DS, Mercedes-Benz, Tesla, Volvo XC60 and
   EX30. Nothing was done to get around it.
-- The list prints amounts with English separators (`40,900 €`), which the row
-  contract refuses because the same digits read as 40.9 in Italian: Peugeot
-  308, 3008 and 5008.
 - No list was found, or the model has left the range: Fiat 500X and Tipo,
   Renault Captur, Hyundai i10, Ford Focus, Suzuki Ignis.
 
 The 16 `robots_disallowed` variants are Renault (7) and Dacia (9). Their price
 lists sit on a path the robots file disallows.
+
+### Choices taken on 2026-11-26
+
+| Question | Choice | Reason |
+| --- | --- | --- |
+| A site prints only a turnkey price, without the on-road amount | Not stored | ADR-015 defines the value as the price with VAT and without on-road costs. The charge runs from 744 to 1,250 EUR across the brands whose documents state it, so subtracting one would be a guess |
+| Rows read from a path `robots.txt` disallows (Renault and Dacia, 81 rows, 16 variants) | Kept in the collection, never used | The collection rules forbid fetching such a path, and a price that came from one cannot be defended in a commercial product |
+| Lists printed in English notation (Peugeot 308, 3008, 5008) | Read | The form of an amount tells its notation, and a document that mixes the two is refused |
+| Electric cars, whose register power was unknown | Matched by the motor power of the Swiss register | It is the certificate's entry 27.3. Of the six such cars whose list prints a motor power, four have a row at exactly the registered one |
+
+The first two can be revisited without touching the join. A brand document that
+prints the on-road amount makes its turnkey rows valid. Written permission from
+Renault and Dacia is the only thing that would free their rows.
 
 ### Fiat, Jeep, Lancia and Alfa Romeo
 

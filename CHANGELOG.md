@@ -42,6 +42,9 @@ went to `main` without one.
   matches an electric car by it. (2026-11-26)
 - `build_open_data_catalog.py build --without-register`, which builds the cars
   as if one bulk register had not been fetched. (2026-11-26)
+- English notation (`40,900`) in the amounts of a manufacturer price row. A
+  document whose rows mix it with Italian point-grouped amounts is refused.
+  (2026-11-26)
 - An open-data catalogue builder, `build_open_data_catalog.py`. It reads EEA CO2
   data, RDW open data, and MotoSpecDB, and writes a Catalog v2 bundle with a gap
   register. ([#22])

@@ -36,11 +36,17 @@ ROWS, FACTS, MANIFEST, MODELS = (
 # A number as a data file writes it: "19713.11". Italian grouping never leaves one
 # or two digits after a point, so the two notations cannot be confused.
 MACHINE = re.compile(r"^\d+\.\d{1,2}$")
-# A printed euro amount: "25.013,70", "25.013", "25013" or "25 013,70", or a
-# machine number.
+# English grouping: "40,900" or "35,803.28". Italian notation never leaves three
+# digits after a comma, so the form of an amount tells its notation.
+ENGLISH = re.compile(r"^\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?$")
+# A printed euro amount: "25.013,70", "25.013", "25013" or "25 013,70", a machine
+# number, or an English one.
 PRINTED = re.compile(
-    r"^(?:\d{1,3}(?:[. \u00a0\u202f]?\d{3})*(?:,\d{1,2})?|\d+\.\d{1,2})$"
+    r"^(?:\d{1,3}(?:[. \u00a0\u202f]?\d{3})*(?:,\d{1,2})?|\d+\.\d{1,2}"
+    r"|\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?)$"
 )
+# Italian grouping with a point: "25.013". In English it would read as 25 euro.
+POINT_GROUPED = re.compile(r"^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$")
 
 
 class PriceListError(ValueError):
@@ -152,6 +158,8 @@ class FactRow(Cited):
 def printed_amount(raw: str) -> Decimal:
     if MACHINE.fullmatch(raw):
         return Decimal(raw)
+    if ENGLISH.fullmatch(raw):
+        return Decimal(raw.replace(",", ""))
     whole, _, cents = raw.partition(",")
     return Decimal(re.sub(r"\D", "", whole) + ("." + cents if cents else ""))
 
@@ -217,6 +225,16 @@ def check_brand(folder: Path, wanted: set[tuple[str, str]]) -> tuple[dict, list[
                 errors.append(f"{label}: excerpt not in the text: {missing[0]!r}")
                 continue
             rows[name].append(row)
+    for name in sorted({r.document_id for r in rows[ROWS]}):
+        printed = [r.printed_raw for r in rows[ROWS] if r.document_id == name]
+        if any(map(ENGLISH.fullmatch, printed)) and any(
+            map(POINT_GROUPED.fullmatch, printed)
+        ):
+            # One of the two readings is off by a factor of a thousand.
+            errors.append(
+                f"{folder.name}/{name}: its rows print amounts in both the "
+                "Italian and the English notation"
+            )
     return {"documents": documents, "rows": rows[ROWS], "facts": rows[FACTS]}, errors
 
 
@@ -244,7 +262,11 @@ HALF = Decimal("0.5")
 # it. A list prints the same power as the register for these powertrains, so a
 # larger difference is another engine. A full or plug-in hybrid has no limit: the
 # list prints its system power.
-NEAREST_TUNE = {"ICE": Decimal("0.15"), "MHEV": Decimal("0.15")}
+NEAREST_TUNE = {
+    "ICE": Decimal("0.15"),
+    "MHEV": Decimal("0.15"),
+    "BEV": Decimal("0.15"),
+}
 MEDIA_TYPES = {
     "pdf": "application/pdf",
     "html": "text/html",
@@ -280,17 +302,22 @@ class Target:
 
 
 def targets(bundle: dict) -> list[Target]:
-    """The variants of an open-data car bundle with their decided engine power."""
+    """The variants of an open-data car bundle with their decided power.
+
+    A list prints the power of the whole car, so the system power comes first.
+    The registers give it for electric cars only; the others have the engine's."""
     vehicles = {v["canonical_key"]: v for v in bundle["vehicles"]}
     heads = {d["id"]: d for d in bundle["decisions"]}
     for decision in bundle["decisions"]:
         heads.pop(decision.get("supersedes_id"), None)
     observations = {o["id"]: o for o in bundle["observations"]}
-    power = {
-        d["variant_key"]: observations[d["selected_observation_id"]]
-        for d in heads.values()
-        if d["metric"] == "engine_power_kw" and d["status"] == "verified"
-    }
+    power: dict[str, dict] = {}
+    for metric in ("engine_power_kw", "system_power_kw"):
+        power |= {
+            d["variant_key"]: observations[d["selected_observation_id"]]
+            for d in heads.values()
+            if d["metric"] == metric and d["status"] == "verified"
+        }
     found = []
     for variant in bundle["variants"]:
         vehicle = vehicles[variant["vehicle_key"]]
@@ -480,7 +507,7 @@ def price_bundle(
             )
             terms = terms.model_copy(
                 update={
-                    "substitute_note": f"No row prints the registered engine power "
+                    "substitute_note": f"No row prints the registered power "
                     f"of {registered} kW: the version is no longer listed, or the "
                     f"list prints a hybrid's system power. The nearest current "
                     f"{row.fuel} {row.powertrain} row ({printed}) supplies the price."

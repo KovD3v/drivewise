@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 from test_open_data import NAMES, run  # noqa: F401
+from test_open_data_registries import fetched
 
 from app.ingestion import open_data, price_lists
 from app.ingestion.catalog_v2 import CatalogV2
@@ -27,6 +28,8 @@ X1_TEXT = """\
 BMW X1
 xDrive25e da 52.000 € IVA inclusa
 xDrive25e MSport 100 kW 55.900 € IVA inclusa
+iX1 eDrive20 150 kW 48.900 € IVA inclusa
+iX1 xDrive30 230 kW 57.900 € IVA inclusa
 """
 MODELS = [
     {"make": "Fiat", "model": "Panda"},
@@ -221,16 +224,41 @@ def test_a_collection_is_checked_against_its_documents(tmp_path):
         # A data file writes a machine number. A point before three digits groups.
         ("19713.11", "19713.11"),
         ("19713.1", "19713.1"),
+        ("40,900", "40900"),
+        ("35,803.28", "35803.28"),
+        ("1,035,803.2", "1035803.2"),
     ],
 )
-def test_a_printed_amount_reads_as_italian_or_machine_notation(raw, amount):
+def test_a_printed_amount_reads_as_italian_machine_or_english_notation(raw, amount):
     assert price_lists.PRINTED.fullmatch(raw)
     assert price_lists.printed_amount(raw) == Decimal(amount)
 
 
-@pytest.mark.parametrize("raw", ["29,500.00", "29,500,00", "25.013,705", "25.0135"])
+@pytest.mark.parametrize(
+    "raw", ["29,500,00", "25.013,705", "25.0135", "29,50.00", "2,9500", "29.500.00"]
+)
 def test_an_amount_in_another_notation_is_refused(raw):
     assert not price_lists.PRINTED.fullmatch(raw)
+
+
+def test_a_document_whose_rows_mix_two_notations_is_refused(tmp_path):
+    root = collection(tmp_path)
+    line = "1.0 Hybrid Export 52 14,500.00"
+    with (root / "fiat/panda.txt").open("a") as text:
+        text.write(line + "\n")
+    english = row("Fiat", "Panda", "panda", line, "14,500.00", "14500.00")
+    rows = panda_rows()
+    (root / "fiat/rows.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in [*rows, english])
+    )
+    _, errors = price_lists.check_collection(root)
+    assert errors == [
+        "fiat/panda: its rows print amounts in both the Italian and the English "
+        "notation"
+    ]
+    # A document printed in English notation throughout is accepted.
+    (root / "fiat/rows.jsonl").write_text(json.dumps(english))
+    assert price_lists.check_collection(root)[1] == []
 
 
 def test_a_variant_gets_the_cheapest_row_of_its_registered_engine(run, tmp_path):  # noqa: F811
@@ -320,6 +348,41 @@ def test_only_a_near_tune_stands_in_for_an_engine_without_a_traction_motor(
         )
     )
     assert price_lists.power_gap(listed, target(powertrain, registered)) == gap
+
+
+def test_an_electric_car_is_matched_by_the_motor_power_a_register_states(tmp_path):
+    electric = {"fuel": "electricity", "powertrain": "BEV"}
+    rows = [
+        *x1_rows(),
+        row(
+            "BMW",
+            "X1",
+            "x1",
+            "iX1 xDrive30 230 kW 57.900 € IVA inclusa",
+            "57.900",
+            "57900",
+            power_kw="230",
+            **electric,
+        ),
+    ]
+    # The Swiss register gives the electric X1 150 kW: the 230 kW one is another car.
+    cars = fetched(tmp_path / "cars")
+    bundle, report = joined(tmp_path, cars, bmw=rows)
+    assert "electric-e" not in prices(bundle)
+    listed = row(
+        "BMW",
+        "X1",
+        "x1",
+        "iX1 eDrive20 150 kW 48.900 € IVA inclusa",
+        "48.900",
+        "48900",
+        power_kw="150",
+        **electric,
+    )
+    bundle, report = joined(tmp_path / "second", cars, bmw=[*rows, listed])
+    found = prices(bundle)["electric-e"]
+    assert found["value_min"] == "48900"
+    assert not found["list_price"].get("substitute_note")
 
 
 def test_a_model_without_rows_has_no_price(run, tmp_path):  # noqa: F811
