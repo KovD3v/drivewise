@@ -67,7 +67,8 @@
    "length_mm": 194,
    "liquid_consumption_l_100km": 181,
    "mass_kg (mass_in_running_order)": 218,
-   "seats": 194
+   "seats": 194,
+   "system_power_kw": 9
   },
   "two_wheelers": {
    "variants": 20,
@@ -284,7 +285,7 @@
    "applies_to": "car",
    "field": "system_power_kw",
    "reason": "bev_power_definition_unknown",
-   "count": 13
+   "count": 4
   },
   {
    "applies_to": "car",
@@ -430,13 +431,6 @@
    "variant": "petrol (M)",
    "field": "drivetrain",
    "reason": "no_registry_version"
-  },
-  {
-   "type": "car",
-   "model": "Jeep Avenger",
-   "variant": "electric (E)",
-   "field": "system_power_kw",
-   "reason": "bev_power_definition_unknown"
   },
   {
    "type": "car",
@@ -1088,13 +1082,6 @@
    "variant": "petrol (H)",
    "field": "drivetrain",
    "reason": "no_registry_version"
-  },
-  {
-   "type": "car",
-   "model": "Fiat 500",
-   "variant": "electric (E)",
-   "field": "system_power_kw",
-   "reason": "bev_power_definition_unknown"
   },
   {
    "type": "car",
@@ -2281,13 +2268,6 @@
   },
   {
    "type": "car",
-   "model": "Tesla Model 3",
-   "variant": "electric (E)",
-   "field": "system_power_kw",
-   "reason": "bev_power_definition_unknown"
-  },
-  {
-   "type": "car",
    "model": "BMW Serie 1",
    "variant": null,
    "field": "body_style",
@@ -2442,13 +2422,6 @@
   },
   {
    "type": "car",
-   "model": "Tesla Model Y",
-   "variant": "electric (E)",
-   "field": "system_power_kw",
-   "reason": "bev_power_definition_unknown"
-  },
-  {
-   "type": "car",
    "model": "Škoda Octavia",
    "variant": null,
    "field": "body_style",
@@ -2593,13 +2566,6 @@
    "variant": "petrol (H)",
    "field": "drivetrain",
    "reason": "no_registry_version"
-  },
-  {
-   "type": "car",
-   "model": "Fiat 600",
-   "variant": "electric (E)",
-   "field": "system_power_kw",
-   "reason": "bev_power_definition_unknown"
   },
   {
    "type": "car",
@@ -2855,13 +2821,6 @@
   },
   {
    "type": "car",
-   "model": "Mini Cooper",
-   "variant": "electric (E)",
-   "field": "system_power_kw",
-   "reason": "bev_power_definition_unknown"
-  },
-  {
-   "type": "car",
    "model": "BMW X2",
    "variant": null,
    "field": "body_style",
@@ -2985,13 +2944,6 @@
    "variant": "petrol (M)",
    "field": "drivetrain",
    "reason": "no_registry_version"
-  },
-  {
-   "type": "car",
-   "model": "Mini Countryman",
-   "variant": "electric (E)",
-   "field": "system_power_kw",
-   "reason": "bev_power_definition_unknown"
   },
   {
    "type": "car",
@@ -3529,13 +3481,6 @@
    "type": "car",
    "model": "Volvo EX30",
    "variant": "electric (E)",
-   "field": "system_power_kw",
-   "reason": "bev_power_definition_unknown"
-  },
-  {
-   "type": "car",
-   "model": "Volvo EX30",
-   "variant": "electric (E)",
    "field": "transmission",
    "reason": "registry_code_unexplained"
   },
@@ -3650,13 +3595,6 @@
    "variant": null,
    "field": "body_style",
    "reason": "rdw_body_code_not_catalogue"
-  },
-  {
-   "type": "car",
-   "model": "Dacia Spring",
-   "variant": "electric (E)",
-   "field": "system_power_kw",
-   "reason": "bev_power_definition_unknown"
   },
   {
    "type": "car",

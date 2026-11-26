@@ -302,6 +302,14 @@ def main(argv=None) -> int:
         help="Fetch without the bulk registers; the build then leaves transmission "
         "and drivetrain unknown.",
     )
+    parser.add_argument(
+        "--without-register",
+        action="append",
+        default=[],
+        choices=[registry.key for registry in open_data.REGISTRIES],
+        help="Build the cars without this bulk register, as if it had not been "
+        "fetched. Repeat for several.",
+    )
     args = parser.parse_args(argv)
     if args.previous and args.previous.resolve() == args.run_dir.resolve():
         # Building into the published run would rewrite its bundles and report.
@@ -331,11 +339,16 @@ def main(argv=None) -> int:
         if args.previous:
             earlier = _previous_bundles(args.previous, run.artifact_root)
         # The previous bundles go in first: a copied response keeps its snapshot.
-        cars, car_report = open_data.build_cars(run, name_map, earlier[CARS])
+        cars, car_report = open_data.build_cars(
+            run, name_map, earlier[CARS], frozenset(args.without_register)
+        )
         bikes, bike_report = open_data.build_two_wheelers(
             run, two_wheelers, earlier[TWO_WHEELERS]
         )
         report = {"cars": car_report, "two_wheelers": bike_report}
+        if args.without_register:
+            report["without_registers"] = sorted(args.without_register)
+            print(f"built without: {', '.join(report['without_registers'])}")
         if args.previous:
             report["update"] = {}
             for label, name in (("cars", CARS), ("two_wheelers", TWO_WHEELERS)):

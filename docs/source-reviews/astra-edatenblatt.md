@@ -55,11 +55,13 @@ person, and the source stays `manual_validation_only` until then.
 ## Metric trust
 
 - [x] Metrics the source may support: `length_mm`, `body_width_mm`, `height_mm` and `seats`, only
-      where neither RDW nor Traficom has a value. It also decides two identity
-      fields: the transmission, from `28. GearboxTypeCode`, and the driven
-      wheels, from `N2 Antri`.
-- [x] Metrics the source must not support: mass, power, CO2 and consumption (EEA is the Italian
-      source). The electric motor power is kept in the extract and not used.
+      where neither RDW nor Traficom has a value, and `system_power_kw` of
+      electric cars, from `27.3. MaximumNetPowerElectricEngine`. It also decides
+      two identity fields: the transmission, from `28. GearboxTypeCode`, and the
+      driven wheels, from `N2 Antri`.
+- [x] Metrics the source must not support: mass, engine power, CO2 and consumption (EEA is the
+      Italian source), and the power of a hybrid: its motor power is not the
+      power of the whole car.
 - [x] Method used to match source records to Drivewise vehicle and variant keys:
       the same approval number, variant and version as the EEA record, under the
       same make. The approval number is compared without its revision, without
@@ -70,8 +72,9 @@ person, and the source stays `manual_validation_only` until then.
       exact version of 127 under the same make. The gearbox column settles 122 of
       them; the other 5 hold `F` or `O`, which no published code list explains.
       The driven wheels are stated for all 127. The file supplies a dimension or
-      the seats for 9 variants where RDW and Traficom have no value. Volkswagen
-      is written "VW", a spelling the import accepts by name.
+      the seats for 9 variants where RDW and Traficom have no value, and the
+      motor power of 9 of the 13 electric variants, which no other source
+      checks. Volkswagen is written "VW", a spelling the import accepts by name.
 
 ## Freshness
 
@@ -89,4 +92,8 @@ person, and the source stays `manual_validation_only` until then.
       person has signed the review.
 - [ ] Reviewer name:
 - [ ] Decision date:
-- [ ] Next review date or trigger:
+- [ ] Next review date or trigger: before the first production publication. The
+      file decides identity fields, which do not change once published. Until
+      FEDRO confirms the reuse in writing, a production bundle is built with
+      `--without-register astra-edatenblatt` (measured effect in
+      [open-data-import.md](../open-data-import.md), third run).

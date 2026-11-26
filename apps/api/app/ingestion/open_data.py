@@ -217,9 +217,9 @@ REGISTRY_MAKES = {
     "volkswagen": frozenset({"volkswagen-vw", "vw"}),
     "mg": frozenset({"mg-roewe"}),
 }
-# Millimetres, used only where RDW has no value. Traficom first: its licence is
-# explicit for this file.
-REGISTRY_DIMENSIONS = (
+# Measures the bulk registries state. The dimensions are used only where RDW has
+# no value. Traficom first: its licence is explicit for this file.
+REGISTRY_MEASURES = (
     (
         TRAFICOM,
         {
@@ -236,9 +236,13 @@ REGISTRY_DIMENSIONS = (
             "body_width_mm": "6. Width",
             "height_mm": "7. Height",
             "seats": "42. NrOfSeatingPositions",
+            # Entry 27.3 of the certificate of conformity: the motor's maximum
+            # net power. The continuous rated power is entry 27.4, not read.
+            "system_power_kw": "27.3. MaximumNetPowerElectricEngine",
         },
     ),
 )
+REGISTRY_UNITS = {"seats": "count", "system_power_kw": "kW"}
 
 SOURCES = [
     {
@@ -1653,16 +1657,20 @@ CODE_GAPS = (
 
 
 class _Extracts:
-    """The extracts of the bulk registries a run holds, by version and make."""
+    """The extracts of the bulk registries a run holds, by version and make.
 
-    def __init__(self, bundle: _Bundle, name_map: dict):
+    A registry named in `without` is read as if the run had not fetched it."""
+
+    def __init__(
+        self, bundle: _Bundle, name_map: dict, without: frozenset = frozenset()
+    ):
         self.bundle = bundle
         self.requests: dict[str, Request] = {}
         self.versions: dict[str, dict[tuple, list[dict]]] = {}
         wanted = wanted_versions(bundle.run, name_map)
         for registry in REGISTRIES:
             request = registry_request(registry, wanted)
-            if not wanted or not bundle.run.has(request):
+            if not wanted or not bundle.run.has(request) or registry.key in without:
                 continue  # a run fetched without the bulk registries still builds
             self.requests[registry.key] = request
             by_version = self.versions.setdefault(registry.key, {})
@@ -1714,9 +1722,11 @@ class _Extracts:
         return None, reason, []
 
     def measure(self, variant_key: str, make: str, key: tuple, metric: str) -> bool:
-        """Record a dimension from the first bulk registry that settles it."""
+        """Record a measure from the first bulk registry that settles it."""
         approval, variant, version = key or (None, None, None)
-        for registry, fields in REGISTRY_DIMENSIONS:
+        for registry, fields in REGISTRY_MEASURES:
+            if metric not in fields:
+                continue
             entries = self.rows(registry, make, key)
             counts: dict[Decimal, int] = {}
             for raw, n in self.counts(entries, [fields[metric]]).items():
@@ -1735,7 +1745,7 @@ class _Extracts:
                 snapshot_id=self.snapshot(registry),
                 low=outcome[0],
                 high=outcome[1],
-                raw_unit="count" if metric == "seats" else "mm",
+                raw_unit=REGISTRY_UNITS.get(metric, "mm"),
                 excerpt={
                     "registry": registry.key,
                     "approval": approval,
@@ -2057,11 +2067,17 @@ def _shown(counts: dict[Decimal, int]) -> dict[str, int]:
 
 
 def build_cars(
-    run: Run, name_map: dict, previous: dict | None = None
+    run: Run,
+    name_map: dict,
+    previous: dict | None = None,
+    without: frozenset = frozenset(),
 ) -> tuple[dict | None, dict]:
-    """The car bundle of a run; `previous` is the published bundle it continues."""
+    """The car bundle of a run; `previous` is the published bundle it continues.
+
+    `without` names bulk registries to leave out, for a build that must not rest
+    on a source whose reuse is not settled."""
     bundle = _Bundle(run, previous)
-    extracts = _Extracts(bundle, name_map)
+    extracts = _Extracts(bundle, name_map, without)
     families, unmapped = _families(run, name_map)
     report = {"families": [], "unmapped_names": unmapped}
     for family in families:
@@ -2217,10 +2233,14 @@ def _car_variant(
 
     eea("mass_kg", "mass", "kg", context={"method": "mass_in_running_order"})
     if mode == "E":
-        # EEA does not say whether "ep" is peak or 30-minute power for electric cars.
-        gaps.append(
-            {"metric": "system_power_kw", "reason": "bev_power_definition_unknown"}
-        )
+        # EEA does not say whether "ep" is peak or 30-minute power for electric
+        # cars. A registry that names the certificate entry does.
+        if not extracts.measure(
+            variant_key, make, version_key(tan, variant, version), "system_power_kw"
+        ):
+            gaps.append(
+                {"metric": "system_power_kw", "reason": "bev_power_definition_unknown"}
+            )
     else:
         eea("engine_power_kw", "power", "kW")
         eea("engine_displacement_cc", "displacement", "cm3")
@@ -2588,7 +2608,8 @@ GAP_REASONS = {
     "rdw_no_exact_version": "No Dutch registration of this exact type-approval version.",
     "rdw_field_empty": "RDW has the version but not this value.",
     "rdw_not_found": "RDW has no registration under this name and displacement.",
-    "bev_power_definition_unknown": "EEA does not say which electric power it reports.",
+    "bev_power_definition_unknown": "EEA does not say which electric power it "
+    "reports, and no registry that does has this version.",
     "bifuel_value_ambiguous": "EEA gives one value without naming the fuel.",
     "phev_electric_definition_unknown": "EEA does not say whether a plug-in's electric "
     "consumption and range are weighted or pure-electric values.",

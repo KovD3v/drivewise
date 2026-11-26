@@ -117,7 +117,7 @@ prefers an empty field to a guess. A row fits a variant when all of these hold:
    | Petrol-LPG | 0.9 to 1.12 times it: ACI may print the LPG power |
    | Mild hybrid | 1 to 1.075 times it: ACI may print system power |
    | Full or plug-in hybrid | 1 to 2.5 times it: the register gives the engine, ACI the system |
-   | Electric | any: the register gives no motor power for these cars |
+   | Electric | any: the motor power is not compared. Nine electric cars have one since 2026-11-26, and 4 of their 24 ACI rows print a power |
 
    A row that prints no power never fits a variant with a registered power.
 6. **One version.** When several rows fit, they must sit in one sheet section
@@ -152,8 +152,9 @@ same counts:
   | `model_not_in_table`: no in-production row for the model | 15 |
   | `no_row_with_registered_displacement`: rows of this fuel, another engine size | 6 |
 
-- Electric cars: 2 of 13 have a value. The register gives no motor power, so
-  most electric models with several rows are ambiguous.
+- Electric cars: 2 of 13 have a value. Most electric models with several rows
+  are ambiguous, and the motor power does not settle them: ACI prints none on
+  20 of the 24 rows of the nine cars that have one.
 - Models with no in-production row: Fiat 500X and Tipo, Suzuki Ignis, Audi Q3
   Sportback and Q5 Sportback, Renault Twingo, Opel Crossland.
 

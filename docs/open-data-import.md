@@ -33,7 +33,7 @@ by the project owners:
 | FEDRO (Switzerland), `TAS` and `eDatenblatt` files | **Used** (since 2026-11-25) | Free with FEDRO cited as the source ([newsletter 1/2026](https://opendata.astra.admin.ch/ivzod/5000-Newsletter/2026_1/Newsletter_Fahrzeugdaten_1_2026_EN.pdf), written for the `TAS` files). Knows 146 of the 216 versions. Has transmission, driven axles, electric motor power and dimensions. No licence text names the `eDatenblatt` file. |
 | Traficom (Finland) | **Used** (since 2026-11-25) | [CC BY 4.0](https://avoindata.suomi.fi/data/fi/dataset/ajoneuvojen-avoin-data). Knows 124 of the 216 versions. Has transmission and dimensions in millimetres. No driven axles. |
 | Regitra (Lithuania) | **Used** (since 2026-11-25) | [CC BY 4.0](https://data.gov.lt/datasets/1211/). Knows 154 of the 216 versions. Has transmission. Its electric power and electric range columns hold wrong values, so they are not read. |
-| ACI running cost per kilometre, 2026 tables | Not used yet | [CC BY 4.0](https://aci.gov.it/attivita-e-progetti/studi-e-ricerche/open-data/). 1,150 versions in production, written as free text, so the match is by name and not by approval. |
+| ACI running cost per kilometre, 2026 tables | **Used** (since 2026-11-26, [aci-costs-import.md](aci-costs-import.md)) | [CC BY 4.0](https://aci.gov.it/attivita-e-progetti/studi-e-ricerche/open-data/). 1,150 versions in production, written as free text, so the match is by name and not by approval. |
 | ACI registrations by model and engine, 2025 | Not used yet | Same licence. Ranks the 2025 Italian registrations. 15 of its first 100 models are missing from the 2024 list used here. |
 | Wikidata | Not used | CC0. Names the generation on sale for 80 of the 100 models, gives a production start year for 17, and had wrong dimensions in 4 of 10 models checked. |
 | Official fuel-consumption guides (MIMIT, IDAE, ADEME, VCA) | Not used | MIMIT is a PDF without Kia, MG and the hybrid Toyotas. IDAE forbids commercial use. The ADEME models date from 2021 and 2022. VCA has no approval number. |
@@ -79,7 +79,7 @@ place by its publisher.
 | What it is | The Finnish vehicle register | The Lithuanian vehicle register | Swiss data sheets of vehicles registered on an EU certificate of conformity | Swiss type approvals of cars |
 | Licence | [CC BY 4.0](https://avoindata.suomi.fi/data/fi/dataset/ajoneuvojen-avoin-data) | [CC BY 4.0](https://data.gov.lt/datasets/1211/) | Not written down for this file | Free with FEDRO cited as the source |
 | File | `https://opendata.traficom.fi/Content/Ajoneuvorekisteri.zip` | `https://www.regitra.lt/wp-content/uploads/failai/Atviri_TP_parko_duomenys.zip` | `https://opendata.astra.admin.ch/ivzod/3000-eDatenblatt/eDatenblatt.csv` | `https://opendata.astra.admin.ch/ivzod/4000-Typengenehmigungen_TAS/4300-Datensaetze/TAS_Automobil.csv` |
-| Used for | Transmission; length, width, height and seats where RDW has none | Transmission | Transmission, driven wheels; dimensions and seats where RDW and Traficom have none | Transmission, driven wheels |
+| Used for | Transmission; length, width, height and seats where RDW has none | Transmission | Transmission, driven wheels; dimensions and seats where RDW and Traficom have none; motor power of electric cars | Transmission, driven wheels |
 
 All seven sources stay `manual_validation_only` until a person signs their review:
 [`eea-co2-cars.md`](source-reviews/eea-co2-cars.md),
@@ -144,7 +144,8 @@ rows hold each value of the columns read. The extract also records the file's
 URL, size, SHA-256, `Last-Modified` date and retrieval time, and the number of
 rows read. Nothing that identifies one vehicle is stored. A run fetched with
 `--no-bulk` still builds; the fields the registers decide stay empty with the
-reason `registries_not_fetched`.
+reason `registries_not_fetched`. `build --without-register <source_key>` builds
+the cars as if one register had not been fetched, and `report.json` names it.
 
 `fetch` is the only step that uses the network. `build` reads only the run
 directory and checks each file against its hash, so the same run directory always
@@ -213,6 +214,7 @@ Every published value gets one `verified` decision with `actor_kind: rule`,
 | --- | --- | --- |
 | `mass_kg` | EEA `m (kg)` | Context `method: mass_in_running_order` |
 | `engine_power_kw` | EEA `ep (KW)` | Not for electric cars: EEA does not say which power it is |
+| `system_power_kw` | `eDatenblatt` `27.3. MaximumNetPowerElectricEngine` | Electric cars only: the motor's maximum net power, entry 27.3 of the certificate of conformity. The continuous rated power (entry 27.4) is not read |
 | `engine_displacement_cc` | EEA `ec (cm3)` | |
 | `co2_g_km` | EEA `Ewltp (g/km)` | WLTP combined. Usually an interval: it changes with wheels and options |
 | `liquid_consumption_l_100km` | EEA `Fc` | WLTP combined, rounded to 0.1 (EEA stores a 32-bit float) |
@@ -305,6 +307,19 @@ Two things to know when checking it:
 The approval table `gr7t-qfnb` was tried first and rejected: it has the motor's
 30-minute power for 45 of the 73 hybrids only, and that value does not separate
 the two kinds (a mild Mercedes GLC has 10.0 kW, a full Hyundai Kona 10.1 kW).
+
+### Electric motor power
+
+EEA does not say whether its power figure for an electric car is the peak or the
+30-minute value, so it is not used. The Swiss `eDatenblatt` file names the
+certificate entry: column `27.3. MaximumNetPowerElectricEngine`, next to
+`27.4. MaximumContinuousRatedPowerVeh`. An electric car whose exact version is in
+that file takes its `system_power_kw` from column 27.3, when every row of the
+version states the same value. A hybrid keeps only its engine power: the file's
+motor power is not the power of the whole car.
+
+No second register checks this value. The reason of a variant without it is
+`bev_power_definition_unknown`.
 
 ### What is left empty on purpose
 
@@ -476,6 +491,12 @@ disposable local database (2026-11-23):
    and show no consumption or CO2 in the legacy fields. The 8 diesel mild hybrids
    also read `diesel`, because the legacy `fuel_type` has no value for them;
    their `powertrain_type` is `MHEV`.
+8. **`eDatenblatt` decides identity without written reuse terms.** The driven
+   wheels of 100 variants and the transmission of 18 rest on that file alone, and
+   both are part of the identity, which does not change after publication. Before
+   the first production publication, either FEDRO confirms the reuse in writing
+   or the bundle is built with `--without-register astra-edatenblatt`. Nobody has
+   asked FEDRO yet. Development and local databases use the file meanwhile.
 
 The two-wheeler bundle published on the local database as it is. In production
 it should wait for the two-wheeler work in pull request #19, which adds the
@@ -539,12 +560,33 @@ variants and `eDatenblatt` 9, one of them shared. Thirteen of the 37 variants
 without an exact RDW match now have all four values; 24 still have none.
 
 One check against another source: the manufacturer price lists collected the
-same day ([manufacturer-price-lists.md](manufacturer-price-lists.md)). For 21
+same day ([manufacturer-price-lists.md](manufacturer-price-lists.md)). For 24
 variants a price-list row of the same model, fuel, powertrain and power names
-the gearbox, and for 11 it names the driven wheels. The register value is among
-the listed ones for 19 and for all 11. In the other two the list names only the
+the gearbox, and for 14 it names the driven wheels. The register value is among
+the listed ones for 22 and for all 14. In the other two the list names only the
 automatic version of that engine and leaves the manual one unnamed; the
 register has the manual. No row contradicts a register.
+
+The run was rebuilt on 2026-11-26 to read the electric motor power from the
+extract it already held. Nothing was fetched. Nine of the 13 electric variants
+gained a `system_power_kw`; the other four (Peugeot 3008, Hyundai Kona, Citroën
+C4, Renault Twingo) have no exact version in `eDatenblatt`. The car values went
+from 1,814 to 1,823, none revised, and no identity changed. The price lists
+print a motor power for six of the nine. Four have a row at the registered value
+(Jeep Avenger, Fiat 500 and 600, Mini Cooper). The Mini Countryman is listed at
+230 kW against the register's 225, and the Dacia Spring only at 60 kW against
+48.
+
+The reuse terms of `eDatenblatt` are not written down (see its
+[review draft](source-reviews/astra-edatenblatt.md)). The same run built with
+`--without-register astra-edatenblatt` shows what rests on that file:
+
+| | With `eDatenblatt` | Without |
+| --- | --- | --- |
+| Car variants with a transmission | 180 | 162 |
+| Car variants with the driven wheels | 156 | 56 |
+| Car variants with length, width, height and seats | 194 | 185 |
+| Electric variants with a motor power | 9 | 0 |
 
 Local proof on a disposable PostgreSQL 18: both bundles published on an empty
 database and a repeat returned `unchanged`. On a database that holds the second

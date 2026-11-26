@@ -42,6 +42,7 @@ response's own, from the manifest.
 | liquid_consumption_l_100km | 181 |
 | mass_kg (mass_in_running_order) | 218 |
 | seats | 194 |
+| system_power_kw | 9 |
 
 ## Values present: two_wheelers
 
@@ -101,7 +102,7 @@ response's own, from the manifest.
 | car | powertrain | fuel_unsupported | 4 |
 | car | powertrain_type | hybrid_type_unknown | 5 |
 | car | seats | rdw_no_exact_version | 24 |
-| car | system_power_kw | bev_power_definition_unknown | 13 |
+| car | system_power_kw | bev_power_definition_unknown | 4 |
 | car | transmission | no_registry_version | 32 |
 | car | transmission | registry_code_unexplained | 2 |
 | car | transmission | registry_codes_disagree | 2 |
@@ -127,7 +128,7 @@ response's own, from the manifest.
 - `no_ui_location`: The product has no place to show the required credit yet.
 - `eea_field_empty`: EEA has no value for this version.
 - `rdw_no_exact_version`: No Dutch registration of this exact type-approval version.
-- `bev_power_definition_unknown`: EEA does not say which electric power it reports.
+- `bev_power_definition_unknown`: EEA does not say which electric power it reports, and no registry that does has this version.
 - `bifuel_value_ambiguous`: EEA gives one value without naming the fuel.
 - `phev_electric_definition_unknown`: EEA does not say whether a plug-in's electric consumption and range are weighted or pure-electric values.
 - `hybrid_type_unknown`: No registry value tells whether this hybrid is mild or full.
@@ -159,7 +160,6 @@ response's own, from the manifest.
 | car | Jeep Avenger |  | body_style | rdw_body_code_not_catalogue |
 | car | Jeep Avenger | petrol (M) | transmission | no_registry_version |
 | car | Jeep Avenger | petrol (M) | drivetrain | no_registry_version |
-| car | Jeep Avenger | electric (E) | system_power_kw | bev_power_definition_unknown |
 | car | Citroën C3 |  | body_style | rdw_body_code_not_catalogue |
 | car | Citroën C3 | petrol (M) | drivetrain | no_registry_version |
 | car | Citroën C3 | diesel (M) | variant | version_covers_small_share |
@@ -253,7 +253,6 @@ response's own, from the manifest.
 | car | Fiat 500 |  | generation | several_type_approvals |
 | car | Fiat 500 | petrol (H) | transmission | no_registry_version |
 | car | Fiat 500 | petrol (H) | drivetrain | no_registry_version |
-| car | Fiat 500 | electric (E) | system_power_kw | bev_power_definition_unknown |
 | car | Fiat 500 | petrol (M) | powertrain | below_share_threshold |
 | car | Fiat 500 | lpg (B) | powertrain | below_share_threshold |
 | car | Toyota C-HR |  | body_style | rdw_body_code_not_catalogue |
@@ -423,7 +422,6 @@ response's own, from the manifest.
 | car | Volvo XC40 | petrol (M) | drivetrain | no_registry_version |
 | car | Volvo XC40 | electric (E) | powertrain | below_share_threshold |
 | car | Volvo XC40 | petrol/electric (P) | powertrain | below_share_threshold |
-| car | Tesla Model 3 | electric (E) | system_power_kw | bev_power_definition_unknown |
 | car | BMW Serie 1 |  | body_style | rdw_no_exact_version |
 | car | BMW Serie 1 |  | generation | several_type_approvals |
 | car | BMW Serie 1 | petrol (M) | variant | version_covers_small_share |
@@ -446,7 +444,6 @@ response's own, from the manifest.
 | car | Audi Q3 | petrol/electric (P) | electric_consumption_kwh_100km | phev_electric_definition_unknown |
 | car | Audi Q3 | petrol/electric (P) | electric_range_km | phev_electric_definition_unknown |
 | car | Tesla Model Y |  | body_style | rdw_body_code_not_catalogue |
-| car | Tesla Model Y | electric (E) | system_power_kw | bev_power_definition_unknown |
 | car | Škoda Octavia |  | body_style | rdw_body_code_not_catalogue |
 | car | Škoda Octavia | petrol (M) | powertrain | below_share_threshold |
 | car | Škoda Octavia | ng (M) | powertrain | fuel_unsupported |
@@ -468,7 +465,6 @@ response's own, from the manifest.
 | car | Fiat 600 |  | body_style | rdw_body_code_not_catalogue |
 | car | Fiat 600 | petrol (H) | transmission | no_registry_version |
 | car | Fiat 600 | petrol (H) | drivetrain | no_registry_version |
-| car | Fiat 600 | electric (E) | system_power_kw | bev_power_definition_unknown |
 | car | BMW X3 |  | body_style | rdw_body_code_not_catalogue |
 | car | BMW X3 |  | generation | several_type_approvals |
 | car | BMW X3 | diesel (H) | variant | version_covers_small_share |
@@ -505,7 +501,6 @@ response's own, from the manifest.
 | car | Seat Arona | petrol (M) | drivetrain | no_registry_version |
 | car | Mini Cooper |  | body_style | rdw_body_styles_differ |
 | car | Mini Cooper |  | generation | several_type_approvals |
-| car | Mini Cooper | electric (E) | system_power_kw | bev_power_definition_unknown |
 | car | BMW X2 |  | body_style | rdw_no_exact_version |
 | car | BMW X2 | diesel (H) | powertrain_type | hybrid_type_unknown |
 | car | BMW Serie 3 |  | body_style | rdw_body_code_not_catalogue |
@@ -524,7 +519,6 @@ response's own, from the manifest.
 | car | Mini Countryman | diesel (H) | transmission | no_registry_version |
 | car | Mini Countryman | diesel (H) | drivetrain | no_registry_version |
 | car | Mini Countryman | petrol (M) | drivetrain | no_registry_version |
-| car | Mini Countryman | electric (E) | system_power_kw | bev_power_definition_unknown |
 | car | Alfa Romeo Stelvio |  | body_style | rdw_body_code_not_catalogue |
 | car | Toyota RAV4 |  | body_style | rdw_body_code_not_catalogue |
 | car | Toyota RAV4 |  | generation | several_type_approvals |
@@ -601,7 +595,6 @@ response's own, from the manifest.
 | car | Audi Q5 Sportback | petrol/electric (P) | electric_range_km | phev_electric_definition_unknown |
 | car | Audi Q5 Sportback | petrol (H) | powertrain_type | hybrid_type_unknown |
 | car | Volvo EX30 |  | body_style | rdw_body_code_not_catalogue |
-| car | Volvo EX30 | electric (E) | system_power_kw | bev_power_definition_unknown |
 | car | Volvo EX30 | electric (E) | transmission | registry_code_unexplained |
 | car | Hyundai Bayon |  | body_style | rdw_no_exact_version |
 | car | Hyundai Bayon |  | generation | several_type_approvals |
@@ -619,7 +612,6 @@ response's own, from the manifest.
 | car | Peugeot 5008 |  | generation | several_type_approvals |
 | car | Peugeot 5008 | electric (E) | powertrain | below_share_threshold |
 | car | Dacia Spring |  | body_style | rdw_body_code_not_catalogue |
-| car | Dacia Spring | electric (E) | system_power_kw | bev_power_definition_unknown |
 | car | Dacia Spring | electric (E) | transmission | registry_code_unexplained |
 | car | Nissan X-Trail |  | body_style | rdw_body_code_not_catalogue |
 | car | DS DS 7 |  | body_style | rdw_no_exact_version |

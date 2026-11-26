@@ -37,6 +37,11 @@ went to `main` without one.
   (FEDRO). The same files fill length, width, height and seats where RDW has no
   value. The builder keeps a count per type-approval version, never a vehicle
   row. (2026-11-26)
+- The motor power of electric cars in the open-data catalogue, as
+  `system_power_kw`, read from entry 27.3 of the Swiss register. The price join
+  matches an electric car by it. (2026-11-26)
+- `build_open_data_catalog.py build --without-register`, which builds the cars
+  as if one bulk register had not been fetched. (2026-11-26)
 - An open-data catalogue builder, `build_open_data_catalog.py`. It reads EEA CO2
   data, RDW open data, and MotoSpecDB, and writes a Catalog v2 bundle with a gap
   register. ([#22])

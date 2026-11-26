@@ -280,6 +280,44 @@ def test_a_register_s_own_spelling_of_a_make_is_read_and_any_other_is_not(tmp_pa
     assert hybrid["transmission"] == "manual" and hybrid["drivetrain"] is None
 
 
+def test_an_electric_car_takes_its_motor_power_from_the_swiss_register(tmp_path):
+    bundle, report = open_data.build_cars(fetched(tmp_path), NAMES)
+    electric = facts(bundle, "it-bmw-x1.electric-e.")
+    power = electric["system_power_kw"]
+    assert (power["value_min"], power["value_max"], power["raw_unit"]) == (
+        "150",
+        "150",
+        "kW",
+    )
+    assert "27.3. MaximumNetPowerElectricEngine" in power["evidence_excerpt"]
+    by_id = {s["id"]: s["source_key"] for s in bundle["snapshots"]}
+    assert by_id[power["snapshot_id"]] == "astra-edatenblatt"
+    gaps = reported(report)[("X1", "E")]["gaps"]
+    assert "system_power_kw" not in {g["metric"] for g in gaps}
+    # The file states a motor power for the plug-in too. That is not its system power.
+    assert "system_power_kw" not in facts(bundle, "it-bmw-x1.petrol-electric-p.")
+    # Without a value the gap stays.
+    files = FILES | {"astra-edatenblatt": EDATENBLATT.replace("5;150", "5;")}
+    _, report = open_data.build_cars(fetched(tmp_path / "second", files), NAMES)
+    assert {
+        "metric": "system_power_kw",
+        "reason": "bev_power_definition_unknown",
+    } in reported(report)[("X1", "E")]["gaps"]
+
+
+def test_a_build_can_leave_one_register_out(tmp_path):
+    run = fetched(tmp_path)
+    bundle, _ = open_data.build_cars(
+        run, NAMES, without=frozenset({"astra-edatenblatt"})
+    )
+    assert "astra-edatenblatt" not in {s["source_key"] for s in bundle["snapshots"]}
+    # Only Switzerland's data sheet states the electric X1's motor power.
+    assert "system_power_kw" not in facts(bundle, "it-bmw-x1.electric-e.")
+    # The other registers still state what they state.
+    assert variants(bundle)["petrol-h"]["transmission"] == "manual"
+    assert facts(bundle, "it-fiat-panda.lpg-b.")["length_mm"]["value_min"] == "3686"
+
+
 def test_a_run_without_the_registers_builds_and_says_so(tmp_path):
     run = open_data.Run(tmp_path / "run")
     open_data.fetch(run, NAMES, TWO_WHEELERS, FakeRegistries(), now=lambda: NOW)
