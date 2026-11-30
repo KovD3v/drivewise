@@ -116,11 +116,12 @@ test('a vehicle with several versions shows the facts of the version the Advisor
 
 test('saved analyses survive corrupted browser storage', async () => {
   signInMock();
-  const userKey = 'drivewise_mock_analyses_demo-local';
-  localStorage.setItem(userKey, '{not json');
-  expect(await listSavedAnalyses('demo-local')).toEqual([]);
-  localStorage.setItem(userKey, '{"not":"an array"}');
-  expect(await listSavedAnalyses('demo-local')).toEqual([]);
+  await saveAnalysis('demo-local', { vehicleId: sampleDetail.id, brand: 'Demo', model: 'Demo', score: 85, confidence: 50, tags: [], profile: { vehicleType: 'car' } });
+  const written = Object.keys(localStorage);
+  for (const corrupt of ['{not json', '{"not":"an array"}']) {
+    for (const key of written) localStorage.setItem(key, corrupt);
+    expect(await listSavedAnalyses('demo-local')).toEqual([]);
+  }
 });
 
 test('credits merge the link and licence of one source named by several facts', () => {

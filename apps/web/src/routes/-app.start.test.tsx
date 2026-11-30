@@ -1,42 +1,32 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { saveInitialQuery, takeInitialQuery } from '@/lib/initial-query'
+import { renderRoute, serveApi } from '@/test/renderWithRouter'
 
-const navigate = vi.fn()
-const search: { q?: string } = {}
-const takeInitialQuery = vi.fn(() => '')
-vi.mock('@tanstack/react-router', () => ({
-  createFileRoute: () => (options: Record<string, unknown>) => ({ options, useSearch: () => search }),
-  useNavigate: () => navigate,
-  Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
-}))
-vi.mock('@/components/app/GuidedCarFlow', () => ({ GuidedCarFlow: () => <p>guided car flow</p> }))
-vi.mock('@/lib/analytics', () => ({ track: vi.fn() }))
-vi.mock('@/lib/initial-query', () => ({ takeInitialQuery: () => takeInitialQuery() }))
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); sessionStorage.clear() })
 
-afterEach(() => { cleanup(); navigate.mockReset(); takeInitialQuery.mockClear(); delete search.q })
-
-async function renderStart() {
-  const { Route } = await import('./app.start')
-  const Start = (Route as unknown as { options: { component: () => React.ReactElement } }).options.component
-  render(<Start />)
-}
+const location = (router: ReturnType<typeof renderRoute>) => ({ path: router.state.location.pathname, search: router.state.location.search })
 
 test.each([['Moto', 'motorcycle'], ['Scooter', 'scooter']])('choosing %s opens the catalogue without a score', async (label, type) => {
-  await renderStart()
-  fireEvent.click(screen.getByRole('button', { name: label }))
-  await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/app/catalog', search: { type } }))
+  serveApi({ '/vehicles': { body: [] } })
+  const router = renderRoute('/app/start')
+  fireEvent.click(await screen.findByRole('button', { name: label }))
+  await waitFor(() => expect(location(router)).toEqual({ path: '/app/catalog', search: { type } }))
 })
 
 test('choosing a car starts the guided decision', async () => {
-  await renderStart()
-  fireEvent.click(screen.getByRole('button', { name: 'Auto' }))
-  expect(await screen.findByText('guided car flow')).toBeInTheDocument()
-  expect(navigate).not.toHaveBeenCalled()
+  const fetch = serveApi({})
+  const router = renderRoute('/app/start')
+  fireEvent.click(await screen.findByRole('button', { name: 'Auto' }))
+  expect(await screen.findByRole('button', { name: 'Hatchback' })).toBeInTheDocument()
+  expect(router.state.location.pathname).toBe('/app/start')
+  expect(fetch).not.toHaveBeenCalled()
 })
 
 test('a ?q= search still consumes the stored landing query, so it cannot hijack a later visit', async () => {
-  search.q = 'cerco uno scooter'
-  await renderStart()
-  await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/app/catalog', search: { type: 'scooter' } }))
-  expect(takeInitialQuery).toHaveBeenCalledTimes(1)
+  serveApi({ '/vehicles': { body: [] } })
+  saveInitialQuery('Vorrei una moto per iniziare')
+  const router = renderRoute('/app/start?q=cerco%20uno%20scooter')
+  await waitFor(() => expect(location(router)).toEqual({ path: '/app/catalog', search: { type: 'scooter' } }))
+  expect(takeInitialQuery()).toBeNull()
 })

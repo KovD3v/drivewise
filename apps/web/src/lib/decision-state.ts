@@ -9,7 +9,7 @@ export type PersistedState = {
   rankingIds: string[];
 };
 
-export const DECISION_STATE_KEY = "drivewise_decision_state";
+const DECISION_STATE_KEY = "drivewise_decision_state";
 
 export function saveState(state: PersistedState) {
   safeLocal.set(DECISION_STATE_KEY, JSON.stringify(state));
