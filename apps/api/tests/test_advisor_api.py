@@ -19,6 +19,8 @@ from app.services.advisor.scoring import (
 )
 from app.services.advisor.tco import estimate_tco
 
+from conftest import catalog_row
+
 
 AS_OF = datetime(2026, 7, 16, 12, tzinfo=timezone.utc)
 RUN_ID = UUID("50000000-0000-4000-8000-000000000001")
@@ -286,7 +288,7 @@ def test_post_advisor_empty_run_keeps_configured_active_versions(
     assert active_modules["garage_fit"] == "garage-fit-v1"
 
 
-class RecordingResult:
+class FixedRowsResult:
     def __init__(self, rows=None) -> None:
         self.rows = rows or []
 
@@ -294,18 +296,16 @@ class RecordingResult:
         return self.rows
 
 
-class RecordingConnection:
+class FixedRowsConnection:
     def __init__(self, rows=None) -> None:
-        self.calls: list[tuple[str, tuple[Any, ...] | None]] = []
         self.rows = rows or []
 
     def execute(self, sql, params=None):
-        self.calls.append((sql, params))
-        return RecordingResult(self.rows)
+        return FixedRowsResult(self.rows)
 
 
 def test_candidate_maps_source_aware_decision_context():
-    row = {
+    row = catalog_row({
         "vehicle_id": VEHICLE_ID,
         "canonical_key": "it-fiat-panda-2026",
         "model_family_key": "it-fiat-panda",
@@ -386,8 +386,8 @@ def test_candidate_maps_source_aware_decision_context():
                 },
             }
         ],
-    }
-    candidate = AdvisorRepository(RecordingConnection([row])).list_candidates(
+    })
+    candidate = AdvisorRepository(FixedRowsConnection([row])).list_candidates(
         as_of=AS_OF
     )[0]
     context = candidate["decision_context"]
@@ -424,13 +424,13 @@ def test_candidate_maps_source_aware_decision_context():
     assert "transmission_mismatch" not in untrusted.reasons
 
     row["spec_provenance"][0]["metadata"]["supported_metrics"].append("transmission_type")
-    trusted = AdvisorRepository(RecordingConnection([row])).list_candidates(as_of=AS_OF)[0]
+    trusted = AdvisorRepository(FixedRowsConnection([row])).list_candidates(as_of=AS_OF)[0]
     assert evaluate_constraints(request, trusted).status == "excluded"
     assert trusted["decision_context"]["powertrain"]["transmission_type"] == "manual"
     assert any(entry["metric"] == "transmission_type" for entry in trusted["provenance"])
 
     row["transmission_type"] = "automatic"
-    automatic = AdvisorRepository(RecordingConnection([row])).list_candidates(as_of=AS_OF)[0]
+    automatic = AdvisorRepository(FixedRowsConnection([row])).list_candidates(as_of=AS_OF)[0]
     assert evaluate_constraints(request, automatic).status == "eligible"
     ranked = score_recommendations(request, [automatic], as_of=AS_OF)
     item = next(item for group in ranked.groups for item in group.items)
@@ -440,14 +440,14 @@ def test_candidate_maps_source_aware_decision_context():
     ]
     assert transmission_sources[0]["source_url"] == "https://example.test/specs/panda"
     row["spec_provenance"][0]["source_url"] = "http://example.test/untrusted"
-    invalid = AdvisorRepository(RecordingConnection([row])).list_candidates(as_of=AS_OF)[0]
+    invalid = AdvisorRepository(FixedRowsConnection([row])).list_candidates(as_of=AS_OF)[0]
     assert evaluate_constraints(request, invalid).status == "insufficient_data"
     assert not any(entry["metric"] == "transmission_type" for entry in invalid["provenance"])
     candidate.pop("decision_context")
     assert evaluate_constraints(request, candidate).status == "insufficient_data"
 
     row.update(safety_ratings=None, spec_provenance=None)
-    empty_candidate = AdvisorRepository(RecordingConnection([row])).list_candidates(
+    empty_candidate = AdvisorRepository(FixedRowsConnection([row])).list_candidates(
         as_of=AS_OF
     )[0]
     empty_context = empty_candidate["decision_context"]

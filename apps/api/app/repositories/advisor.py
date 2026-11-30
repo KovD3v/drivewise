@@ -674,7 +674,7 @@ def _candidate_from_row(row: dict[str, Any]) -> dict[str, Any]:
     }
     spec = {
         **spec_from_row(row),
-        "transmission_type": _trusted_metric(row, "transmission_type", row.get("transmission_type")),
+        "transmission_type": _trusted_metric(row, "transmission_type", row["transmission_type"]),
         "length_mm": trusted_dimensions["length_mm"],
         "width_mm": trusted_dimensions["width_mm"],
         "height_mm": trusted_dimensions["height_mm"],
@@ -718,10 +718,10 @@ def _vehicle_from_row(row: dict[str, Any]) -> dict[str, Any]:
         "make": row["make"],
         "model": row["model"],
         "model_year": row["model_year"],
-        "catalog_version": row.get("catalog_version", 1),
-        "vehicle_type": row.get("vehicle_type"),
-        "generation_key": row.get("generation_key"),
-        "phase_key": row.get("phase_key"),
+        "catalog_version": row["catalog_version"],
+        "vehicle_type": row["vehicle_type"],
+        "generation_key": row["generation_key"],
+        "phase_key": row["phase_key"],
         "body_style": row["vehicle_body_style"],
         "fuel_type": row["vehicle_fuel_type"],
         "market": row["market"],

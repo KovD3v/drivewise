@@ -9,6 +9,8 @@ from app.main import app
 from app.repositories.catalog_read import spec_from_row
 from app.schemas.vehicles import VehicleFeature, VehicleMediaAsset, VehicleSpecDetail
 
+from conftest import catalog_row
+
 
 FIAT_ID = UUID("00000000-0000-4000-8000-000000000001")
 TESLA_ID = UUID("00000000-0000-4000-8000-000000000005")
@@ -317,7 +319,7 @@ class FakeVehiclesRepository:
         self.last_resolve_market = market
         return [
             {**candidate, "spec": spec_from_row(candidate)}
-            for candidate in self.resolve_candidates
+            for candidate in map(catalog_row, self.resolve_candidates)
             if candidate["market"] == market
         ]
 

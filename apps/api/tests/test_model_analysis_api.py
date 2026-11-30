@@ -13,6 +13,8 @@ from app.services.advisor.energy_prices import energy_rate
 from app.services.advisor.model_analysis import build_model_analysis
 from app.services.advisor.policy import DEFAULT_ANNUAL_KM
 
+from conftest import catalog_row
+
 
 FIAT_ID = UUID("00000000-0000-4000-8000-000000000001")
 FIAT_SPEC_ID = UUID("20000000-0000-4000-8000-000000000001")
@@ -39,7 +41,7 @@ def vehicle_row(
     wltp_range_km: int | None = None,
     co2_g_km: int | None = None,
 ) -> dict:
-    return {
+    return catalog_row({
         "id": vehicle_id,
         "make": make,
         "model": model,
@@ -61,7 +63,7 @@ def vehicle_row(
         "euro_emission_standard": "Euro 6e",
         "seats": 5,
         "cargo_volume_liters": 300.00,
-    }
+    })
 
 
 def candidate_from_row(row: dict, *, listing_price: float, mileage: int) -> dict:

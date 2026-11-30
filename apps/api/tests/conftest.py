@@ -25,6 +25,7 @@ from app.db.migrations import MIGRATIONS_PATH, run_migrations
 from app.ingestion.catalog_v2 import CatalogV2
 from app.ingestion.catalog_v2_writer import publish_catalog_v2, stage_catalog_v2
 from app.main import app
+from app.repositories.catalog_read import spec_columns
 from app.repositories.guided_decisions import (
     GuidedDecisionNotFoundError,
     GuidedDecisionVersionConflictError,
@@ -153,6 +154,25 @@ def add_list_price(data, value="12200.01", variant="metro-g1-ice", **terms):
         },
     )
     return decision
+
+
+# Every column `spec_columns` selects, by its name in the row.
+_SPEC_COLUMN_NAMES = [item.split()[-1].removeprefix("s.") for item in spec_columns("s").split(",")]
+
+
+def catalog_row(columns: dict[str, Any]) -> dict[str, Any]:
+    """A hand-made catalogue read row: `columns` over every spec column and the vehicle
+    catalogue columns the SQL selects, null except a v1, non-default spec and vehicle."""
+    return {
+        **dict.fromkeys(_SPEC_COLUMN_NAMES),
+        "spec_catalog_version": 1,
+        "is_default": False,
+        "catalog_version": 1,
+        "vehicle_type": None,
+        "generation_key": None,
+        "phase_key": None,
+        **columns,
+    }
 
 
 def vehicle_id(conn, canonical_key):

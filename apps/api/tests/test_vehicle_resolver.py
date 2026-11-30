@@ -4,6 +4,8 @@ from app.schemas.vehicles import VehicleResolveRequest
 from app.repositories.catalog_read import spec_from_row
 from app.services.vehicles.resolver import resolve_vehicle_query
 
+from conftest import catalog_row
+
 
 GOLF_ID = UUID("00000000-0000-4000-8000-000000000003")
 GOLF_SPEC_ID = UUID("20000000-0000-4000-8000-000000000003")
@@ -14,7 +16,7 @@ TOYOTA_SPEC_ID = UUID("20000000-0000-4000-8000-000000000002")
 def resolve(request, rows):
     """Resolve over flat rows mapped as VehiclesRepository.list_resolve_candidates maps them."""
     return resolve_vehicle_query(
-        request, [{**row, "spec": spec_from_row(row)} for row in rows]
+        request, [{**row, "spec": spec_from_row(row)} for row in map(catalog_row, rows)]
     )
 
 
