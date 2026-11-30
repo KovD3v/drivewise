@@ -1,20 +1,15 @@
 from __future__ import annotations
 
-import os
 from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID
 
 import pytest
-import psycopg
 from fastapi.testclient import TestClient
-from psycopg.rows import dict_row
-from psycopg.types.json import Jsonb
 
 from app.api.dependencies import get_advisor_repository
 from app.api.dependencies import get_clock
 from app.main import app
-from app.db.migrations import run_migrations
 from app.repositories.advisor import AdvisorRepository
 from app.schemas.advisor import AdvisorRecommendationRequest
 from app.services.advisor.policy import SCORING_VERSION
@@ -29,6 +24,8 @@ AS_OF = datetime(2026, 7, 16, 12, tzinfo=timezone.utc)
 RUN_ID = UUID("50000000-0000-4000-8000-000000000001")
 VEHICLE_ID = UUID("00000000-0000-4000-8000-000000000001")
 SPEC_ID = UUID("20000000-0000-4000-8000-000000000001")
+NEW_OFFER_ID = UUID("30000000-0000-4000-8000-000000000001")
+USED_OFFER_ID = UUID("30000000-0000-4000-8000-0000000000a2")
 SOURCE_ID = UUID("10000000-0000-4000-8000-000000000001")
 
 
@@ -278,7 +275,6 @@ def test_post_advisor_persists_v3_breakdown_and_active_versions(
     assert stored_item.score_composition
 
 
-
 def test_post_advisor_empty_run_keeps_configured_active_versions(
     client,
     fake_repository,
@@ -332,20 +328,6 @@ class RecordingConnection:
     def execute(self, sql, params=None):
         self.calls.append((sql, params))
         return RecordingResult(self.rows)
-
-
-def test_model_analysis_repository_uses_broad_exact_spec_query():
-    conn = RecordingConnection()
-    repository = AdvisorRepository(conn)
-
-    assert repository.list_model_analysis_candidates(as_of=datetime.now(timezone.utc)) == []
-    sql, params = conn.calls[0]
-    assert len(params) == 2
-    assert "LEFT JOIN catalog_analysis_specs" in sql
-    assert "l.spec_id = s.id" in sql
-    assert "l.last_seen_at >=" in sql
-    assert "LEFT JOIN catalog_usable_listings" in sql
-    assert "import_run.status = 'completed'" not in sql
 
 
 def test_candidate_maps_source_aware_decision_context():
@@ -524,48 +506,6 @@ def test_post_advisor_response_aggregates_item_missing_data_without_dead_item_fi
     assert payload["insufficient_data_counts_by_reason"] == expected
 
 
-def test_candidate_query_keeps_source_aware_children_correlated_and_permitted():
-    conn = RecordingConnection()
-    AdvisorRepository(conn).list_candidates(as_of=AS_OF)
-    sql = conn.calls[0][0]
-
-    def aggregate_fragment(alias):
-        end = sql.index(f") AS {alias}") + len(f") AS {alias}")
-        start = sql.rfind("COALESCE(", 0, end)
-        return sql[start:end]
-
-    aggregates = (
-        ("spec_provenance", "catalog_read_provenance", "provenance"),
-        ("safety_ratings", "vehicle_safety_ratings", "rating"),
-    )
-    for alias, child_table, child_alias in aggregates:
-        fragment = aggregate_fragment(alias)
-        assert child_table in fragment
-        assert f"WHERE {child_alias}.spec_id = s.id" in fragment
-        assert f"{child_alias}_source.ranking_permission = 'permitted'" in fragment
-        assert "'[]'::jsonb" in fragment
-        assert f") AS {alias}" in fragment
-    outer_query = sql[sql.index("FROM listings AS l") :]
-    for child_table in (
-        "vehicle_spec_provenance",
-        "catalog_read_provenance",
-        "vehicle_safety_ratings",
-    ):
-        assert f"JOIN {child_table}" not in outer_query
-
-
-def test_candidate_query_recognizes_phev_without_removing_source_gates():
-    conn = RecordingConnection()
-    AdvisorRepository(conn).list_candidates(as_of=AS_OF)
-    sql = conn.calls[0][0]
-    assert "'plug_in_hybrid_petrol'" in sql
-    # A plug-in hybrid is exempt from the liquid-consumption value and provenance cases.
-    assert "s.fuel_type NOT IN ('electric', 'plug_in_hybrid_petrol')" in sql
-    assert "unsupported_phev" not in sql
-    assert "ranking_permission = 'permitted'" in sql
-    assert "import_run.status = 'completed'" in sql
-
-
 def test_post_advisor_keeps_incomplete_phev_as_provisional_item(
     client,
     fake_repository,
@@ -597,132 +537,80 @@ def test_post_advisor_keeps_incomplete_phev_as_provisional_item(
     assert "vehicle.consumption_l_100km" in item["missing_factors"]
 
 
-def test_repository_persists_run_and_each_condition_item_with_v2_breakdown():
-    scoring = score_recommendations(
-        AdvisorRecommendationRequest(
-            budget_max_eur=20_000,
-            primary_use="city",
-            condition="any",
-        ),
-        [
-            exact_pair(condition="new", listing_suffix=1, mileage=None),
-            exact_pair(condition="used", listing_suffix=2, mileage=8_000),
-        ],
-        as_of=AS_OF,
-        initial_excluded_counts={"stale_offer": 2},
+def test_repository_v2_persistence_round_trips_in_postgres(conn):
+    # The seeded Panda has one new listing; give it a used one too.
+    conn.execute(
+        """
+        INSERT INTO listings (
+          id, vehicle_id, spec_id, source_id, listing_ref, title, price_eur,
+          mileage, condition, source_url, content_hash, first_seen_at, last_seen_at
+        )
+        SELECT %s, vehicle_id, spec_id, source_id, 'pytest-used-panda', title,
+               price_eur, 8000, 'used', source_url, content_hash, now(), now()
+        FROM listings WHERE id = %s
+        """,
+        (USED_OFFER_ID, NEW_OFFER_ID),
     )
-    conn = RecordingConnection()
-    repository = AdvisorRepository(conn)
     request = AdvisorRecommendationRequest(
         budget_max_eur=20_000,
         primary_use="city",
         condition="any",
+        priorities=["price"],
     )
     assumptions = build_assumptions(request)
-
+    used = exact_pair(condition="used", listing_suffix=2, mileage=8_000)
+    used["offer"]["id"] = USED_OFFER_ID
+    scoring = score_recommendations(
+        request,
+        [exact_pair(condition="new", listing_suffix=1, mileage=None), used],
+        as_of=AS_OF,
+        initial_excluded_counts={"stale_offer": 2},
+    )
+    repository = AdvisorRepository(conn)
     run_id = repository.create_run(
-        {"budget_max_eur": 20_000},
+        request.model_dump(mode="json"),
         assumptions=assumptions,
         exclusion_counts=scoring.excluded_counts_by_reason,
     )
     repository.save_items(run_id, scoring.groups)
+    repository.mark_run_completed(run_id)
+    rows = conn.execute(
+        """
+        SELECT
+          run.request_payload,
+          run.scoring_version AS run_scoring_version,
+          run.assumptions,
+          run.exclusion_counts,
+          item.vehicle_id,
+          item.listing_id,
+          item.spec_id,
+          item.condition_group,
+          item.rank,
+          item.scoring_version AS item_scoring_version,
+          item.score_breakdown
+        FROM recommendation_runs AS run
+        JOIN recommendation_items AS item ON item.run_id = run.id
+        WHERE run.id = %s
+        ORDER BY item.condition_group
+        """,
+        (run_id,),
+    ).fetchall()
 
-    run_sql, run_params = conn.calls[0]
-    assert "scoring_version" in run_sql
-    assert "assumptions" in run_sql
-    assert "exclusion_counts" in run_sql
-    assert run_params[2] == SCORING_VERSION
-    assert isinstance(run_params[3], Jsonb)
-    assert isinstance(run_params[4], Jsonb)
-
-    item_calls = conn.calls[1:]
-    assert len(item_calls) == 2
-    assert all("listing_id" in sql and "spec_id" in sql for sql, _ in item_calls)
-    assert all("condition_group" in sql and "score_breakdown" in sql for sql, _ in item_calls)
-    assert [params[5] for _, params in item_calls] == ["new", "used"]
-    assert [params[6] for _, params in item_calls] == [1, 1]
-    assert [params[3] for _, params in item_calls] == [
-        UUID("30000000-0000-4000-8000-000000000001"),
-        UUID("30000000-0000-4000-8000-000000000002"),
-    ]
-    assert all(params[4] == SPEC_ID for _, params in item_calls)
-    assert all(params[9] == SCORING_VERSION for _, params in item_calls)
-    assert all(isinstance(params[10], Jsonb) for _, params in item_calls)
-    breakdown = item_calls[0][1][10].obj
-    assert breakdown["score_composition"]
-    assert breakdown["strengths"]
-
-
-@pytest.mark.skipif(
-    not os.getenv("TEST_DATABASE_URL"),
-    reason="TEST_DATABASE_URL is not configured",
-)
-def test_repository_v2_persistence_round_trips_in_postgres():
-    database_url = os.environ["TEST_DATABASE_URL"]
-    run_migrations(database_url)
-    request = AdvisorRecommendationRequest(
-        budget_max_eur=20_000,
-        primary_use="city",
-        condition="used",
-        priorities=["price"],
-    )
-    assumptions = build_assumptions(request)
-    scoring = score_recommendations(
-        request,
-        [exact_pair(condition="used", listing_suffix=1, mileage=8_000)],
-        as_of=AS_OF,
-        initial_excluded_counts={"stale_offer": 2},
-    )
-
-    with psycopg.connect(database_url, row_factory=dict_row) as conn:
-        repository = AdvisorRepository(conn)
-        run_id = repository.create_run(
-            request.model_dump(mode="json"),
-            assumptions=assumptions,
-            exclusion_counts=scoring.excluded_counts_by_reason,
-        )
-        try:
-            repository.save_items(run_id, scoring.groups)
-            repository.mark_run_completed(run_id)
-            row = conn.execute(
-                """
-                SELECT
-                  run.request_payload,
-                  run.scoring_version AS run_scoring_version,
-                  run.assumptions,
-                  run.exclusion_counts,
-                  item.vehicle_id,
-                  item.listing_id,
-                  item.spec_id,
-                  item.condition_group,
-                  item.rank,
-                  item.scoring_version AS item_scoring_version,
-                  item.score_breakdown
-                FROM recommendation_runs AS run
-                JOIN recommendation_items AS item ON item.run_id = run.id
-                WHERE run.id = %s
-                """,
-                (run_id,),
-            ).fetchone()
-
-            assert row["request_payload"]["budget_max_eur"] == 20_000
-            assert row["run_scoring_version"] == SCORING_VERSION
-            assert row["assumptions"] == assumptions
-            assert row["exclusion_counts"] == {"stale_offer": 2}
-            assert row["vehicle_id"] == VEHICLE_ID
-            assert row["listing_id"] == UUID(
-                "30000000-0000-4000-8000-000000000001"
-            )
-            assert row["spec_id"] == SPEC_ID
-            assert row["condition_group"] == "used"
-            assert row["rank"] == 1
-            assert row["item_scoring_version"] == SCORING_VERSION
-            assert set(row["score_breakdown"]["component_scores"]) == {
-                "price_fit",
-                "use_case_fit",
-                "running_cost",
-                "space",
-                "efficiency_range",
-            }
-        finally:
-            conn.execute("DELETE FROM recommendation_runs WHERE id = %s", (run_id,))
+    assert [row["condition_group"] for row in rows] == ["new", "used"]
+    assert [row["listing_id"] for row in rows] == [NEW_OFFER_ID, USED_OFFER_ID]
+    for row in rows:
+        assert row["request_payload"]["budget_max_eur"] == 20_000
+        assert row["run_scoring_version"] == SCORING_VERSION
+        assert row["assumptions"] == assumptions
+        assert row["exclusion_counts"] == {"stale_offer": 2}
+        assert row["vehicle_id"] == VEHICLE_ID
+        assert row["spec_id"] == SPEC_ID
+        assert row["rank"] == 1
+        assert row["item_scoring_version"] == SCORING_VERSION
+        assert set(row["score_breakdown"]["component_scores"]) == {
+            "price_fit",
+            "use_case_fit",
+            "running_cost",
+            "space",
+            "efficiency_range",
+        }

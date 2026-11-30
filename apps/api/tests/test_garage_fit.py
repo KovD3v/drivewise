@@ -11,12 +11,11 @@ from uuid import UUID
 import pytest
 
 from app.schemas.advisor import AdvisorGarageDimensions
-from app.schemas.guided_decisions import DecisionFact, DecisionProfile, GarageProfile
+from app.schemas.guided_decisions import DecisionProfile, GarageProfile
 from app.services.advisor.decision import ModuleAssessment
 from app.services.advisor.garage import garage_fit
 from app.services.guided_decisions.engine import process_guided_decision_turn
-from test_advisor_scoring import candidate as scoring_candidate
-from test_guided_decisions import EmptyAdvisorRepository
+from conftest import EmptyAdvisorRepository, candidate as scoring_candidate, decision_fact
 
 
 AS_OF = datetime(2026, 8, 12, 10, tzinfo=timezone.utc)
@@ -262,19 +261,13 @@ class _OneCarRepository(EmptyAdvisorRepository):
         return [_candidate(self.dimensions)]
 
 
-def _fact(value):
-    return DecisionFact(
-        value=value, confidence=1, source="user", confirmed=True, updated_at=AS_OF
-    )
-
-
 def _garage_profile(garage, parking="garage") -> DecisionProfile:
     return DecisionProfile(
-        budget_eur=_fact(30_000),
-        primary_use=_fact("city"),
-        annual_km=_fact(15_000),
-        parking=_fact(parking),
-        garage=GarageProfile(**{key: _fact(value) for key, value in garage.items()}),
+        budget_eur=decision_fact(30_000),
+        primary_use=decision_fact("city"),
+        annual_km=decision_fact(15_000),
+        parking=decision_fact(parking),
+        garage=GarageProfile(**{key: decision_fact(value) for key, value in garage.items()}),
     )
 
 

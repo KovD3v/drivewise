@@ -1,188 +1,132 @@
-from app.repositories.filters import ListingFilters, VehicleFilters
+"""Repository filters against the vehicles, listings and documents seeded by 0003."""
+
+import pytest
+
 from app.repositories.documents import DocumentsRepository
+from app.repositories.filters import ListingFilters, VehicleFilters
 from app.repositories.listings import ListingsRepository
 from app.repositories.vehicles import VehiclesRepository
 
+PANDA_LISTING = "30000000-0000-4000-8000-000000000001"
+PANDA_SPEC = "20000000-0000-4000-8000-000000000001"
 
-def test_vehicle_repository_uses_contains_for_text_and_exact_for_enums():
-    conn = RecordingConnection()
-    repository = VehiclesRepository(conn)
 
-    repository.list_vehicles(
-        VehicleFilters(
-            make="yat",
-            model="aris",
-            fuel_type="hybrid_petrol",
-            body_style="hatchback",
-            market="IT",
-            limit=10,
-            offset=5,
-        )
-    )
+def makes(rows):
+    return [row["make"] for row in rows]
 
-    assert "make ILIKE %s" in conn.query
-    assert "model ILIKE %s" in conn.query
-    assert "fuel_type = %s" in conn.query
-    assert "body_style = %s" in conn.query
-    assert "market = %s" in conn.query
-    assert "EXISTS (SELECT 1 FROM catalog_read_specs candidate" in conn.query
-    assert "candidate.fuel_type = %s" in conn.query
-    assert "candidate.body_style = %s" in conn.query
-    assert "default_spec.is_default" in conn.query
-    assert conn.params == [
-        "%yat%",
-        "%aris%",
-        "hybrid_petrol",
-        "hatchback",
-        "IT",
-        10,
-        5,
+
+def test_vehicle_text_filters_match_substrings_and_enum_filters_match_exactly(conn):
+    vehicles = VehiclesRepository(conn)
+
+    assert makes(vehicles.list_vehicles(VehicleFilters(make="OYO"))) == ["Toyota"]
+    assert makes(vehicles.list_vehicles(VehicleFilters(model="aris"))) == ["Toyota"]
+    # mild_hybrid_petrol (the Panda) is a different fuel type.
+    assert makes(vehicles.list_vehicles(VehicleFilters(fuel_type="hybrid_petrol"))) == [
+        "Toyota"
     ]
+    assert makes(
+        vehicles.list_vehicles(VehicleFilters(body_style="hatchback", market="IT"))
+    ) == ["Dacia", "Toyota"]
 
 
-def test_vehicle_repository_resolve_candidates_left_joins_specs_by_market():
-    conn = RecordingConnection()
-    repository = VehiclesRepository(conn)
+def test_vehicle_list_pages_with_limit_and_offset(conn):
+    vehicles = VehiclesRepository(conn)
+    everything = makes(vehicles.list_vehicles(VehicleFilters(limit=100)))
 
-    repository.list_resolve_candidates("IT")
+    page = makes(vehicles.list_vehicles(VehicleFilters(limit=2, offset=1)))
 
-    assert "FROM vehicles v" in conn.query
-    assert "LEFT JOIN catalog_read_specs s ON s.vehicle_id = v.id" in conn.query
-    assert "WHERE v.market = %s" in conn.query
-    assert "ORDER BY v.make, v.model, v.model_year, s.trim" in conn.query
-    assert conn.params == ["IT"]
+    assert len(everything) > 3
+    assert page == everything[1:3]
 
 
-def test_listing_repository_uses_contains_for_text_filters():
-    conn = RecordingConnection()
-    repository = ListingsRepository(conn)
-
-    repository.list_listings(
-        ListingFilters(
-            make="volks",
-            model="gol",
-            location_region="net",
-            limit=25,
-            offset=10,
-        )
+def test_resolve_candidates_belong_to_the_market_and_keep_vehicles_without_specs(conn):
+    conn.execute(
+        """
+        INSERT INTO vehicles
+        SELECT (jsonb_populate_record(
+          NULL::vehicles,
+          to_jsonb(v) || jsonb_build_object(
+            'id', '00000000-0000-4000-8000-0000000000f1',
+            'canonical_key', 'it-fiat-specless-2024',
+            'model_family_key', 'it-fiat-specless',
+            'model', 'Specless'
+          )
+        )).*
+        FROM vehicles AS v
+        WHERE v.make = 'Fiat'
+        """
     )
 
-    assert "v.make ILIKE %s" in conn.query
-    assert "v.model ILIKE %s" in conn.query
-    assert "l.location_region ILIKE %s" in conn.query
-    assert "spec.id = l.spec_id AND spec.vehicle_id = l.vehicle_id" in conn.query
-    assert conn.params == ["%volks%", "%gol%", "%net%", 25, 10]
+    candidates = VehiclesRepository(conn).list_resolve_candidates("IT")
+
+    assert {row["market"] for row in candidates} == {"IT"}
+    specless = [row for row in candidates if row["model"] == "Specless"]
+    assert len(specless) == 1
+    assert specless[0]["spec_id"] is None
 
 
-def test_listing_repository_filters_exact_spec_condition_and_active_rows():
-    conn = RecordingConnection()
-    repository = ListingsRepository(conn)
-    spec_id = "20000000-0000-4000-8000-000000000001"
+def test_listing_text_filters_match_substrings_and_page(conn):
+    listings = ListingsRepository(conn)
 
-    repository.list_listings(
-        ListingFilters(spec_id=spec_id, condition="used", active_only=True)
+    def listed(**filters):
+        return [row["vehicle"]["make"] for row in listings.list_listings(ListingFilters(**filters))]
+
+    assert listed(make="volks") == ["Volkswagen"]
+    assert listed(model="gol") == ["Volkswagen"]
+    assert listed(location_region="OMBAR") == ["Toyota"]
+    everything = listed(limit=100)
+    assert listed(limit=2, offset=1) == everything[1:3]
+
+
+def test_listing_filters_select_spec_condition_and_active_rows(conn):
+    listings = ListingsRepository(conn)
+
+    def ids(**filters):
+        return [str(row["id"]) for row in listings.list_listings(ListingFilters(**filters))]
+
+    assert ids(spec_id=PANDA_SPEC, condition="used") == [PANDA_LISTING]
+    assert ids(spec_id=PANDA_SPEC, condition="new") == []
+    conn.execute("UPDATE listings SET is_active = false WHERE id = %s", (PANDA_LISTING,))
+    assert ids(spec_id=PANDA_SPEC, active_only=True) == []
+    assert ids(spec_id=PANDA_SPEC, active_only=False) == [PANDA_LISTING]
+
+
+def test_document_search_filters_by_type_and_text(conn):
+    documents = DocumentsRepository(conn)
+
+    def titles(document_type):
+        return [
+            row["title"]
+            for row in documents.search_document_candidates(
+                query="fiat panda",
+                tokens=("fiat", "panda"),
+                document_type=document_type,
+                limit=50,
+            )
+        ]
+
+    assert titles("seed_note") == ["Synthetic profile: Fiat Panda"]
+    assert titles("review") == []
+
+
+def test_document_vector_search_ranks_by_similarity_without_returning_embeddings(conn):
+    embedding = [1.0] + [0.0] * 1535
+    conn.execute(
+        "UPDATE documents SET embedding = %s::vector WHERE title = %s",
+        (str(embedding), "Synthetic profile: Fiat Panda"),
     )
 
-    assert "l.spec_id = %s" in conn.query
-    assert "l.condition = %s" in conn.query
-    assert "l.is_active" in conn.query
-    assert conn.params[:2] == [spec_id, "used"]
-
-
-def test_listing_detail_requires_spec_and_vehicle_to_match():
-    conn = RecordingConnection()
-    repository = ListingsRepository(conn)
-
-    result = repository.get_listing(
-        "30000000-0000-4000-8000-000000000001"
+    rows = DocumentsRepository(conn).search_document_vector_candidates(
+        query_embedding=embedding, document_type="seed_note", limit=7
     )
 
-    assert result is None
-    assert "spec.id = l.spec_id AND spec.vehicle_id = l.vehicle_id" in conn.query
-
-
-def test_document_search_repository_uses_text_filters_without_vector_operators():
-    conn = RecordingConnection()
-    repository = DocumentsRepository(conn)
-
-    repository.search_document_candidates(
-        query="fiat panda",
-        tokens=("fiat", "panda"),
-        document_type="seed_note",
-        limit=50,
-    )
-
-    assert "document_type = %s" in conn.query
-    assert "title ILIKE %s ESCAPE '\\' OR content ILIKE %s ESCAPE '\\'" in conn.query
-    assert "embedding" not in conn.query
-    assert "<=>" not in conn.query
-    assert "@@" not in conn.query
-    assert conn.params == [
-        "seed_note",
-        "%fiat panda%",
-        "%fiat panda%",
-        "%fiat%",
-        "%fiat%",
-        "%panda%",
-        "%panda%",
-        50,
-    ]
-
-
-def test_document_vector_search_repository_uses_pgvector_without_selecting_embedding():
-    conn = RecordingConnection()
-    repository = DocumentsRepository(conn)
-
-    repository.search_document_vector_candidates(
-        query_embedding=[0.0] * 1536,
-        document_type="seed_note",
-        limit=7,
-    )
-
-    select_clause = conn.query.split("FROM documents d", maxsplit=1)[0]
-    assert "WITH query_embedding" in conn.query
-    assert "embedding IS NOT NULL" in conn.query
-    assert "document_type = %s" in conn.query
-    assert "d.embedding <=> q.value" in conn.query
-    assert "1 - (d.embedding <=> q.value)" in conn.query
-    assert "embedding_model" not in conn.query
-    assert "embedding," not in select_clause
-    assert conn.params[0].startswith("[0.0,0.0,0.0")
-    assert conn.params[1:] == ["seed_note", 7]
+    assert [row["title"] for row in rows] == ["Synthetic profile: Fiat Panda"]
+    assert "embedding" not in rows[0]
+    assert rows[0]["score"] == pytest.approx(1.0)
 
 
 def test_document_vector_search_rejects_wrong_embedding_dimension():
-    conn = RecordingConnection()
-
-    try:
-        DocumentsRepository(conn).search_document_vector_candidates(
-            query_embedding=[0.0, 0.1],
-            document_type=None,
-            limit=10,
+    with pytest.raises(ValueError, match="1536 dimensions"):
+        DocumentsRepository(None).search_document_vector_candidates(
+            query_embedding=[0.0, 0.1], document_type=None, limit=10
         )
-    except ValueError as error:
-        assert "1536 dimensions" in str(error)
-    else:
-        raise AssertionError("Expected invalid query embedding dimension")
-
-    assert conn.query == ""
-
-
-class RecordingConnection:
-    def __init__(self) -> None:
-        self.query = ""
-        self.params: list[object] = []
-
-    def execute(self, query: str, params: list[object]):
-        self.query = query
-        self.params = params
-        return self
-
-    def fetchall(self):
-        return []
-
-    def fetchone(self):
-        return None
-
-    def __iter__(self):
-        return iter([])

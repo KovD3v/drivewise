@@ -1,6 +1,7 @@
-"""F-16 bounds, F-26 candidate snapshot and Model Analysis parity."""
+"""F-16 bounds, legacy safety ratings and Model Analysis parity."""
 
 from datetime import datetime, timezone
+from pathlib import Path
 from uuid import UUID
 
 import pytest
@@ -8,6 +9,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app.api.dependencies import get_advisor_repository, get_vehicles_repository
+from app.ingestion.catalog import import_catalog, load_catalog
 from app.main import app
 from app.repositories.advisor import AdvisorRepository
 from app.schemas.advisor import AdvisorRecommendationRequest, ModelAnalysisRequest
@@ -21,98 +23,34 @@ DEFAULT_SPEC_ID = UUID("20000000-0000-4000-8000-000000000101")
 SECOND_SPEC_ID = UUID("20000000-0000-4000-8000-000000000102")
 OTHER_SPEC_ID = UUID("20000000-0000-4000-8000-000000000103")
 HUGE = "1" + "0" * 400
+V1_CATALOG = Path(__file__).resolve().parents[3] / "data/fixtures/catalog/catalog-v1.synthetic.json"
+V1_OFFERS_SEEN = datetime(2026, 7, 16, 12, tzinfo=timezone.utc)
 
 
-class RecordingResult:
-    def __init__(self, rows) -> None:
-        self.rows = rows
+def test_v1_safety_ratings_reach_only_their_spec_and_only_from_permitted_sources(conn):
+    payload = load_catalog(V1_CATALOG)
+    rated = next(variant for variant in payload.variants if variant.safety_ratings)
+    rated.safety_ratings[0].source_key = "drivewise-synthetic-review-only"
+    import_catalog(conn, payload, file_name="pytest-catalog-safety.json")
 
-    def fetchall(self):
-        return self.rows
+    def ratings():
+        candidates = AdvisorRepository(conn).list_candidates(as_of=V1_OFFERS_SEEN)
+        return {
+            candidate["spec"]["variant_key"]: [
+                rating["assessment_system"]
+                for rating in candidate["decision_context"]["safety"]["ratings"]
+            ]
+            for candidate in candidates
+        }
 
-
-class RecordingConnection:
-    def __init__(self, rows=None) -> None:
-        self.calls = []
-        self.rows = rows or []
-
-    def execute(self, sql, params=None):
-        self.calls.append((sql, params))
-        return RecordingResult(self.rows)
-
-
-
-def test_offer_and_list_price_branches_share_one_statement():
-    conn = RecordingConnection()
-
-    assert AdvisorRepository(conn).list_candidates(as_of=datetime.now(timezone.utc)) == []
-
-    assert len(conn.calls) == 1
-    sql, params = conn.calls[0]
-    assert len(params) == 4
-    offers, list_prices = sql.split("UNION ALL", 1)
-    assert "FROM listings AS l" in offers
-    assert "'offer' AS candidate_price_basis" in offers
-    assert "'list_price' AS candidate_price_basis" in list_prices
-    assert "s.catalog_version = 2" in list_prices
-    # The list-price branch asks for "no eligible offer" inside the same statement.
-    assert "AND NOT EXISTS" in list_prices
-    assert sql.rstrip().endswith("sort_id")
-
-
-def test_rows_are_mapped_by_their_price_basis():
-    shared = _candidate_row()
-    offer_row = {**shared, "candidate_price_basis": "offer"}
-    list_price_row = {
-        **shared,
-        **dict.fromkeys(
-            (
-                "listing_id", "source_id", "listing_ref", "title", "price_eur",
-                "mileage", "condition", "location_region", "source_url",
-                "listed_at", "last_seen_at", "valid_until", "is_active",
-                "listing_source_name", "listing_source_license",
-                "listing_source_ranking_permission",
-            )
-        ),
-        "candidate_price_basis": "list_price",
-        "list_price_decision_id": UUID("40000000-0000-4000-8000-000000000001"),
-        "list_price_source_url": "https://example.test/price-list",
-        "list_price_terms": {"printed_basis": "incl_vat"},
-    }
-    conn = RecordingConnection()
-    conn.rows = [offer_row, list_price_row]
-
-    offer, list_price = AdvisorRepository(conn).list_candidates(as_of=datetime.now(timezone.utc))
-
-    assert offer["price_basis"] == "offer"
-    assert offer["offer"]["id"] == shared["listing_id"]
-    assert list_price["price_basis"] == "list_price"
-    assert list_price["offer"] is None
-    assert list_price["list_price"]["source_url"] == "https://example.test/price-list"
-
-
-def test_legacy_child_rows_are_read_for_v1_specs_only():
-    conn = RecordingConnection()
-    AdvisorRepository(conn).list_candidates(as_of=datetime.now(timezone.utc))
-    sql = conn.calls[0][0]
-
-    end = sql.index(") AS safety_ratings")
-    fragment = sql[sql.rfind("COALESCE(", 0, end) : end]
-    assert "AND s.catalog_version = 1" in fragment
-    provenance_end = sql.index(") AS spec_provenance")
-    provenance = sql[sql.rfind("COALESCE(", 0, provenance_end) : provenance_end]
-    assert "catalog_version" not in provenance
-
-
-def test_model_analysis_query_drops_used_offers_without_mileage():
-    conn = RecordingConnection()
-    AdvisorRepository(conn).list_model_analysis_candidates(as_of=datetime.now(timezone.utc))
-    sql = conn.calls[0][0]
-    start = sql.index("LEFT JOIN catalog_usable_listings")
-    join = sql[start : sql.index("WHERE", start)]
-    assert "l.condition = 'new'" in join
-    assert "l.mileage IS NOT NULL" in join
-
+    assert not any(ratings().values())
+    conn.execute(
+        "UPDATE sources SET ranking_permission = 'permitted' "
+        "WHERE source_key = 'drivewise-synthetic-review-only'"
+    )
+    shown = ratings()
+    assert shown.pop(rated.variant_key) == ["Synthetic Euro NCAP"]
+    assert shown and all(not r for r in shown.values())
 
 
 def _vehicle(vehicle_id=VEHICLE_ID):
@@ -326,63 +264,3 @@ def test_four_hundred_digit_numbers_are_a_clean_422(
 
     assert response.status_code == 422
     assert response.json()["detail"]
-
-
-def _candidate_row():
-    return {
-        "vehicle_id": VEHICLE_ID,
-        "canonical_key": "it-fiat-panda-2024",
-        "model_family_key": "it-fiat-panda",
-        "make": "Fiat",
-        "model": "Panda",
-        "model_year": 2024,
-        "vehicle_body_style": "city_car",
-        "vehicle_fuel_type": "petrol",
-        "market": "IT",
-        "base_price_eur": 15_000,
-        "spec_id": DEFAULT_SPEC_ID,
-        "variant_key": "it-fiat-panda-2024-city",
-        "is_default": True,
-        "trim": "City",
-        "spec_body_style": "city_car",
-        "spec_fuel_type": "petrol",
-        "list_price_eur": 18_000,
-        "drivetrain": "fwd",
-        "transmission": "manual",
-        "engine": "1.0",
-        "horsepower": 70,
-        "battery_kwh": None,
-        "energy_consumption_kwh_100km": None,
-        "consumption_l_100km": 5.0,
-        "wltp_range_km": None,
-        "co2_g_km": 110,
-        "euro_emission_standard": "Euro 6e",
-        "seats": 4,
-        "cargo_volume_liters": 225,
-        "generation_name": None,
-        "length_mm": None,
-        "width_mm": None,
-        "height_mm": None,
-        "curb_weight_kg": None,
-        "engine_code": None,
-        "power_kw": None,
-        "transmission_type": None,
-        "safety_ratings": [],
-        "spec_provenance": [],
-        "listing_id": UUID("30000000-0000-4000-8000-000000000101"),
-        "source_id": UUID("10000000-0000-4000-8000-000000000101"),
-        "listing_ref": "panda-1",
-        "title": "Fiat Panda",
-        "price_eur": 17_500,
-        "mileage": None,
-        "condition": "new",
-        "location_region": "Piemonte",
-        "source_url": "https://example.test/offers/1",
-        "listed_at": None,
-        "last_seen_at": None,
-        "valid_until": None,
-        "is_active": True,
-        "listing_source_name": "Reviewed catalog",
-        "listing_source_license": "Synthetic test data",
-        "listing_source_ranking_permission": "permitted",
-    }

@@ -1,15 +1,13 @@
 from datetime import datetime, timezone
 from typing import get_args
+from uuid import UUID
 
 import pytest
 
 from app.catalog.contract import BodyStyle
 from app.schemas.advisor import AdvisorPriority
 from app.schemas.guided_decisions import DecisionProfile
-from app.services.guided_decisions.engine import (
-    _advisor_request_from_profile,
-    process_guided_decision_turn,
-)
+from app.services.guided_decisions.engine import process_guided_decision_turn
 from app.services.guided_decisions.interpreter import extract_profile_updates
 from app.services.guided_decisions.questions import (
     BODY_STYLE_OPTIONS,
@@ -17,15 +15,16 @@ from app.services.guided_decisions.questions import (
     QUESTION_DEFINITIONS,
     next_question,
 )
-from test_guided_decisions import (
-    DECISION_ID,
+from conftest import (
+    GUIDED_AS_OF,
+    CandidateAdvisorRepository,
     EmptyAdvisorRepository,
-    _complete_guided_profile,
-    _fact,
-    guided_client as guided_client,
+    complete_guided_profile,
+    decision_fact,
 )
 
 AS_OF = datetime(2026, 9, 7, tzinfo=timezone.utc)
+DECISION_ID = UUID("60000000-0000-4000-8000-000000000001")
 
 
 @pytest.mark.parametrize(
@@ -63,10 +62,10 @@ AS_OF = datetime(2026, 9, 7, tzinfo=timezone.utc)
     ],
 )
 def test_short_answer_advances_active_question(key, answer, value):
-    profile = _complete_guided_profile()
-    profile.parking = _fact("garage")
+    profile = complete_guided_profile()
+    profile.parking = decision_fact("garage")
     for name in type(profile.garage).model_fields:
-        setattr(profile.garage, name, _fact(5000))
+        setattr(profile.garage, name, decision_fact(5000))
     target = profile.garage if key.startswith("garage.") else profile
     setattr(target, key.split(".")[-1], None)
     assert next_question(profile).id == key
@@ -100,7 +99,7 @@ def test_short_answer_advances_active_question(key, answer, value):
     ],
 )
 def test_no_hard_constraints_is_explicit_and_round_trips(answer):
-    original = _complete_guided_profile()
+    original = complete_guided_profile()
     profile, updated = extract_profile_updates(
         answer,
         original,
@@ -157,7 +156,7 @@ def test_no_hard_constraints_survives_api_get_and_new_session(guided_client):
         "/guided-decisions", json={"message": "SUV per la famiglia, budget 35000 euro"}
     ).json()
     repository.record = repository.record.model_copy(
-        update={"decision_profile": _complete_guided_profile()}
+        update={"decision_profile": complete_guided_profile()}
     )
     response = client.post(
         f"/guided-decisions/{created['decisionId']}/turns",
@@ -179,7 +178,7 @@ def test_no_hard_constraints_survives_api_get_and_new_session(guided_client):
 def test_each_hard_constraint_option_completes_question(answer):
     profile, _ = extract_profile_updates(
         answer,
-        _complete_guided_profile(),
+        complete_guided_profile(),
         expected_question_id="constraint_modes",
         captured_at=AS_OF,
     )
@@ -189,7 +188,7 @@ def test_each_hard_constraint_option_completes_question(answer):
 
 
 def test_no_constraints_can_clear_previous_hard_modes():
-    profile = _complete_guided_profile()
+    profile = complete_guided_profile()
     profile.constraint_modes.budget = "hard"
     profile.constraint_modes.transmission = "hard"
     updated, _ = extract_profile_updates(
@@ -304,27 +303,36 @@ def test_priorities_keep_the_order_the_user_wrote(message, expected):
 
 
 def _with_garage(profile, parking):
-    profile.parking = _fact(parking)
+    profile.parking = decision_fact(parking)
     for field in ("useful_length_mm", "useful_width_mm", "useful_height_mm",
                   "door_width_mm", "door_height_mm"):
-        setattr(profile.garage, field, _fact(2_500))
+        setattr(profile.garage, field, decision_fact(2_500))
     return profile
 
 
-def test_garage_dimensions_only_apply_while_parking_in_a_garage():
-    in_garage = _advisor_request_from_profile(_with_garage(_complete_guided_profile(), "garage"))
-    outdoor = _advisor_request_from_profile(
-        _with_garage(_complete_guided_profile(), "outdoor_space")
+def _preview_garage_fit(parking):
+    result = process_guided_decision_turn(
+        decision_id=DECISION_ID,
+        profile_version=1,
+        current_profile=_with_garage(complete_guided_profile(), parking),
+        message="ok",
+        advisor_repository=CandidateAdvisorRepository(),
+        as_of=GUIDED_AS_OF,
     )
-    assert in_garage.garage is not None
-    assert outdoor.garage is None
+    (item,) = [item for group in result.preview_ranking.groups for item in group.items]
+    return item.evidence["assessments"]["garage_fit"]
+
+
+def test_garage_dimensions_only_apply_while_parking_in_a_garage():
+    assert "request.garage" not in _preview_garage_fit("garage")["missing_data"]
+    assert _preview_garage_fit("outdoor_space")["missing_data"] == ["request.garage"]
 
 
 def test_family_primary_use_makes_children_question_applicable():
     definition = QUESTION_DEFINITIONS["children_count"]
-    profile = DecisionProfile(primary_use=_fact("family"))
+    profile = DecisionProfile(primary_use=decision_fact("family"))
     assert definition.is_applicable(profile)
-    assert not definition.is_applicable(DecisionProfile(primary_use=_fact("city")))
+    assert not definition.is_applicable(DecisionProfile(primary_use=decision_fact("city")))
 
 
 def test_hand_ordered_options_are_schema_values():

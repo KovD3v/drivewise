@@ -246,13 +246,12 @@ def publish_catalog_v2(
     batch_id: UUID,
     *,
     artifact_root: Path,
+    allow_synthetic: bool,
     adopt_legacy=False,
-    allow_synthetic: bool = True,
 ) -> str:
     """Publish a staged batch in one transaction.
 
-    The library default keeps synthetic fixtures publishable for tests; the
-    import CLI passes allow_synthetic=False unless --allow-synthetic is given.
+    The import CLI passes allow_synthetic=False unless --allow-synthetic is given.
     """
     with conn.transaction():
         # ponytail: serialize local batch publishers; use per-variant locks at higher throughput.

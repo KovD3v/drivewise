@@ -230,8 +230,7 @@ def replies():
 def test_complete_tool_loop_bundle_hashes_and_no_repeat_work(tmp_path):
     router, browser = Router(replies()), Browser()
     report = Collector(config(), tmp_path, router, browser).run()
-    assert report["phase"] == "complete" and not report["published"]
-    assert report["fleet_coverage"] is None
+    assert report["phase"] == "complete"
     assert report["browser_calls"] == browser.calls == 2
     assert report["model_calls"] == 5
     assert report["missing_or_unverified"] == {

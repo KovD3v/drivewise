@@ -1,7 +1,4 @@
 import copy
-import hashlib
-import json
-import os
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -11,10 +8,9 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from psycopg import sql
-from psycopg.rows import dict_row
 
 from app.api.dependencies import get_advisor_repository, get_vehicles_repository
-from app.db.migrations import MIGRATIONS_PATH, run_migrations
+from app.db.migrations import MIGRATIONS_PATH
 from app.catalog.contract import CatalogValidationError
 from app.ingestion.catalog_v2 import CatalogV2
 from app.ingestion.catalog_v2_writer import (
@@ -36,53 +32,9 @@ from app.services.guided_decisions.engine import process_guided_decision_turn
 from app.schemas.guided_decisions import DecisionProfile
 from app.services.vehicles.resolver import resolve_vehicle_query
 
+from conftest import add_fact, add_list_price, bundle, publish, vehicle_id
+
 ROOT = Path(__file__).resolve().parents[3]
-
-
-def bundle(tmp_path):
-    data = json.loads(
-        (ROOT / "data/fixtures/catalog/catalog-v2.synthetic.json").read_text()
-    )
-    for snapshot in data["snapshots"]:
-        content = f"Synthetic test evidence {snapshot['id']}".encode()
-        path = tmp_path / snapshot["artifact_path"]
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(content)
-        snapshot["content_sha256"] = hashlib.sha256(content).hexdigest()
-    return data
-
-
-@pytest.fixture
-def conn():
-    url = os.getenv("TEST_DATABASE_URL")
-    if not url:
-        pytest.skip("TEST_DATABASE_URL is not configured")
-    run_migrations(url)
-    with psycopg.connect(url, row_factory=dict_row, autocommit=True) as connection:
-        with connection.transaction(force_rollback=True):
-            schema = f"v2_publication_{uuid4().hex}"
-            connection.execute(
-                sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema))
-            )
-            connection.execute(
-                sql.SQL("SET LOCAL search_path TO {}, public").format(
-                    sql.Identifier(schema)
-                )
-            )
-            for migration in sorted(MIGRATIONS_PATH.glob("*.sql")):
-                if not migration.name.startswith("0001"):
-                    connection.execute(migration.read_text())
-            yield connection
-
-
-def publish(conn, data, root, **kwargs):
-    batch_id = stage_catalog_v2(
-        conn, CatalogV2.model_validate(data), artifact_root=root
-    )
-    assert (
-        publish_catalog_v2(conn, batch_id, artifact_root=root, **kwargs) == "published"
-    )
-    return batch_id
 
 
 def test_artifact_hash_and_symlink_escape(tmp_path):
@@ -107,8 +59,8 @@ def test_staging_publication_retry_and_api(conn, tmp_path):
     assert (
         conn.execute("SELECT count(*) AS n FROM source_snapshots").fetchone()["n"] == 0
     )
-    assert publish_catalog_v2(conn, batch, artifact_root=tmp_path) == "published"
-    assert publish_catalog_v2(conn, batch, artifact_root=tmp_path) == "unchanged"
+    assert publish_catalog_v2(conn, batch, artifact_root=tmp_path, allow_synthetic=True) == "published"
+    assert publish_catalog_v2(conn, batch, artifact_root=tmp_path, allow_synthetic=True) == "unchanged"
     repo = VehiclesRepository(conn)
     vehicles = repo.list_vehicles(VehicleFilters(make="Acme", vehicle_type="car"))
     assert len(vehicles) == 3
@@ -143,7 +95,7 @@ def test_staging_publication_retry_and_api(conn, tmp_path):
         conn, CatalogV2.model_validate(data), artifact_root=tmp_path
     )
     with pytest.raises(CatalogValidationError, match="Immutable"):
-        publish_catalog_v2(conn, batch, artifact_root=tmp_path)
+        publish_catalog_v2(conn, batch, artifact_root=tmp_path, allow_synthetic=True)
     assert (
         conn.execute(
             "SELECT published_at FROM catalog_v2_batches WHERE id = %s", (batch,)
@@ -154,52 +106,6 @@ def test_staging_publication_retry_and_api(conn, tmp_path):
         conn.execute("SELECT count(*) AS n FROM fact_decisions").fetchone()["n"]
         == counts
     )
-
-
-def add_fact(data, metric, value, context=None, variant="metro-g1-ice"):
-    observation = {
-        "id": str(uuid4()),
-        "snapshot_id": data["snapshots"][0]["id"],
-        "variant_key": variant,
-        "metric": metric,
-        "raw_value": str(value),
-        "raw_unit": "count",
-        "value_min": value,
-        "value_max": value,
-        "unit": "count",
-        "context": context or {"market": "IT"},
-        "evidence_excerpt": "Synthetic test fact",
-        "evidence_locator": "test",
-        "extractor_version": "test-1",
-    }
-    units = {
-        "cargo_volume_liters": "l",
-        "liquid_consumption_l_100km": "l/100km",
-        "mass_kg": "kg",
-        "length_mm": "mm",
-        "body_width_mm": "mm",
-        "height_mm": "mm",
-        "engine_power_kw": "kW",
-        "system_power_kw": "kW",
-    }
-    observation["unit"] = observation["raw_unit"] = units.get(metric, "count")
-    decision = {
-        "id": str(uuid4()),
-        "variant_key": variant,
-        "metric": metric,
-        "context": observation["context"],
-        "status": "verified",
-        "selected_observation_id": observation["id"],
-        "evidence_ids": [observation["id"]],
-        "reason": "Synthetic publication test",
-        "actor_kind": "human",
-        "actor_id": "test",
-        "policy_version": "test-1",
-        "decided_at": "2026-09-15T12:00:00Z",
-    }
-    data["observations"].append(observation)
-    data["decisions"].append(decision)
-    return decision
 
 
 def test_revocation_conflicts_contexts_and_stale_replay(conn, tmp_path):
@@ -261,33 +167,13 @@ def test_revocation_conflicts_contexts_and_stale_replay(conn, tmp_path):
         conn, CatalogV2.model_validate(fork), artifact_root=tmp_path
     )
     with pytest.raises(psycopg.errors.UniqueViolation):
-        publish_catalog_v2(conn, batch, artifact_root=tmp_path)
+        publish_catalog_v2(conn, batch, artifact_root=tmp_path, allow_synthetic=True)
     assert (
         conn.execute(
             "SELECT count(*) AS n FROM spec_observations WHERE metric = 'cargo_volume_liters'"
         ).fetchone()["n"]
         == 0
     )
-
-
-def add_list_price(data, value="12200.01", variant="metro-g1-ice", **terms):
-    """Synthetic price-list row printed without VAT; the fact stores the VAT-inclusive value."""
-    decision = add_fact(data, "list_price_eur", value, variant=variant)
-    observation = data["observations"][-1]
-    observation.update(
-        unit="EUR",
-        raw_unit="EUR excl. VAT",
-        raw_value="10000.01",
-        list_price={
-            "printed_amount_eur": "10000.01",
-            "printed_basis": "excl_vat",
-            "vat_rate_percent": "22",
-            "trim_label": "Synthetic Trim 50/68",
-            "price_list_valid_from": "2026-01-01",
-            **terms,
-        },
-    )
-    return decision
 
 
 def test_list_price_is_read_from_permitted_v2_facts_only(conn, tmp_path):
@@ -389,9 +275,9 @@ def test_adoption_preserves_ids_and_blocks_legacy_writes(conn, tmp_path):
         conn, CatalogV2.model_validate(data), artifact_root=tmp_path
     )
     with pytest.raises(CatalogValidationError, match="adopt-legacy"):
-        publish_catalog_v2(conn, batch, artifact_root=tmp_path)
+        publish_catalog_v2(conn, batch, artifact_root=tmp_path, allow_synthetic=True)
     assert (
-        publish_catalog_v2(conn, batch, artifact_root=tmp_path, adopt_legacy=True)
+        publish_catalog_v2(conn, batch, artifact_root=tmp_path, adopt_legacy=True, allow_synthetic=True)
         == "published"
     )
     saved = conn.execute(
@@ -551,6 +437,13 @@ def test_permitted_facts_feed_both_consumers_and_revocation_removes_them(
     )
     assert analysis["listings"][0]["price_eur"] == 10000
     assert identity(analysis["specs"][0]) == expected_identity
+    # A used offer of unknown mileage cannot set a reference price.
+    conn.execute("UPDATE listings SET mileage = NULL WHERE id = %s", (listing_id,))
+    assert all(
+        not c["listings"]
+        for c in repo.list_model_analysis_candidates(as_of=datetime.now(timezone.utc))
+    )
+    conn.execute("UPDATE listings SET mileage = 10000 WHERE id = %s", (listing_id,))
     assert analysis["specs"][0]["consumption_l_100km"] == 4.5
     later = datetime.now(timezone.utc) + timedelta(days=40)
     assert all(not c["listings"] for c in repo.list_model_analysis_candidates(as_of=later))
@@ -584,17 +477,17 @@ def test_publish_rechecks_artifacts_and_identity_collision_rolls_back(conn, tmp_
         "changed after staging"
     )
     with pytest.raises(CatalogValidationError):
-        publish_catalog_v2(conn, batch, artifact_root=tmp_path)
+        publish_catalog_v2(conn, batch, artifact_root=tmp_path, allow_synthetic=True)
     assert (
         conn.execute("SELECT count(*) AS n FROM source_snapshots").fetchone()["n"] == 0
     )
     data = bundle(tmp_path)
-    publish_catalog_v2(conn, batch, artifact_root=tmp_path)
+    publish_catalog_v2(conn, batch, artifact_root=tmp_path, allow_synthetic=True)
     data["vehicles"][0]["canonical_key"] = "duplicate-identity"
     data["variants"][0]["vehicle_key"] = "duplicate-identity"
     bad = stage_catalog_v2(conn, CatalogV2.model_validate(data), artifact_root=tmp_path)
     with pytest.raises(psycopg.errors.UniqueViolation):
-        publish_catalog_v2(conn, bad, artifact_root=tmp_path)
+        publish_catalog_v2(conn, bad, artifact_root=tmp_path, allow_synthetic=True)
     assert (
         conn.execute(
             "SELECT count(*) AS n FROM vehicles WHERE make = 'Acme'"
@@ -718,12 +611,6 @@ def test_detail_reads_same_meaning_fields_from_reviewed_facts(conn, tmp_path):
 
 RIDGE = "it-acme-ridge-2026"
 GLIDE = "it-acme-glide-2026"
-
-
-def vehicle_id(conn, canonical_key):
-    return conn.execute(
-        "SELECT id FROM vehicles WHERE canonical_key = %s", (canonical_key,)
-    ).fetchone()["id"]
 
 
 def test_two_wheelers_are_listed_typed_and_detailed(conn, tmp_path):

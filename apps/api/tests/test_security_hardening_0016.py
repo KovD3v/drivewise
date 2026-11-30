@@ -16,7 +16,7 @@ from psycopg.types.json import Jsonb
 
 from app.db import migrations
 from app.db.migrations import MIGRATIONS_PATH
-from tests.test_catalog_v2_publication import bundle, conn, publish  # noqa: F401
+from conftest import bundle, publish
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -35,7 +35,6 @@ def load_purge_script():
     return module
 
 
-
 def test_0016_is_additive_and_names_every_hardening_step():
     text = MIGRATION_0016.read_text()
 
@@ -52,7 +51,6 @@ def test_0016_is_additive_and_names_every_hardening_step():
     assert "public." not in text
     for destructive in ("DROP TABLE", "DELETE FROM", "UPDATE "):
         assert destructive not in text
-
 
 
 def test_migration_checksum_is_the_sha256_of_its_sql():
@@ -106,7 +104,6 @@ def test_edited_applied_migration_fails_and_legacy_rows_are_trusted(monkeypatch)
                 migrations.run_migrations(scoped_url)
         finally:
             admin.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
-
 
 
 @pytest.mark.parametrize(
@@ -233,7 +230,6 @@ def test_agent_decision_needs_human_or_rule_sign_off_to_rank(conn, tmp_path):  #
 
     signed_off = _supersede(conn, agent, actor_kind="rule", seconds=2)
     assert _eligible(conn, signed_off) is True
-
 
 
 def test_purge_parses_days_and_defaults_to_a_dry_run():

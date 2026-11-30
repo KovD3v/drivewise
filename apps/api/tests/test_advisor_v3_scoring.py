@@ -1,15 +1,13 @@
-from datetime import datetime, timezone
+from typing import get_args
 
-from app.schemas.advisor import AdvisorRecommendationRequest
+import pytest
+
+from app.schemas.advisor import AdvisorPriority, AdvisorRecommendationRequest
 from app.services.advisor.confidence import decision_confidence
-from app.services.advisor.decision import ModuleAssessment
 from app.services.advisor.scoring import score_recommendations
 from app.services.advisor import scoring as scoring_module
 
-from test_advisor_scoring import candidate
-
-
-AS_OF = datetime(2026, 7, 16, 12, tzinfo=timezone.utc)
+from conftest import CANDIDATE_AS_OF as AS_OF, candidate
 
 
 def complete_candidate(index: int = 1):
@@ -221,60 +219,24 @@ def test_ranking_stability_has_no_invented_single_or_tie_signal():
     assert separated[0].evidence["ranking_stability"] > 0
 
 
-def test_exact_composition_gold_uses_stubbed_assessments(monkeypatch):
+def test_ranked_priorities_weigh_fifty_thirty_twenty():
     candidate_data = complete_candidate()
-    candidate_data["offer"]["price_eur"] = 19_444.444444
-    candidate_data["spec"]["consumption_l_100km"] = 7.6666667 / 1.91662
     candidate_data["decision_context"]["vehicle_dna"] = {
-        "city": {"value": 80},
-        "comfort": {"value": 90},
-        "sport": {"value": 70},
-        "travel": {"value": 71.3333333},
-        "technology": {"value": 80},
+        "comfort": {"value": 100},
+        "sport": {"value": 0},
+        "travel": {"value": 50},
+        "technology": {"value": 50},
     }
-    monkeypatch.setattr(
-        scoring_module,
-        "estimate_tco",
-        lambda *args, **kwargs: ModuleAssessment(
-            status="estimated", version="tco-v1", value=4923.809524, assumptions=("stub",)
-        ),
-    )
-    monkeypatch.setattr(
-        scoring_module,
-        "assess_reliability",
-        lambda _candidate: ModuleAssessment(status="available", version="reliability-v1", value=90),
-    )
-    monkeypatch.setattr(
-        scoring_module,
-        "assess_safety",
-        lambda _candidate: ModuleAssessment(status="available", version="safety-v1", value=66.190476),
-    )
-    monkeypatch.setattr(
-        scoring_module,
-        "powertrain_fit",
-        lambda *args, **kwargs: ModuleAssessment(status="available", version="powertrain-fit-v1", value=80),
-    )
-    monkeypatch.setattr(
-        scoring_module,
-        "family_fit",
-        lambda *args, **kwargs: ModuleAssessment(status="available", version="family-fit-v1", value=80),
-    )
-    item = score_one(
-        candidate_data,
-        priorities=["reliability", "running_cost", "comfort"],
-    )
-    assert item.structural_fit == 80.0
-    assert item.preference_fit == 90.0
-    assert item.decision_score == 83.5
-    assert item.score == item.decision_score
+    ranked = score_one(candidate_data, priorities=["comfort", "technology", "performance"])
+    reversed_ = score_one(candidate_data, priorities=["performance", "technology", "comfort"])
+    assert ranked.preference_fit == 65.0
+    assert reversed_.preference_fit == 35.0
 
 
-def test_priority_metric_mapping_is_complete():
-    assert set(scoring_module.PRIORITY_METRIC) == {
-        "price", "budget", "running_cost", "space", "family", "reliability",
-        "safety", "comfort", "performance", "technology", "efficiency_range",
-        "powertrain_fit",
-    }
+@pytest.mark.parametrize("priority", get_args(AdvisorPriority))
+def test_every_accepted_priority_is_scored(priority):
+    item = score_one(complete_candidate(), priorities=[priority])
+    assert item.score is not None
 
 
 def test_penalties_are_ordered_and_capped_before_composition():

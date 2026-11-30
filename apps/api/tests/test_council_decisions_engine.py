@@ -24,7 +24,7 @@ from app.api.dependencies import (
 from app.api.dependencies import get_clock
 from app.main import app
 from app.schemas.advisor import AdvisorConstraintModes, AdvisorRecommendationRequest
-from app.schemas.guided_decisions import DecisionFact, DecisionProfile, GarageProfile
+from app.schemas.guided_decisions import DecisionProfile, GarageProfile
 from app.services.advisor import messages_it
 from app.services.advisor.garage import garage_fit
 from app.services.advisor.scoring import build_assumptions, score_recommendations
@@ -36,11 +36,12 @@ from app.services.guided_decisions.engine import (
 from app.services.guided_decisions.garage import evaluate_garage_compatibility
 from app.services.guided_decisions.interpreter import extract_profile_updates
 from app.services.guided_decisions.questions import QUESTION_DEFINITIONS
-from test_advisor_scoring import candidate as scoring_candidate
-from test_guided_decisions import (
+from conftest import (
     CandidateAdvisorRepository,
     EmptyAdvisorRepository,
     InMemoryGuidedDecisionsRepository,
+    candidate as scoring_candidate,
+    decision_fact,
 )
 
 
@@ -56,12 +57,6 @@ DIMENSIONS = {
 }
 
 
-def _fact(value):
-    return DecisionFact(
-        value=value, confidence=1, source="user", confirmed=True, updated_at=AS_OF
-    )
-
-
 def _extract(message: str, expected_question_id: str | None = None, profile=None):
     return extract_profile_updates(
         message,
@@ -74,9 +69,9 @@ def _extract(message: str, expected_question_id: str | None = None, profile=None
 def _ready_profile(**overrides) -> DecisionProfile:
     """A profile that unblocks the preview, so the Advisor request is built."""
     values = {
-        "budget_eur": _fact(30_000),
-        "primary_use": _fact("city"),
-        "annual_km": _fact(15_000),
+        "budget_eur": decision_fact(30_000),
+        "primary_use": decision_fact("city"),
+        "annual_km": decision_fact(15_000),
         **overrides,
     }
     return DecisionProfile(**values)
@@ -109,7 +104,6 @@ def guided_api():
     app.dependency_overrides[get_clock] = lambda: AS_OF
     yield TestClient(app), decisions, advisor
     app.dependency_overrides.clear()
-
 
 
 def _create(client) -> str:
@@ -146,7 +140,7 @@ def test_reopened_decision_falls_back_to_stored_answer_for_legacy_profile(guided
     stored_ranking = decisions.record.last_response["previewRanking"]
     # A legacy profile that today's Advisor validation rejects.
     legacy = decisions.record.decision_profile.model_copy(
-        update={"passengers_usual": _fact(0)}
+        update={"passengers_usual": decision_fact(0)}
     )
     decisions.record = decisions.record.model_copy(update={"decision_profile": legacy})
 
@@ -211,7 +205,6 @@ def test_preview_runs_a_single_catalogue_query():
         as_of=AS_OF,
     )
     assert repository.calls == [("list", AS_OF)]
-
 
 
 ADVERSARIAL_PAYLOADS = {
@@ -386,11 +379,10 @@ def test_infinity_over_http_returns_422(guided_api):
     assert nan.status_code == 422
 
 
-
 def _partial_garage_profile(**dimensions) -> DecisionProfile:
     return DecisionProfile(
-        parking=_fact("garage"),
-        garage=GarageProfile(**{key: _fact(value) for key, value in dimensions.items()}),
+        parking=decision_fact("garage"),
+        garage=GarageProfile(**{key: decision_fact(value) for key, value in dimensions.items()}),
     )
 
 
@@ -452,8 +444,8 @@ def test_advisor_garage_fit_excludes_a_demonstrated_misfit():
 
 def _hard_garage_profile(**dimensions) -> DecisionProfile:
     return _ready_profile(
-        parking=_fact("garage"),
-        garage=GarageProfile(**{key: _fact(value) for key, value in dimensions.items()}),
+        parking=decision_fact("garage"),
+        garage=GarageProfile(**{key: decision_fact(value) for key, value in dimensions.items()}),
         constraint_modes=AdvisorConstraintModes(garage="hard"),
     )
 
@@ -496,7 +488,6 @@ def test_soft_garage_with_missing_measures_is_unchanged():
     items = [item for group in response.preview_ranking.groups for item in group.items]
     assert items
     assert all("garage.door_height_mm" not in item.missing_factors for item in items)
-
 
 
 def test_assumptions_are_italian_and_quote_the_shared_energy_constants():

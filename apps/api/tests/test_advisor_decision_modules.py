@@ -15,9 +15,10 @@ from app.services.advisor.energy_prices import (
 )
 from app.services.advisor.tco import estimate_tco
 from app.services.advisor.constraints import evaluate_constraints, transmission_is_automatic
-from app.services.advisor.scoring import _category_fit, _evidence_completeness, _tco_assessment
+from app.services.advisor.scoring import score_recommendations
 from app.services.advisor.garage import family_fit, garage_fit
 from app.services.advisor.powertrain import powertrain_fit
+from conftest import CANDIDATE_AS_OF, candidate as scoring_candidate
 
 
 AS_OF = datetime(2026, 8, 25, tzinfo=timezone.utc)
@@ -562,14 +563,26 @@ def test_hard_garage_missing_folded_width_is_insufficient_data(candidate):
     assert "vehicle.width_mirrors_folded_mm" in result.missing_data
 
 
-def test_partial_tco_is_not_scored_as_cheaper(candidate):
-    complete = _tco_assessment(estimate_tco(v3_request(), candidate, as_of=AS_OF), 30_000)
-    candidate["spec"]["power_kw"] = None
-    partial = _tco_assessment(estimate_tco(v3_request(), candidate, as_of=AS_OF), 30_000)
-    assert complete.value is not None
-    assert partial.value is None
-    assert partial.status == "insufficient_data"
-    assert "tax" in partial.missing_data
+def _scored(request, candidate):
+    (item,) = score_recommendations(request, [candidate], as_of=CANDIDATE_AS_OF).items
+    return item
+
+
+def test_partial_tco_is_not_scored_as_cheaper():
+    complete = scoring_candidate(1)
+    complete["spec"]["power_kw"] = 96.0
+    partial = scoring_candidate(1)
+    partial["spec"]["power_kw"] = None
+
+    complete_item = _scored(v3_request(), complete)
+    partial_item = _scored(v3_request(), partial)
+
+    assert "tco" not in complete_item.missing_factors
+    assert {"tco", "tax"} <= set(partial_item.missing_factors)
+    assert (
+        partial_item.pillar_scores["economics"]
+        < complete_item.pillar_scores["economics"]
+    )
 
 
 @pytest.mark.parametrize(
@@ -605,27 +618,46 @@ def test_hard_transmission_accepts_dct_and_rejects_manual(candidate):
 
 
 def test_category_fit_follows_soft_body_and_fuel_preferences():
-    plain = _category_fit(v3_request(), body_style="hatchback", fuel_type="petrol")
-    with_matching = _category_fit(
-        v3_request(preferred_body_style="hatchback", preferred_fuel_type="petrol"),
-        body_style="hatchback",
-        fuel_type="petrol",
+    def practicality(**preferences):
+        item = _scored(v3_request(**preferences), scoring_candidate(1))
+        return item.pillar_scores["practicality"]
+
+    plain = practicality()
+    with_matching = practicality(
+        preferred_body_style="hatchback", preferred_fuel_type="petrol"
     )
-    with_other = _category_fit(
-        v3_request(preferred_body_style="suv", preferred_fuel_type="diesel"),
-        body_style="hatchback",
-        fuel_type="petrol",
-    )
+    with_other = practicality(preferred_body_style="suv", preferred_fuel_type="diesel")
     assert with_other < plain <= with_matching
 
 
-def test_unavailable_assessments_earn_no_evidence_completeness():
-    def module(status, missing=()):
-        return ModuleAssessment(
-            status=status, version="t", assumptions=("a",), missing_data=missing
-        )
+def test_an_available_assessment_raises_evidence_completeness():
+    unrated = scoring_candidate(1)
+    rated = scoring_candidate(1)
+    rated["decision_context"] = {
+        "safety": {
+            "ratings": [
+                {
+                    "assessment_system": "Euro NCAP",
+                    "assessment_year": 2025,
+                    "overall_stars": 5,
+                    "adult_occupant_percent": 88,
+                    "child_occupant_percent": 84,
+                    "vulnerable_road_users_percent": 72,
+                    "safety_assist_percent": 79,
+                    "source_name": "Synthetic ratings",
+                    "source_url": "https://example.test/safety",
+                    "observed_at": "2026-07-01T00:00:00Z",
+                }
+            ]
+        }
+    }
 
-    assert _evidence_completeness({"a": module("insufficient_data", ("reliability",))}) == 0.0
-    assert _evidence_completeness({"a": module("available")}) == 100.0
-    assert _evidence_completeness({"a": module("available", ("tax",))}) == 70.0
-    assert _evidence_completeness({"a": module("estimated", ("tax",))}) == 70.0
+    unrated_item = _scored(v3_request(), unrated)
+    rated_item = _scored(v3_request(), rated)
+
+    assert unrated_item.evidence["assessments"]["safety"]["status"] == "insufficient_data"
+    assert rated_item.evidence["assessments"]["safety"]["status"] == "available"
+    assert (
+        rated_item.evidence["evidence_completeness"]
+        > unrated_item.evidence["evidence_completeness"]
+    )

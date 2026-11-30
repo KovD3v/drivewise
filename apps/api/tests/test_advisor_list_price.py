@@ -14,7 +14,7 @@ from app.ingestion.catalog_v2 import ListPriceTerms
 from app.schemas.advisor import AdvisorRecommendationItem, AdvisorRecommendationRequest
 from app.services.advisor.scoring import score_recommendations
 from app.services.advisor.tco import estimate_tco
-from tests.test_advisor_scoring import AS_OF, candidate
+from conftest import CANDIDATE_AS_OF as AS_OF, candidate
 
 
 # Synthetic ex-VAT row: 15,000.00 x (1 + 22/100) = 18,300.00 exactly.
