@@ -755,7 +755,6 @@ def _tco_assessment(
             missing_data=assessment.missing_data,
         )
     annual = float(assessment.value)
-    # Lower annual cost is better.
     target = max(3500.0, 0.22 * budget_max_eur)
     ratio = annual / target
     value = 100.0 if ratio <= 0.85 else 95.0 if ratio <= 1 else max(0.0, 95 - (ratio - 1) * 42)

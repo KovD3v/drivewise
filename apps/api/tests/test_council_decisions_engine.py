@@ -111,8 +111,6 @@ def guided_api():
     app.dependency_overrides.clear()
 
 
-# --- C1: live recompute and turn cap -------------------------------------
-
 
 def _create(client) -> str:
     created = client.post(
@@ -214,8 +212,6 @@ def test_preview_runs_a_single_catalogue_query():
     )
     assert repository.calls == [("list", AS_OF)]
 
-
-# --- H1/L5: interpreter -----------------------------------------------------
 
 
 ADVERSARIAL_PAYLOADS = {
@@ -390,8 +386,6 @@ def test_infinity_over_http_returns_422(guided_api):
     assert nan.status_code == 422
 
 
-# --- Garage ---------------------------------------------------------------
-
 
 def _partial_garage_profile(**dimensions) -> DecisionProfile:
     return DecisionProfile(
@@ -503,8 +497,6 @@ def test_soft_garage_with_missing_measures_is_unchanged():
     assert items
     assert all("garage.door_height_mm" not in item.missing_factors for item in items)
 
-
-# --- D1/D3: Italian messages ------------------------------------------------
 
 
 def test_assumptions_are_italian_and_quote_the_shared_energy_constants():

@@ -62,8 +62,6 @@ def real_origin(data):
     return data
 
 
-# --- https-only provenance (F-23, L4) ---------------------------------------
-
 
 def test_snapshot_urls_must_use_https(tmp_path):
     data = bundle(tmp_path)
@@ -71,8 +69,6 @@ def test_snapshot_urls_must_use_https(tmp_path):
     with pytest.raises(ValidationError, match="snapshot url must use https"):
         CatalogV2.model_validate(data)
 
-
-# --- synthetic sources cannot rank by accident (F-23) -----------------------
 
 
 def test_synthetic_detection_covers_test_hosts_and_licences(tmp_path):
@@ -137,8 +133,6 @@ def test_publish_refuses_synthetic_ranking_evidence_when_asked(conn, tmp_path): 
     assert publish_catalog_v2(conn, batch, artifact_root=tmp_path) == "published"
 
 
-# --- staged batch integrity (F-30, L10) -------------------------------------
-
 
 @needs_db
 def test_publish_rejects_a_staged_payload_changed_after_staging(conn, tmp_path):  # noqa: F811
@@ -154,8 +148,6 @@ def test_publish_rejects_a_staged_payload_changed_after_staging(conn, tmp_path):
         publish_catalog_v2(conn, batch, artifact_root=tmp_path)
     assert not unpublished_source(conn)
 
-
-# --- source key collisions (F-23) -------------------------------------------
 
 
 @needs_db
@@ -181,8 +173,6 @@ def test_existing_source_key_cannot_lend_its_permission_to_another_origin(
     with pytest.raises(CatalogValidationError, match="differs from the stored source"):
         publish_catalog_v2(conn, batch, artifact_root=tmp_path)
 
-
-# --- artifact reads never follow links or block (F-23) ----------------------
 
 
 def test_artifacts_behind_a_symlinked_directory_fail_closed(tmp_path):

@@ -120,7 +120,6 @@ _MONEY_CONTEXT = Context(prec=40, rounding=ROUND_HALF_UP)
 
 
 def _in_cents(value: Decimal, limit: Decimal = LIST_PRICE_LIMIT) -> bool:
-    """A finite amount below the limit with at most two decimals."""
     if not value.is_finite() or not Decimal(0) <= value < limit:
         return False
     with localcontext(_MONEY_CONTEXT):

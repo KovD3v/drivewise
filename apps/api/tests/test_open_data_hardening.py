@@ -53,8 +53,6 @@ def metrics(bundle: dict, variant_key: str) -> dict:
     }
 
 
-# --- F-09: one make never lends values or plates to another ------------------------
-
 
 class SharedApprovalRegistries(FakeRegistries):
     """A second make registers the Panda's approval version, many times over."""
@@ -125,8 +123,6 @@ def test_a_version_complete_only_under_another_make_is_not_chosen(tmp_path):
     assert request == open_data.rdw_car_request(*second["key"][2:])
 
 
-# --- F-10: a slug is one safe file name; the run never writes outside -----------------
-
 
 @pytest.mark.parametrize(
     "value",
@@ -174,8 +170,6 @@ def test_a_symlink_out_of_the_artifacts_folder_is_refused(tmp_path):
         stored.store(request, b"[]", NOW)
     assert list((tmp_path / "elsewhere").iterdir()) == []
 
-
-# --- Run: atomic writes, and an interrupted fetch resumes cleanly ------------------
 
 
 def test_a_damaged_or_missing_artifact_is_fetched_again(run):  # noqa: F811
@@ -233,8 +227,6 @@ def test_a_refetch_of_cited_evidence_must_return_the_same_bytes(run, tmp_path): 
     )
 
 
-# --- Row caps: a full answer is a gap, never verified ------------------------------
-
 
 class CappedRegistries(FakeRegistries):
     def rdw(self, url, query):
@@ -276,8 +268,6 @@ def test_a_capped_rdw_answer_records_gaps_instead_of_values(tmp_path):
     }
     assert "rdw_rows_truncated" in open_data.GAP_REASONS
 
-
-# --- Two-wheeler approval codes and fuel evidence ----------------------------------
 
 
 class ApprovalRegistries(FakeRegistries):
@@ -351,8 +341,6 @@ def test_a_motospecdb_slug_listed_twice_is_a_gap():
     assert reason == "motospecdb_duplicate_slug"
     assert reason in open_data.GAP_REASONS
 
-
-# --- History: owners by make and approval, and A then B then A ---------------------
 
 
 def test_every_published_owner_of_an_approval_is_checked():
@@ -446,8 +434,6 @@ def test_a_changed_observation_under_a_published_id_is_refused(run):  # noqa: F8
     with pytest.raises(open_data.OpenDataError, match="bump the builder VERSION"):
         open_data.continue_bundle(a, changed)
 
-
-# --- The build script: safe downloads and publication ------------------------------
 
 
 def test_redirects_stay_on_https_and_approved_hosts():

@@ -103,8 +103,6 @@ def clean_settings():
     get_settings.cache_clear()
 
 
-# --- Commit before 2xx ------------------------------------------------------
-
 
 def test_commit_failure_returns_500_not_200(monkeypatch):
     pool, created, _ = make_pool(
@@ -190,8 +188,6 @@ def test_connection_dependency_uses_function_scope():
     depends = ConnectionDep.__metadata__[0]
     assert depends.scope == "function"
 
-
-# --- Pool hardening ---------------------------------------------------------
 
 
 def test_pool_sets_timeouts_per_transaction(monkeypatch):
@@ -395,8 +391,6 @@ def test_pool_timeout_maps_to_503(monkeypatch):
     assert response.status_code == 503
 
 
-# --- Settings ---------------------------------------------------------------
-
 
 @pytest.mark.parametrize(
     ("app_env", "expected"),
@@ -431,8 +425,6 @@ def test_enable_internal_routes_is_read_from_env_file():
 
     assert "ENABLE_INTERNAL_ROUTES" in ENV_FILE_KEYS
 
-
-# --- Route gating and headers -----------------------------------------------
 
 
 def test_production_app_hides_docs_and_internal_routers():
@@ -562,8 +554,6 @@ def test_cache_headers(root_path):
     assert "cache-control" not in health.headers
 
 
-# --- Catalog v1 guard -------------------------------------------------------
-
 
 class RecordingConnection:
     def __init__(self) -> None:
@@ -632,8 +622,6 @@ def test_import_catalog_v1_check_still_works_in_production(monkeypatch, capsys):
     assert module.main(["--path", str(CATALOG_FIXTURE), "--check"]) == 0
     assert "Catalog is valid." in capsys.readouterr().out
 
-
-# --- vercel.json ------------------------------------------------------------
 
 
 def test_vercel_sets_security_headers_on_every_service():

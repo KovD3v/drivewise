@@ -35,8 +35,6 @@ def load_purge_script():
     return module
 
 
-# --- Migration 0016: static shape ---------------------------------------------------
-
 
 def test_0016_is_additive_and_names_every_hardening_step():
     text = MIGRATION_0016.read_text()
@@ -55,8 +53,6 @@ def test_0016_is_additive_and_names_every_hardening_step():
     for destructive in ("DROP TABLE", "DELETE FROM", "UPDATE "):
         assert destructive not in text
 
-
-# --- Migration checksums -------------------------------------------------------------
 
 
 def test_migration_checksum_is_the_sha256_of_its_sql():
@@ -111,8 +107,6 @@ def test_edited_applied_migration_fails_and_legacy_rows_are_trusted(monkeypatch)
         finally:
             admin.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
 
-
-# --- Migration 0016: behaviour on a database ----------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -240,8 +234,6 @@ def test_agent_decision_needs_human_or_rule_sign_off_to_rank(conn, tmp_path):  #
     signed_off = _supersede(conn, agent, actor_kind="rule", seconds=2)
     assert _eligible(conn, signed_off) is True
 
-
-# --- F-13: session retention purge --------------------------------------------------
 
 
 def test_purge_parses_days_and_defaults_to_a_dry_run():

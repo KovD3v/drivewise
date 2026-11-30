@@ -280,7 +280,6 @@ _SPEC_EXCLUSION_CASES = f"""                WHEN nullif(trim(s.body_style), '') 
                   THEN 'missing_spec_provenance'
 """
 
-# A spec is a candidate when it has its identity keys and no exclusion case fires.
 _SPEC_GATES = f"""              AND nullif(trim(v.model_family_key), '') IS NOT NULL
               AND nullif(trim(s.variant_key), '') IS NOT NULL
               AND (CASE

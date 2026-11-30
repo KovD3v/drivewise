@@ -1169,8 +1169,6 @@ def test_cli_plan_and_missing_credentials_never_call_providers(
     assert not (tmp_path / "run").exists()
 
 
-# --- F-24 hardening ----------------------------------------------------------
-
 
 def cited(excerpt, raw, raw_unit, metric, unit, low, high=None, **extra):
     data = extraction()["observations"][0]

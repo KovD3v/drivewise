@@ -41,8 +41,6 @@ class RecordingConnection:
         return RecordingResult(self.rows)
 
 
-# --- F-26: one snapshot for offers and list prices -------------------------------
-
 
 def test_offer_and_list_price_branches_share_one_statement():
     conn = RecordingConnection()
@@ -115,8 +113,6 @@ def test_model_analysis_query_drops_used_offers_without_mileage():
     assert "l.condition = 'new'" in join
     assert "l.mileage IS NOT NULL" in join
 
-
-# --- F-26: Model Analysis honours an explicit spec_id ----------------------------
 
 
 def _vehicle(vehicle_id=VEHICLE_ID):
@@ -215,8 +211,6 @@ def test_explicit_spec_of_another_vehicle_is_reported_not_replaced():
     assert "resolved_spec" in response.missing_data
 
 
-# --- F-26: Model Analysis uses the Advisor offer rule -------------------------------
-
 
 def _listing(price, *, condition, mileage, spec_id=DEFAULT_SPEC_ID):
     return {
@@ -256,8 +250,6 @@ def test_only_unknown_mileage_offers_fall_back_to_the_list_price():
     assert response.estimated_costs.market_reference_price_eur == 18_000
     assert any("prezzo di listino" in sentence for sentence in response.assumptions)
 
-
-# --- F-16: realistic upper bounds -------------------------------------------------
 
 
 @pytest.mark.parametrize(

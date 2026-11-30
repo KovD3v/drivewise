@@ -1072,7 +1072,6 @@ def _code(value: str | None) -> str | None:
 
 
 def _same_code(left: str | None, right: str | None) -> bool:
-    """True when both codes are present and equal without leading zeros."""
     return _code(left) is not None and _code(left) == _code(right)
 
 
@@ -1360,7 +1359,6 @@ def _moment(value: str) -> datetime:
 
 
 def _approval(variant: dict) -> tuple:
-    """The variant's approval references, each with its namespace."""
     return tuple(
         sorted((r["namespace"], r["value"]) for r in variant["external_references"])
     )

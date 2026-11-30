@@ -70,7 +70,6 @@ ConnectionDep = Annotated[
 def require_internal_routes(
     settings: Annotated[Settings, Depends(get_app_settings)],
 ) -> None:
-    """Hide internal/debug endpoints outside local and test environments."""
     if not settings.enable_internal_routes:
         raise HTTPException(status_code=404, detail="Not Found")
 

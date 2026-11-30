@@ -27,7 +27,6 @@ from app.core.database_url import connect, script_database_url
 
 DEFAULT_RETENTION_DAYS = 30
 
-# One predicate per table, shared by the count and the delete.
 _EXPIRED_DECISIONS = "guided_decisions.updated_at < %(cutoff)s"
 _EXPIRED_RUNS = "recommendation_runs.created_at < %(cutoff)s"
 

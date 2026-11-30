@@ -759,7 +759,6 @@ def _first_matching_value(value: str, mapping: dict[str, str]) -> str | None:
 
 
 def _matching_values(value: str, mapping: dict[str, str]) -> list[str]:
-    """Return mapped values in the order the user wrote them."""
     positions = []
     for term, mapped_value in mapping.items():
         match = re.search(rf"(?<!\w){re.escape(term)}(?!\w)", value)

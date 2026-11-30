@@ -729,8 +729,6 @@ def test_cli_builds_bundles_and_the_register_from_a_stored_run(run, tmp_path, ca
     assert "fetch first" in capsys.readouterr().err
 
 
-# --- Body style from the registered EU bodywork code -------------------------------
-
 LUMO_NAMES = {
     "families": [
         {"make": "Lumo", "model": "Arc", "eea": [{"mk": "LUMO", "names": ["ARC"]}]}
@@ -911,8 +909,6 @@ def test_a_later_run_fills_an_unknown_body_style_on_published_data(conn, tmp_pat
     assert publish_catalog_v2(conn, batch, artifact_root=root) == "unchanged"
 
 
-# --- Two-wheel facts from MotoSpecDB ----------------------------------------------
-
 
 def test_motospecdb_supplies_measured_two_wheel_facts_only(run):
     bundle, report = open_data.build_two_wheelers(run, TWO_WHEELERS)
@@ -1030,8 +1026,6 @@ def test_a_motospecdb_entry_must_fit_one_model(found, link, reason):
     assert refused == reason
     assert (match is found) == (reason is None)
 
-
-# --- One EEA name shared by two models ---------------------------------------------
 
 
 def matches(doc: dict, query: dict) -> bool:
@@ -1251,8 +1245,6 @@ def test_the_register_dates_every_response_and_counts_the_values(run):
     assert "| seat_height_mm | 1 |" in markdown
 
 
-# --- Stored evidence is never replaced -------------------------------------------
-
 
 def test_a_fetch_never_replaces_evidence_of_the_run_s_own_bundle(tmp_path, capsys):
     run = open_data.Run(tmp_path / "run")
@@ -1280,8 +1272,6 @@ def test_a_fetch_never_replaces_evidence_of_the_run_s_own_bundle(tmp_path, capsy
     assert "same run folder" in capsys.readouterr().err
     assert sorted(p.name for p in run.root.iterdir()) == before
 
-
-# --- A later run that splits a name -----------------------------------------------
 
 UNSPLIT = {"families": [ORBA_NAMES["families"][0], ORBA_NAMES["families"][2]]}
 # Before the split, the best-selling Vela version is a Vela Cross.
