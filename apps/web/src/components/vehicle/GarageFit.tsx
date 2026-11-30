@@ -3,7 +3,7 @@ import { motion, useInView, useReducedMotion } from "framer-motion";
 import { useCountUp } from "@/lib/use-count-up";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/vehicle/primitives";
-import { mm2cm, vehicleName } from "@/lib/vehicle-format";
+import { factLabels, mm2cm, vehicleName } from "@/lib/vehicle-format";
 import type { Vehicle } from "@/services/vehicleService";
 import type { GarageCompatibility } from "@/api/drivewise";
 
@@ -24,7 +24,6 @@ const toneBg: Record<Tone, string> = {
   yellow: "bg-accent",
   red: "bg-destructive",
 };
-const cm = (mm: number) => `${Math.round(mm / 10)} cm`;
 
 function PreviewBadge() {
   const reduce = useReducedMotion();
@@ -120,7 +119,7 @@ const missingLabels: Record<string, string> = {
   "vehicle.height_mm": "altezza del veicolo",
   "vehicle.entry_width_mm": "larghezza d'ingresso del veicolo",
 };
-const signedMargin = (mm: number) => (mm < 0 ? `mancano ${cm(-mm)}` : `${cm(mm)} di margine`);
+const signedMargin = (mm: number) => (mm < 0 ? `mancano ${mm2cm(-mm)}` : `${mm2cm(mm)} di margine`);
 
 /** The Guided Decision API's own garage check for this version: verdict, margins and missing measures, never recomputed here. */
 function GarageEvaluation({ vehicle, evaluation }: { vehicle: Vehicle; evaluation: GarageCompatibility }) {
@@ -176,8 +175,8 @@ export function GarageFit({
   if (evaluation) return <GarageEvaluation vehicle={vehicle} evaluation={evaluation} />;
   const d = vehicle.dimensions ?? {};
   const vehicleRows = [
-    d.length_mm ? { label: "Lunghezza", value: mm2cm(d.length_mm)! } : null,
-    d.height_mm ? { label: "Altezza", value: mm2cm(d.height_mm)! } : null,
+    d.length_mm ? { label: factLabels.length, value: mm2cm(d.length_mm)! } : null,
+    d.height_mm ? { label: factLabels.height, value: mm2cm(d.height_mm)! } : null,
   ].filter((r): r is { label: string; value: string } => Boolean(r));
   return (
     <Card>

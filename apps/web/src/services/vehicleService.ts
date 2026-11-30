@@ -15,7 +15,9 @@ import {
   type VehicleSummary,
   type VehicleType,
 } from "@/api/drivewise";
-import type { Credit } from "@/components/vehicle/source-facts";
+
+/** One licensed source behind the facts on a screen. */
+export type Credit = { name: string; url: string | null; license: string | null };
 
 /** Base price of a legacy catalogue row. Never a list price and never an offer. */
 type Pricing = { new_price_estimate: number | null; currency: string | null };

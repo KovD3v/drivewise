@@ -15,7 +15,7 @@ import type { GarageCompatibility, VehicleCondition } from "@/api/drivewise";
 import type { DecisionProfile } from "@/lib/decision-profile";
 import { loadState } from "@/lib/decision-state";
 import { buildReportSections } from "@/lib/report-sections";
-import { fuelLabel, mm2cm, vehicleName, vehicleTypeLabels } from "@/lib/vehicle-format";
+import { factLabels, fuelLabel, mm2cm, vehicleName, vehicleTypeLabels } from "@/lib/vehicle-format";
 import { fromApiVehicle, getVehicleDetail, type Vehicle } from "@/services/vehicleService";
 import { categoryLabel } from "@/lib/category-labels";
 import { ListPricePanel, SourceCredits } from "@/components/vehicle/source-facts";
@@ -185,15 +185,15 @@ function VehiclePage() {
   const specs: { label: string; value: string }[] = [
     { label: "Tipo", value: vehicleTypeLabels[v.vehicle_type] },
     { label: "Categoria", value: categoryLabel(v.category) },
-    ...(v.powertrain.fuel ? [{ label: "Alimentazione", value: fuelLabel(v.powertrain.fuel) }] : []),
-    ...(v.seats ? [{ label: "Posti", value: String(v.seats) }] : []),
-    ...(v.dimensions.length_mm ? [{ label: "Lunghezza", value: mm2cm(v.dimensions.length_mm)! }] : []),
-    ...(v.dimensions.height_mm ? [{ label: "Altezza", value: mm2cm(v.dimensions.height_mm)! }] : []),
-    ...(v.dimensions.boot_liters ? [{ label: "Bagagliaio", value: `${v.dimensions.boot_liters} l` }] : []),
-    ...(t?.seat_height_mm ? [{ label: "Altezza sella", value: `${t.seat_height_mm} mm` }] : []),
-    ...(t?.wet_weight_kg ? [{ label: "Peso in ordine di marcia", value: `${t.wet_weight_kg} kg` }] : []),
-    ...(t?.fuel_tank_capacity_liters ? [{ label: "Serbatoio", value: `${t.fuel_tank_capacity_liters} l` }] : []),
-    ...(t?.underseat_storage_liters ? [{ label: "Sottosella", value: `${t.underseat_storage_liters} l` }] : []),
+    ...(v.powertrain.fuel ? [{ label: factLabels.fuel, value: fuelLabel(v.powertrain.fuel) }] : []),
+    ...(v.seats ? [{ label: factLabels.seats, value: String(v.seats) }] : []),
+    ...(v.dimensions.length_mm ? [{ label: factLabels.length, value: mm2cm(v.dimensions.length_mm)! }] : []),
+    ...(v.dimensions.height_mm ? [{ label: factLabels.height, value: mm2cm(v.dimensions.height_mm)! }] : []),
+    ...(v.dimensions.boot_liters ? [{ label: factLabels.boot, value: `${v.dimensions.boot_liters} l` }] : []),
+    ...(t?.seat_height_mm ? [{ label: factLabels.seat_height, value: `${t.seat_height_mm} mm` }] : []),
+    ...(t?.wet_weight_kg ? [{ label: factLabels.wet_weight, value: `${t.wet_weight_kg} kg` }] : []),
+    ...(t?.fuel_tank_capacity_liters ? [{ label: factLabels.fuel_tank, value: `${t.fuel_tank_capacity_liters} l` }] : []),
+    ...(t?.underseat_storage_liters ? [{ label: factLabels.underseat, value: `${t.underseat_storage_liters} l` }] : []),
   ];
 
   return (

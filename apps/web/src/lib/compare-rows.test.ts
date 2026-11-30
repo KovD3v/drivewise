@@ -3,12 +3,13 @@ import carDetail from "@/test/fixtures/car-detail.synthetic.json";
 import scooterDetail from "@/test/fixtures/scooter-detail.synthetic.json";
 import type { VehicleDetail } from "@/api/drivewise";
 import { fromApiVehicle } from "@/services/vehicleService";
-import { compareRows, consumptionText } from "./compare-rows";
-import { priceText } from "@/components/vehicle/PriceLine";
-import { listPriceRows } from "@/components/vehicle/source-facts";
+import { compareRows } from "./compare-rows";
+import { listPriceRows, priceText } from "@/lib/vehicle-format";
 
 const car = fromApiVehicle(carDetail as VehicleDetail);
 const scooter = fromApiVehicle(scooterDetail as VehicleDetail);
+
+const consumptionText = (v: typeof car) => compareRows(v).find((r) => r.label === "Consumo dichiarato")?.value;
 
 test("consumption names the basis the catalogue gives", () => {
   expect(consumptionText(car)).toMatch(/l\/100 km \(valore dichiarato dalla fonte\)$/);

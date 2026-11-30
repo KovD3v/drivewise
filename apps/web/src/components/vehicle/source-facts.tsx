@@ -1,79 +1,8 @@
-import type { ListPrice, ScalarBasis } from '@/api/drivewise'
+import type { ListPrice } from '@/api/drivewise'
 import { Card, KeyValue } from '@/components/vehicle/primitives'
 import { safeHttpsUrl } from '@/lib/safe-url'
-
-// Copy and blocks shared by the Advisor result and the vehicle detail for a
-// price taken from a public price list instead of a seller's offer (ADR-013).
-
-const wholeEurFormatter = new Intl.NumberFormat('it-IT', {
-  currency: 'EUR',
-  maximumFractionDigits: 0,
-  style: 'currency',
-})
-
-const centsEurFormatter = new Intl.NumberFormat('it-IT', {
-  currency: 'EUR',
-  minimumFractionDigits: 2,
-  style: 'currency',
-})
-
-/** "12.200 €" for a whole amount, "12.200,01 €" when the price list has cents. */
-export function formatListEur(value: number) {
-  return (Number.isInteger(value) ? wholeEurFormatter : centsEurFormatter).format(value)
-}
-
-const dateFormatter = new Intl.DateTimeFormat('it-IT', {
-  day: '2-digit',
-  month: 'short',
-  timeZone: 'UTC',
-  year: 'numeric',
-})
-
-export const UPPER_VALUE_NOTE = 'valore più alto dichiarato'
-
-export function formatListDate(value: string) {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : dateFormatter.format(date)
-}
-
-/** The plain notes a list price needs: never an offer, and how it was obtained. */
-export function listPriceNotes(price: ListPrice): string[] {
-  const notes = ['È il prezzo del listino ufficiale, non un\'offerta di un venditore.']
-  if (price.derivation === 'computed_from_excl_vat') {
-    notes.push(
-      price.vat_rate_percent != null
-        ? `Il listino indica il prezzo senza IVA: abbiamo aggiunto l'IVA al ${price.vat_rate_percent}%.`
-        : "Il listino indica il prezzo senza IVA: abbiamo aggiunto l'IVA.",
-    )
-  }
-  if (price.derivation === 'computed_from_turnkey') {
-    notes.push(
-      `Il listino indica il prezzo chiavi in mano (${formatListEur(price.printed_amount_eur)}): abbiamo tolto i costi di messa su strada.`,
-    )
-  }
-  if (price.substitute_note) {
-    notes.push(
-      'Questa versione non è più in listino. Il prezzo è quello della versione attuale più simile.',
-    )
-  }
-  return notes
-}
-
-/** How the catalogue obtained a consumption figure, in words a buyer reads. */
-export function basisLabel(basis: ScalarBasis) {
-  if (basis === 'exact') return 'valore dichiarato dalla fonte'
-  if (basis === 'interval_upper') return `${UPPER_VALUE_NOTE}: la fonte indica un intervallo`
-  return 'base del valore non indicata'
-}
-
-/** Rows for KeyValue: the list price, its version and the date the price list is valid from. */
-export function listPriceRows(price: ListPrice) {
-  return [
-    { label: 'Prezzo di listino', value: formatListEur(price.price_eur) },
-    { label: 'Versione in listino', value: price.trim_label },
-    { label: 'Listino valido dal', value: formatListDate(price.price_list_valid_from) },
-  ]
-}
+import { listPriceNotes, listPriceRows } from '@/lib/vehicle-format'
+import type { Credit } from '@/services/vehicleService'
 
 /** The list price with its date, notes and a link to the price list. Never an offer. */
 export function ListPricePanel({ price }: { price: ListPrice }) {
@@ -101,9 +30,6 @@ export function ListPricePanel({ price }: { price: ListPrice }) {
     </Card>
   )
 }
-
-/** One licensed source behind the facts on a screen. */
-export type Credit = { name: string; url: string | null; license: string | null }
 
 /** One line per licensed source: its name, a link when there is one, and its licence. */
 export function SourceCredits({ credits, className }: { credits: Credit[]; className?: string }) {
