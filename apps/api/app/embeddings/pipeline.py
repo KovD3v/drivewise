@@ -1,22 +1,63 @@
 from dataclasses import dataclass
-from math import isfinite
-from typing import Any
+from math import ceil, isfinite
+from typing import Any, get_args
+from uuid import UUID
 
-from app.embeddings.planner import (
-    DEFAULT_EMBEDDING_BATCH_LIMIT,
-    EmbeddingBatchPlan,
-    EmbeddingDocumentCandidate,
-    estimate_embedding_input,
-    format_pgvector,
-    plan_embedding_batch,
-    validate_document_type,
-    validate_embedding_limit,
-)
+from app.catalog.contract import DocumentType
 from app.embeddings.providers import (
     EMBEDDING_DIMENSION,
     EmbeddingProvider,
     EmbeddingProviderError,
+    format_pgvector,
 )
+
+
+DEFAULT_EMBEDDING_BATCH_LIMIT = 20
+MAX_EMBEDDING_BATCH_LIMIT = 100
+DOCUMENT_TYPES = frozenset(get_args(DocumentType))
+DEFAULT_PREVIEW_CHARACTERS = 120
+
+
+class EmbeddingPlanError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class EmbeddingInputEstimate:
+    character_count: int
+    estimated_tokens: int
+    preview: str
+
+
+@dataclass(frozen=True)
+class EmbeddingDocumentCandidate:
+    id: UUID
+    title: str
+    document_type: str
+    content: str
+    estimated_characters: int
+    estimated_tokens: int
+    preview: str
+
+
+@dataclass(frozen=True)
+class EmbeddingBatchPlan:
+    model: str
+    limit: int
+    document_type: str | None
+    documents: tuple[EmbeddingDocumentCandidate, ...]
+
+    @property
+    def total_documents(self) -> int:
+        return len(self.documents)
+
+    @property
+    def total_estimated_characters(self) -> int:
+        return sum(document.estimated_characters for document in self.documents)
+
+    @property
+    def total_estimated_tokens(self) -> int:
+        return sum(document.estimated_tokens for document in self.documents)
 
 
 @dataclass(frozen=True)
@@ -27,6 +68,28 @@ class EmbeddingExecutionResult:
     skipped_existing: int
     write: bool
     force: bool
+
+
+def validate_embedding_request(
+    *, model: str, limit: int, document_type: str | None
+) -> tuple[str, int, str | None]:
+    """The stripped model, the limit and the stripped document type of a batch,
+    or EmbeddingPlanError."""
+    if limit < 1 or limit > MAX_EMBEDDING_BATCH_LIMIT:
+        raise EmbeddingPlanError(
+            f"limit must be between 1 and {MAX_EMBEDDING_BATCH_LIMIT}"
+        )
+    if document_type is not None:
+        document_type = document_type.strip()
+        if not document_type:
+            raise EmbeddingPlanError("document_type must not be empty")
+        if document_type not in DOCUMENT_TYPES:
+            allowed = ", ".join(sorted(DOCUMENT_TYPES))
+            raise EmbeddingPlanError(f"document_type must be one of: {allowed}")
+    model_name = model.strip()
+    if not model_name:
+        raise EmbeddingPlanError("model must not be empty")
+    return model_name, limit, document_type
 
 
 def embed_document_batch(
@@ -40,26 +103,28 @@ def embed_document_batch(
     write: bool = False,
     force: bool = False,
 ) -> EmbeddingExecutionResult:
-    validated_limit = validate_embedding_limit(limit)
-    validated_document_type = validate_document_type(document_type)
-    documents = list_embedding_candidates(
-        conn,
-        limit=validated_limit,
-        document_type=validated_document_type,
-        include_existing=force,
+    model, limit, document_type = validate_embedding_request(
+        model=model, limit=limit, document_type=document_type
     )
-    plan = plan_embedding_batch(
-        documents,
+    plan = EmbeddingBatchPlan(
         model=model,
-        limit=validated_limit,
-        document_type=validated_document_type,
+        limit=limit,
+        document_type=document_type,
+        documents=tuple(
+            list_embedding_candidates(
+                conn,
+                limit=limit,
+                document_type=document_type,
+                include_existing=force,
+            )
+        ),
     )
     skipped_existing = (
         0
         if force
         else count_existing_embeddings(
             conn,
-            document_type=validated_document_type,
+            document_type=document_type,
         )
     )
 
@@ -121,9 +186,7 @@ def list_embedding_candidates(
           id,
           title,
           document_type,
-          content,
-          embedding,
-          created_at
+          content
         FROM documents
         {where_sql}
         ORDER BY created_at ASC
@@ -201,3 +264,27 @@ def _candidate_from_row(row: dict[str, Any]) -> EmbeddingDocumentCandidate:
         preview=estimate.preview,
     )
 
+
+def estimate_embedding_input(
+    content: str,
+    *,
+    preview_characters: int = DEFAULT_PREVIEW_CHARACTERS,
+) -> EmbeddingInputEstimate:
+    normalized_content = " ".join(content.strip().split())
+    character_count = len(normalized_content)
+    estimated_tokens = ceil(character_count / 4) if character_count else 0
+    preview = _short_preview(normalized_content, preview_characters)
+
+    return EmbeddingInputEstimate(
+        character_count=character_count,
+        estimated_tokens=estimated_tokens,
+        preview=preview,
+    )
+
+
+def _short_preview(content: str, preview_characters: int) -> str:
+    if preview_characters < 1:
+        return ""
+    if len(content) <= preview_characters:
+        return content
+    return f"{content[:preview_characters].rstrip()}..."

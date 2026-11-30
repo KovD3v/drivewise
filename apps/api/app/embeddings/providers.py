@@ -1,4 +1,5 @@
 import hashlib
+from math import isfinite
 from typing import Protocol
 
 
@@ -13,6 +14,14 @@ class EmbeddingProvider(Protocol):
 
 class EmbeddingProviderError(ValueError):
     pass
+
+
+def format_pgvector(embedding: list[float]) -> str:
+    """The pgvector literal of an embedding."""
+    if not all(isfinite(value) for value in embedding):
+        raise EmbeddingProviderError("embedding values must be finite")
+
+    return "[" + ",".join(repr(float(value)) for value in embedding) + "]"
 
 
 class FakeEmbeddingProvider:

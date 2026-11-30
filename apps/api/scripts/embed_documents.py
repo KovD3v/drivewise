@@ -7,14 +7,11 @@ import psycopg
 from app.core.config import PROJECT_ROOT
 from app.core.database_url import connect, script_database_url
 from app.embeddings.pipeline import (
-    EmbeddingExecutionResult,
-    embed_document_batch,
-)
-from app.embeddings.planner import (
     DEFAULT_EMBEDDING_BATCH_LIMIT,
+    EmbeddingExecutionResult,
     EmbeddingPlanError,
-    validate_document_type,
-    validate_embedding_limit,
+    embed_document_batch,
+    validate_embedding_request,
 )
 from app.embeddings.providers import (
     DEFAULT_FAKE_EMBEDDING_MODEL,
@@ -31,10 +28,9 @@ def main(argv: list[str] | None = None, env_path: Path = PROJECT_ROOT / ".env") 
 
     try:
         provider = get_embedding_provider(args.provider)
-        validate_embedding_limit(args.limit)
-        validate_document_type(args.document_type)
-        if not args.model.strip():
-            raise EmbeddingPlanError("model must not be empty")
+        validate_embedding_request(
+            model=args.model, limit=args.limit, document_type=args.document_type
+        )
     except (EmbeddingPlanError, EmbeddingProviderError) as error:
         print(str(error), file=sys.stderr)
         return 1

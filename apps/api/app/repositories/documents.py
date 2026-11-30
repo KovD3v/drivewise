@@ -1,8 +1,7 @@
 from typing import Any
 from uuid import UUID
 
-from app.embeddings.planner import format_pgvector
-from app.embeddings.providers import EMBEDDING_DIMENSION
+from app.embeddings.providers import EMBEDDING_DIMENSION, format_pgvector
 from app.repositories.catalog_read import LIKE_ESCAPE, contains_pattern
 from app.repositories.filters import DocumentFilters
 
