@@ -95,10 +95,8 @@ export function GuidedCarFlow({ initialQuery }: { initialQuery: string }) {
     return [`${fieldLabels[key] ?? key}: ${Array.isArray(value) ? value.map(v => valueLabel(key, v)).join(', ') : valueLabel(key, value)}`];
   }) : ['Tipo veicolo: Auto', ...(category?.value ? [`Categoria: ${category.label}`] : [])];
   const persist = (next: GuidedDecisionResponse) => saveState({
-    sessionId: next.decisionId, status: next.previewRanking.status === 'ready' ? 'ready' : 'collecting',
-    currentStep: next.nextQuestion?.id ?? 'report', profile: guidedProfile(next), answers: {},
-    profileCompletion: Math.round(next.profileCompletion * 100), decisionConfidence: guidedConfidence(next),
-    rankingIds: [...new Set(guidedRanking(next).map(r => r.vehicle.id))], updatedAt: Date.now(),
+    profile: guidedProfile(next), decisionConfidence: guidedConfidence(next),
+    rankingIds: [...new Set(guidedRanking(next).map(r => r.vehicle.id))],
   });
   const restart = () => {
     clearState(); setResponse(null); setMessages([]); setCategory(null);
