@@ -2,12 +2,10 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal
+from datetime import datetime
 from collections.abc import Mapping
-from typing import Any, get_args
+from typing import Any
 
-from app.catalog.contract import SUPPORTED_MARKET, BodyStyle, FuelType, OfferCondition
 from app.schemas.advisor import (
     AdvisorFactor,
     AdvisorMetricProvenance,
@@ -22,7 +20,13 @@ from app.schemas.advisor import (
 from app.schemas.vehicles import ListPrice
 from app.services.advisor.confidence import CONFIDENCE_VERSION, decision_confidence
 from app.services.advisor.constraints import evaluate_constraints
-from app.services.advisor.decision import ModuleAssessment, clamp_score
+from app.services.advisor.decision import (
+    ModuleAssessment,
+    as_aware_datetime,
+    clamp_score,
+    numeric_value,
+)
+from app.services.advisor.eligibility import exclusion_reason
 from app.services.advisor.garage import (
     FAMILY_FIT_VERSION,
     GARAGE_FIT_VERSION,
@@ -33,14 +37,7 @@ from app.services.advisor.issues import ISSUES_VERSION, known_issue_penalty
 from app.services.advisor import messages_it
 from app.services.advisor.powertrain import POWERTRAIN_FIT_VERSION, powertrain_fit
 from app.services.advisor.policy import (
-    BASE_SPEC_METRICS,
-    BUDGET_TOLERANCE,
-    ELECTRIC_METRICS,
-    FRESHNESS_DAYS,
-    LIQUID_METRICS,
     SCORING_VERSION,
-    ExclusionReason,
-    condition_group,
     effective_use,
     is_https_url,
     ordered_exclusion_counts,
@@ -233,7 +230,7 @@ def score_recommendations(
     that a known measure already rules out is excluded; every other vehicle
     stays ``insufficient_data`` until the garage fit can be evaluated.
     """
-    evaluation_time = _as_aware_datetime(as_of)
+    evaluation_time = as_aware_datetime(as_of)
     excluded = Counter(initial_excluded_counts or {})
     weights = _normalized_weights(request)
     scored_by_group: dict[str, list[AdvisorRecommendationItem]] = {
@@ -242,7 +239,7 @@ def score_recommendations(
     }
 
     for candidate in candidates:
-        reason = _exclusion_reason(request, candidate, evaluation_time)
+        reason = exclusion_reason(request, candidate, evaluation_time)
         if reason is not None:
             excluded[reason] += 1
             continue
@@ -315,175 +312,6 @@ def score_recommendations(
     )
 
 
-def _exclusion_reason(
-    request: AdvisorRecommendationRequest,
-    candidate: dict[str, Any],
-    as_of: datetime,
-) -> ExclusionReason | None:
-    vehicle = candidate.get("vehicle") or {}
-    spec = candidate.get("spec") or {}
-
-    if str(vehicle.get("market", "")).upper() != SUPPORTED_MARKET:
-        return "non_it_market"
-    basis_reason = (
-        _list_price_reason(candidate, spec)
-        if price_basis(candidate) == "list_price"
-        else _offer_reason(candidate, vehicle, spec, as_of)
-    )
-    if basis_reason is not None:
-        return basis_reason
-    if not _nonblank(vehicle.get("model_family_key")):
-        return "missing_model_family_key"
-
-    offer = priced_terms(candidate)
-    price = _numeric_value(offer.get("price_eur"))
-    if price is None:
-        return (
-            "missing_list_price"
-            if price_basis(candidate) == "list_price"
-            else "missing_price"
-        )
-
-    condition = offer.get("condition")
-    if condition not in get_args(OfferCondition):
-        return "invalid_condition"
-    grouped_condition = condition_group(condition)
-    if request.condition != "any" and grouped_condition != request.condition:
-        return "condition_mismatch"
-
-    if request.budget_min_eur is not None and price < request.budget_min_eur:
-        return "below_budget_min"
-    if price > request.budget_max_eur * BUDGET_TOLERANCE:
-        return "above_budget_tolerance"
-
-    mileage = _integer(offer.get("mileage"))
-    if grouped_condition == "used" and mileage is None:
-        return "missing_mileage"
-    if (
-        grouped_condition == "used"
-        and request.max_mileage is not None
-        and mileage is not None
-        and mileage > request.max_mileage
-    ):
-        return "above_max_mileage"
-
-    body_style = spec.get("body_style")
-    if not _nonblank(body_style):
-        return "missing_body_style"
-    fuel_type = spec.get("fuel_type")
-    if not _nonblank(fuel_type):
-        return "missing_fuel_type"
-    if fuel_type not in get_args(FuelType):
-        return "unsupported_fuel_type"
-    if body_style not in get_args(BodyStyle):
-        return "unsupported_body_style"
-    if _positive_number(spec.get("seats")) is None:
-        return "missing_seats"
-    if _nonnegative_number(spec.get("cargo_volume_liters")) is None:
-        return "missing_cargo"
-
-    if fuel_type == "electric":
-        energy_metrics = ELECTRIC_METRICS
-    elif fuel_type == "plug_in_hybrid_petrol":
-        energy_metrics = {}
-    else:
-        energy_metrics = LIQUID_METRICS
-    for metric, reason in energy_metrics.items():
-        if _positive_number(spec.get(metric)) is None:
-            return reason
-
-    if not _has_spec_provenance(candidate, spec):
-        return "missing_spec_provenance"
-
-    return None
-
-
-def _offer_reason(
-    candidate: dict[str, Any],
-    vehicle: dict[str, Any],
-    spec: dict[str, Any],
-    as_of: datetime,
-) -> ExclusionReason | None:
-    offer = candidate.get("offer") or {}
-    if offer.get("is_active") is not True:
-        return "inactive_offer"
-
-    last_seen = _as_aware_datetime(offer.get("last_seen_at"))
-    if last_seen is None or last_seen < as_of - timedelta(days=FRESHNESS_DAYS):
-        return "stale_offer"
-    valid_until = _as_aware_datetime(offer.get("valid_until"))
-    if valid_until is not None and valid_until < as_of:
-        return "expired_offer"
-
-    source = candidate.get("source") or {}
-    if source.get("ranking_permission") != "permitted":
-        return "source_not_permitted"
-    if not is_https_url(offer.get("source_url")):
-        return "unreviewed_source"
-
-    if (
-        not spec
-        or offer.get("spec_id") is None
-        or str(offer.get("spec_id")) != str(spec.get("id"))
-        or str(offer.get("vehicle_id")) != str(vehicle.get("id"))
-        or not _nonblank(spec.get("variant_key"))
-    ):
-        return "unresolved_spec"
-    return None
-
-
-def _list_price_reason(
-    candidate: dict[str, Any],
-    spec: dict[str, Any],
-) -> ExclusionReason | None:
-    """A list price stands in for an offer only with its own reviewed provenance."""
-    if not spec or not _nonblank(spec.get("variant_key")):
-        return "unresolved_spec"
-    list_price = candidate.get("list_price") or {}
-    if (
-        _positive_number(list_price.get("price_eur")) is None
-        or _numeric_value(spec.get("list_price_eur")) != _numeric_value(list_price.get("price_eur"))
-        or not _nonblank(list_price.get("trim_label"))
-        or list_price.get("decision_id") is None
-        or not _nonblank(list_price.get("source_name"))
-        or not is_https_url(list_price.get("source_url"))
-        or list_price.get("observed_at") is None
-    ):
-        return "missing_list_price"
-    return None
-
-
-def _has_spec_provenance(
-    candidate: dict[str, Any],
-    spec: dict[str, Any],
-) -> bool:
-    required_metrics = set(BASE_SPEC_METRICS)
-    if spec.get("fuel_type") == "electric":
-        required_metrics.update(ELECTRIC_METRICS)
-    elif spec.get("fuel_type") == "plug_in_hybrid_petrol":
-        # A plug-in hybrid cites whichever energy metrics it states.
-        required_metrics.update(
-            metric
-            for metric in (*LIQUID_METRICS, *ELECTRIC_METRICS)
-            if spec.get(metric) is not None
-        )
-    else:
-        required_metrics.update(LIQUID_METRICS)
-    if price_basis(candidate) == "list_price":
-        required_metrics.add("list_price_eur")
-
-    covered_metrics = {
-        entry["metric"]
-        for entry in candidate.get("provenance", [])
-        if isinstance(entry, dict)
-        and entry.get("metric") in required_metrics
-        and _nonblank(entry.get("source_name"))
-        and is_https_url(entry.get("source_url"))
-        and entry.get("observed_at") is not None
-    }
-    return required_metrics <= covered_metrics
-
-
 def _score_candidate(
     request: AdvisorRecommendationRequest,
     candidate: dict[str, Any],
@@ -503,11 +331,11 @@ def _score_candidate(
     fuel_type = str(spec_data["fuel_type"])
     seats = float(spec_data["seats"])
     cargo = float(spec_data["cargo_volume_liters"])
-    consumption = _numeric_value(spec_data.get("consumption_l_100km"))
-    electric_consumption = _numeric_value(
+    consumption = numeric_value(spec_data.get("consumption_l_100km"))
+    electric_consumption = numeric_value(
         spec_data.get("energy_consumption_kwh_100km")
     )
-    ev_range = _numeric_value(spec_data.get("wltp_range_km"))
+    ev_range = numeric_value(spec_data.get("wltp_range_km"))
 
     energy_rate, energy_rate_metric = _energy_rate(fuel_type)
     energy_consumption = (
@@ -1326,8 +1154,8 @@ def _with_ranking_confidence(
         stability = clamp_score(scores[0] - scores[1])
     result: list[AdvisorRecommendationItem] = []
     for item in items:
-        profile = _numeric_value(item.evidence.get("profile_completeness"))
-        evidence = _numeric_value(item.evidence.get("evidence_completeness"))
+        profile = numeric_value(item.evidence.get("profile_completeness"))
+        evidence = numeric_value(item.evidence.get("evidence_completeness"))
         if profile is None:
             profile = 0.0
         if evidence is None:
@@ -1349,51 +1177,3 @@ def _with_ranking_confidence(
             )
         )
     return result
-
-
-def _nonblank(value: Any) -> bool:
-    return isinstance(value, str) and bool(value.strip())
-
-
-def _numeric_value(value: Any) -> float | None:
-    """A real number as float; None for missing values, booleans and strings."""
-    if value is None or isinstance(value, bool):
-        return None
-    if isinstance(value, (int, float, Decimal)):
-        return float(value)
-    return None
-
-
-def _positive_number(value: Any) -> float | None:
-    normalized = _numeric_value(value)
-    return normalized if normalized is not None and normalized > 0 else None
-
-
-def _nonnegative_number(value: Any) -> float | None:
-    normalized = _numeric_value(value)
-    return normalized if normalized is not None and normalized >= 0 else None
-
-
-def _integer(value: Any) -> int | None:
-    normalized = _numeric_value(value)
-    if normalized is None or normalized < 0 or not normalized.is_integer():
-        return None
-    return int(normalized)
-
-
-def _as_aware_datetime(value: Any) -> datetime | None:
-    if value is None:
-        return None
-    if isinstance(value, date) and not isinstance(value, datetime):
-        value = datetime.combine(value, datetime.min.time(), tzinfo=timezone.utc)
-    if isinstance(value, str):
-        normalized = value.replace("Z", "+00:00")
-        try:
-            value = datetime.fromisoformat(normalized)
-        except ValueError:
-            return None
-    if not isinstance(value, datetime):
-        return None
-    if value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc)

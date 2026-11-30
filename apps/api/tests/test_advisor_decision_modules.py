@@ -464,11 +464,9 @@ def test_garage_fit_compares_body_and_folded_mirror_width_separately(candidate):
 @pytest.mark.parametrize(
     ("price", "mode", "status", "reasons", "tradeoffs"),
     [
-        (19_999, "soft", "excluded", ("below_budget_min",), ()),
         (30_000, "soft", "eligible", (), ()),
         (30_001, "soft", "eligible", (), ("above_budget",)),
         (33_000, "soft", "eligible", (), ("above_budget",)),
-        (33_001, "soft", "excluded", ("above_budget_tolerance",), ()),
         (30_001, "hard", "excluded", ("above_budget",), ()),
     ],
 )
@@ -533,11 +531,12 @@ def test_garage_mode_controls_incompatible_result(candidate):
         "door_width_mm": 2200,
         "door_height_mm": 2000,
     }
-    soft = evaluate_constraints(v3_request(garage=garage), candidate)
+    fit = garage_fit(garage, candidate)
+    soft = evaluate_constraints(v3_request(garage=garage), candidate, fit)
     assert soft.status == "eligible"
     assert soft.soft_tradeoffs == ("garage_incompatible",)
     hard = evaluate_constraints(
-        v3_request(garage=garage, constraint_modes={"garage": "hard"}), candidate
+        v3_request(garage=garage, constraint_modes={"garage": "hard"}), candidate, fit
     )
     assert hard.status == "excluded"
     assert hard.reasons == ("garage_incompatible",)
@@ -555,7 +554,9 @@ def test_hard_garage_missing_folded_width_is_insufficient_data(candidate):
         "door_height_mm": 2000,
     }
     result = evaluate_constraints(
-        v3_request(garage=garage, constraint_modes={"garage": "hard"}), candidate
+        v3_request(garage=garage, constraint_modes={"garage": "hard"}),
+        candidate,
+        garage_fit(garage, candidate),
     )
     assert result.status == "insufficient_data"
     assert "vehicle.width_mirrors_folded_mm" in result.missing_data

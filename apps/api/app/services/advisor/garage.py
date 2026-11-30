@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.schemas.advisor import AdvisorGarageDimensions
-from app.services.advisor.decision import ModuleAssessment, parse_nonnegative_number
+from app.services.advisor.decision import ModuleAssessment, nonnegative_number
 
 
 FAMILY_FIT_VERSION = "family-fit-v1"
@@ -37,8 +37,8 @@ def family_fit(
     children = children_count or 0
     target = min(550, 250 + 75 * children)
     spec = candidate.get("spec") or {}
-    seats = parse_nonnegative_number(spec.get("seats"))
-    cargo = parse_nonnegative_number(spec.get("cargo_volume_liters"))
+    seats = nonnegative_number(spec.get("seats"))
+    cargo = nonnegative_number(spec.get("cargo_volume_liters"))
     missing: list[str] = []
     if passengers_usual is not None and seats is None:
         missing.append("vehicle.seats")
@@ -103,7 +103,7 @@ def measure_garage_margins(
     known = {
         key: value
         for key, value in measures.items()
-        if parse_nonnegative_number(value) is not None
+        if nonnegative_number(value) is not None
     }
     # Subtract the raw values so integer inputs keep integer margins.
     margins = {

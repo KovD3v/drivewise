@@ -1,5 +1,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import date, datetime, timezone
+from decimal import Decimal
 from typing import Any, Literal
 
 
@@ -34,10 +36,45 @@ def clamp_score(value: float) -> float:
     return max(0.0, min(100.0, float(value)))
 
 
-def parse_nonnegative_number(value: Any) -> float | None:
-    """A number, numeric strings included; None when missing, unparsable or negative."""
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
+def numeric_value(value: Any) -> float | None:
+    """A real number as float; None for missing values, booleans and strings."""
+    if value is None or isinstance(value, bool):
         return None
-    return number if number >= 0 else None
+    if isinstance(value, (int, float, Decimal)):
+        return float(value)
+    return None
+
+
+def positive_number(value: Any) -> float | None:
+    number = numeric_value(value)
+    return number if number is not None and number > 0 else None
+
+
+def nonnegative_number(value: Any) -> float | None:
+    number = numeric_value(value)
+    return number if number is not None and number >= 0 else None
+
+
+def nonnegative_integer(value: Any) -> int | None:
+    number = nonnegative_number(value)
+    if number is None or not number.is_integer():
+        return None
+    return int(number)
+
+
+def as_aware_datetime(value: Any) -> datetime | None:
+    """A UTC datetime from a datetime, a date or an ISO string; None otherwise."""
+    if value is None:
+        return None
+    if isinstance(value, date) and not isinstance(value, datetime):
+        value = datetime.combine(value, datetime.min.time(), tzinfo=timezone.utc)
+    if isinstance(value, str):
+        try:
+            value = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    if not isinstance(value, datetime):
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
