@@ -3,7 +3,7 @@ import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-rout
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Check, ChevronDown, Minus } from "lucide-react";
 import { EASE } from "@/lib/motion";
-import { useCountUp } from "@/lib/use-count-up";
+import { useCountUp } from "@/components/motion/use-count-up";
 import { cn } from "@/lib/utils";
 import { Card, KeyValue, VSection } from "@/components/vehicle/primitives";
 import { DynamicSections } from "@/components/vehicle/DynamicSections";
@@ -105,7 +105,7 @@ function VehiclePage() {
   const scored = rankedHere && rankedHere.specId === activeSpecId ? rankedHere : undefined;
   const v = useMemo(() => (activeSpecId ? fromApiVehicle(detail, activeSpecId) : loaded), [activeSpecId, detail, loaded]);
 
-  const score = useCountUp(scored?.score ?? 0, reduce ? 0 : 1300, !!reduce);
+  const score = useCountUp(scored?.score ?? 0, 1300);
   const sections = buildReportSections(v);
   // The Guided Decision API already checked this version against the user's garage.
   const garageEvaluation = garageChecks.find((check) => check.vehicleId === v.id && check.specId === activeSpecId);

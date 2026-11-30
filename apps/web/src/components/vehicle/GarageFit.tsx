@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, useInView, useReducedMotion } from "framer-motion";
-import { useCountUp } from "@/lib/use-count-up";
+import { useCountUp } from "@/components/motion/use-count-up";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/vehicle/primitives";
 import { factLabels, mm2cm, vehicleName } from "@/lib/vehicle-format";
@@ -54,7 +54,7 @@ function CountNumber({ value, delay = 0 }: { value: number; delay?: number }) {
     const t = window.setTimeout(() => setStart(true), delay);
     return () => window.clearTimeout(t);
   }, [inView, start, delay]);
-  const n = useCountUp(reduce || start ? value : 0, 900, Boolean(reduce));
+  const n = useCountUp(reduce || start ? value : 0, 900);
   return (
     <span ref={ref} className="tabular-nums">
       {n}

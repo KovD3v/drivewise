@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { useReducedMotion } from "framer-motion";
 
-/** Smoothly animates a number toward `target`. Respects reduced motion via `instant`. */
-export function useCountUp(target: number, duration = 900, instant = false) {
+/** Smoothly animates a number toward `target`; with reduced motion it jumps there. */
+export function useCountUp(target: number, duration = 900) {
+  const instant = !!useReducedMotion();
   const [value, setValue] = useState(target);
   const from = useRef(target);
 

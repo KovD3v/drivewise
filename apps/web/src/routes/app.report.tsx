@@ -21,7 +21,7 @@ import { describeAdvisorGaps } from "@/lib/advisor-gaps";
 import { safeHttpsUrl } from "@/lib/safe-url";
 import { EASE } from "@/lib/motion";
 import { buildReportSections } from "@/lib/report-sections";
-import { useCountUp } from "@/lib/use-count-up";
+import { useCountUp } from "@/components/motion/use-count-up";
 import { Button } from "@/components/ui/button";
 import { categoryLabel } from "@/lib/category-labels";
 import { pageHead } from "@/lib/page-head";
@@ -181,7 +181,7 @@ function ReportRanking({
   const winner = ranking[0]!;
   const offerUrl = safeHttpsUrl(winner.offer?.source_url);
   const checks = describeAdvisorGaps(winner.missingFactors ?? [], winner.warnings ?? []);
-  const shownConfidence = useCountUp(confidence, reduce ? 0 : 1400, !!reduce);
+  const shownConfidence = useCountUp(confidence, 1400);
   const [celebrated, setCelebrated] = useState(false);
   const alternatives = ranking.slice(1, 5);
   const sections = buildReportSections(winner.vehicle);

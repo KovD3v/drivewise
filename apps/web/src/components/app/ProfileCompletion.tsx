@@ -1,10 +1,10 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { EASE } from "@/lib/motion";
-import { useCountUp } from "@/lib/use-count-up";
+import { useCountUp } from "@/components/motion/use-count-up";
 
 export function ProfileCompletion({ value }: { value: number }) {
   const reduce = useReducedMotion();
-  const shown = useCountUp(value, 900, !!reduce);
+  const shown = useCountUp(value, 900);
 
   return (
     <div className="rounded-2xl border border-border/70 bg-card p-5 shadow-[var(--shadow-soft)]">

@@ -1,12 +1,12 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { EASE } from "@/lib/motion";
-import { useCountUp } from "@/lib/use-count-up";
+import { useCountUp } from "@/components/motion/use-count-up";
 import { decisionStatusLabel, type PreviewVehicle } from "@/lib/decision-engine";
 import { categoryLabel } from "@/lib/category-labels";
 
 export function VehiclePreviewCard({ vehicle, index }: { vehicle: PreviewVehicle; index: number }) {
   const reduce = useReducedMotion();
-  const score = useCountUp(vehicle.score, 800, !!reduce);
+  const score = useCountUp(vehicle.score, 800);
 
   return (
     <motion.li

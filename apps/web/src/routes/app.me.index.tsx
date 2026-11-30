@@ -19,7 +19,7 @@ import {
   type Profile,
 } from "@/lib/local-account/profile";
 import { useAuthSession } from "@/lib/local-account/use-auth-session";
-import { useCountUp } from "@/lib/use-count-up";
+import { useCountUp } from "@/components/motion/use-count-up";
 import { EASE } from "@/lib/motion";
 
 export const Route = createFileRoute("/app/me/")({
@@ -52,7 +52,7 @@ function MetricCard({
   index: number;
 }) {
   const reduce = useReducedMotion();
-  const value = useCountUp(metric.value, 1100, !!reduce);
+  const value = useCountUp(metric.value, 1100);
   const Icon = featureIcon(metric.icon);
   const ring = metric.icon === "ring";
 

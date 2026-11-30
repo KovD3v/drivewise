@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion, useReducedMotion } from "framer-motion";
-import { useCountUp } from "@/lib/use-count-up";
+import { useCountUp } from "@/components/motion/use-count-up";
 
 type Particle = {
   x: number;
@@ -46,7 +46,7 @@ export function ScoreCelebration({
   /** Incrementa ad ogni ingresso in viewport: riavvia count-up ed effetto. */
   const [run, setRun] = useState(0);
   const [burst, setBurst] = useState<{ x: number; y: number; run: number } | null>(null);
-  const value = useCountUp(visible ? score : 0, reduce ? 0 : duration, !!reduce);
+  const value = useCountUp(visible ? score : 0, duration);
   const intensity = intensityFor(score);
   const onCelebrateRef = useRef(onCelebrate);
   onCelebrateRef.current = onCelebrate;
