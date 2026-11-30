@@ -1081,12 +1081,6 @@ def _plain(value: Decimal) -> str:
     return format(value.normalize(), "f")
 
 
-def _acquisition(snapshot: dict) -> tuple:
-    return tuple(
-        snapshot[k] for k in ("source_key", "url", "retrieved_at", "content_sha256")
-    )
-
-
 class _Bundle:
     def __init__(self, run: Run, previous: dict | None = None):
         if not run.manifest:
@@ -1096,7 +1090,8 @@ class _Bundle:
         # the same acquisition, so it keeps the snapshot (ID and path) it was published
         # with; catalog v2 refuses one acquisition under two snapshots.
         self.earlier = {
-            _acquisition(s): s for s in (previous or {}).get("snapshots", [])
+            SourceSnapshot.model_validate(s).acquisition: s
+            for s in (previous or {}).get("snapshots", [])
         }
         self.vehicles, self.variants = [], []
         self.snapshots: dict[str, dict] = {}
@@ -1117,9 +1112,8 @@ class _Bundle:
             "media_type": "application/json",
             "evidence_kind": "sourced",
         }
-        # Compared as the contract writes them (URL and time formats).
-        written = SourceSnapshot.model_validate(snapshot).model_dump(mode="json")
-        snapshot = self.earlier.get(_acquisition(written), snapshot)
+        acquisition = SourceSnapshot.model_validate(snapshot).acquisition
+        snapshot = self.earlier.get(acquisition, snapshot)
         self.snapshots[snapshot["id"]] = snapshot
         return snapshot["id"]
 
@@ -1208,14 +1202,7 @@ class _Bundle:
         return CatalogV2.model_validate(bundle).model_dump(mode="json")
 
 
-BUNDLE_PARTS = (
-    "sources",
-    "vehicles",
-    "variants",
-    "snapshots",
-    "observations",
-    "decisions",
-)
+BUNDLE_PARTS = tuple(name for name in CatalogV2.model_fields if name != "schema_version")
 
 
 def _scope(record: dict) -> tuple:

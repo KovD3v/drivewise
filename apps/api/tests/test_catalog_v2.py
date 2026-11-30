@@ -2,6 +2,7 @@ import decimal
 import importlib.util
 import json
 import os
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -121,6 +122,13 @@ def test_v2_rejects_duplicate_snapshot_storage_identity():
     raw = json.loads(FIXTURE.read_text())
     duplicate = {**raw["snapshots"][0], "id": str(uuid4())}
     raw["snapshots"].append(duplicate)
+    with pytest.raises(ValidationError, match="duplicate snapshot acquisition"):
+        CatalogV2.model_validate(raw)
+    # The same instant under another UTC offset is the same acquisition.
+    retrieved_at = datetime.fromisoformat(duplicate["retrieved_at"].replace("Z", "+00:00"))
+    duplicate["retrieved_at"] = retrieved_at.astimezone(
+        timezone(timedelta(hours=2))
+    ).isoformat()
     with pytest.raises(ValidationError, match="duplicate snapshot acquisition"):
         CatalogV2.model_validate(raw)
     duplicate["retrieved_at"] = raw["snapshots"][1]["retrieved_at"]

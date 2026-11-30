@@ -1,7 +1,7 @@
 """Catalog v2 evidence contract. Validation only; publication is a separate step."""
 
 import json
-from datetime import date
+from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Context, Decimal, localcontext
 from pathlib import Path
 from typing import Annotated, Literal, Self
@@ -92,6 +92,11 @@ class SourceSnapshot(ContractModel):
     artifact_path: Text
     media_type: Text
     evidence_kind: Literal["sourced", "synthetic", "legacy"]
+
+    @property
+    def acquisition(self) -> tuple[str, str, datetime, str]:
+        """One retrieval of one document; catalog v2 stores it under one snapshot."""
+        return (self.source_key, str(self.url), self.retrieved_at, self.content_sha256)
 
     @model_validator(mode="after")
     def safe_artifact_path(self) -> Self:
@@ -360,15 +365,9 @@ class CatalogV2(ContractModel):
         _index(self.decisions, "id")
         snapshot_acquisitions = set()
         for snapshot in self.snapshots:
-            acquisition = (
-                snapshot.source_key,
-                str(snapshot.url),
-                snapshot.retrieved_at,
-                snapshot.content_sha256,
-            )
-            if acquisition in snapshot_acquisitions:
+            if snapshot.acquisition in snapshot_acquisitions:
                 raise ValueError("duplicate snapshot acquisition")
-            snapshot_acquisitions.add(acquisition)
+            snapshot_acquisitions.add(snapshot.acquisition)
         identities = set()
         for vehicle in self.vehicles:
             identity = (
