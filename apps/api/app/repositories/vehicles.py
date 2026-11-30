@@ -76,19 +76,6 @@ TWO_WHEEL_METRICS = {
 }
 
 
-
-def _feature_response(row: dict[str, Any]) -> dict[str, Any]:
-    return {
-        "id": row["id"],
-        "feature_key": row["feature_key"],
-        "category": row["category"],
-        "name": row["name"],
-        "availability": row["availability"],
-        "notes": row["notes"],
-        "provenance": _profile_provenance(row),
-    }
-
-
 class VehiclesRepository:
     def __init__(self, conn) -> None:
         self.conn = conn
@@ -164,53 +151,7 @@ class VehiclesRepository:
 
         specs = self.conn.execute(
             """
-            SELECT
-              id,
-              variant_key,
-              catalog_version, powertrain_type, fuel, engine_code,
-              valid_from, valid_to, external_references,
-              is_default,
-              trim,
-              body_style,
-              fuel_type,
-              list_price_eur,
-              drivetrain,
-              transmission,
-              engine,
-              horsepower,
-              battery_kwh,
-              energy_consumption_kwh_100km,
-              consumption_l_100km,
-              consumption_l_100km_basis,
-              energy_consumption_kwh_100km_basis,
-              wltp_range_km,
-              co2_g_km,
-              euro_emission_standard,
-              seats,
-              cargo_volume_liters,
-              generation_name,
-              restyling_label,
-              category,
-              doors,
-              length_mm,
-              width_mm,
-              height_mm,
-              wheelbase_mm,
-              curb_weight_kg,
-              gross_weight_kg,
-              payload_kg,
-              displacement_cc,
-              cylinders,
-              power_kw,
-              torque_nm,
-              battery_usable_kwh,
-              transmission_type,
-              gear_count,
-              differential_type,
-              acceleration_0_100_s,
-              top_speed_kmh,
-              braking_100_0_m,
-              homologation_cycle
+            SELECT *
             FROM catalog_read_specs
             WHERE vehicle_id = %s
             ORDER BY is_default DESC, trim, variant_key
@@ -415,58 +356,14 @@ class VehiclesRepository:
             profile_spec = {
                 **spec,
                 "provenance": provenance_by_spec.get(spec["id"], []),
-                "maintenance_schedule": [
-                    {
-                        "id": row["id"],
-                        "operation_code": row["operation_code"],
-                        "title": row["title"],
-                        "interval_km": row["interval_km"],
-                        "interval_months": row["interval_months"],
-                        "notes": row["notes"],
-                        "provenance": _profile_provenance(row),
-                    }
-                    for row in maintenance
-                ],
+                "maintenance_schedule": maintenance,
                 "safety": {
-                    "ratings": [
-                        {
-                            "id": row["id"],
-                            "assessment_system": row["assessment_system"],
-                            "assessment_year": row["assessment_year"],
-                            "overall_stars": row["overall_stars"],
-                            "adult_occupant_percent": row["adult_occupant_percent"],
-                            "child_occupant_percent": row["child_occupant_percent"],
-                            "vulnerable_road_users_percent": row[
-                                "vulnerable_road_users_percent"
-                            ],
-                            "safety_assist_percent": row["safety_assist_percent"],
-                            "provenance": _profile_provenance(row),
-                        }
-                        for row in ratings
-                    ],
-                    "adas": [
-                        _feature_response(row) for row in adas
-                    ],
-                    "equipment": [
-                        _feature_response(row) for row in safety_equipment
-                    ],
+                    "ratings": ratings,
+                    "adas": adas,
+                    "equipment": safety_equipment,
                 },
-                "technology_comfort": [
-                    _feature_response(row) for row in technology_comfort
-                ],
-                "media": [
-                    {
-                        "id": row["id"],
-                        "asset_key": row["asset_key"],
-                        "asset_type": row["asset_type"],
-                        "title": row["title"],
-                        "url": row["url"],
-                        "mime_type": row["mime_type"],
-                        "locale": row["locale"],
-                        "provenance": _profile_provenance(row),
-                    }
-                    for row in media
-                ],
+                "technology_comfort": technology_comfort,
+                "media": media,
                 "two_wheel": two_wheel_by_spec.get(spec["id"], {}),
                 "list_price": list_price_by_spec.get(spec["id"]),
             }
@@ -481,7 +378,8 @@ class VehiclesRepository:
     def _spec_children(
         self, table: str, columns: tuple[str, ...], spec_ids: list[UUID]
     ) -> dict[UUID, list[dict[str, Any]]]:
-        """Rows of a v1 child table of the given specs, each with its provenance."""
+        """Rows of a v1 child table of the given specs, each with its provenance
+        nested as the response models read it."""
         selected = "".join(f"\n              child.{column}," for column in columns)
         rows = self.conn.execute(
             f"""
@@ -498,7 +396,9 @@ class VehiclesRepository:
         ).fetchall()
         grouped: dict[UUID, list[dict[str, Any]]] = {}
         for row in rows:
-            grouped.setdefault(row["spec_id"], []).append(row)
+            grouped.setdefault(row["spec_id"], []).append(
+                {**row, "provenance": _profile_provenance(row)}
+            )
         return grouped
 
     def vehicle_exists(self, vehicle_id: UUID) -> bool:

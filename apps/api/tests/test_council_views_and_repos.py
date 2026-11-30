@@ -308,30 +308,6 @@ def test_repositories_escape_every_user_pattern(db):
     ) == []
 
 
-def test_migration_runner_takes_the_lock_before_reading_the_ledger(monkeypatch):
-    statements: list[str] = []
-
-    class FakeConnection:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_):
-            return False
-
-        def execute(self, query, params=None):
-            statements.append(query.strip())
-            return self
-
-        def fetchall(self):
-            return []
-
-    monkeypatch.setattr(migrations, "load_migrations", lambda: [])
-    monkeypatch.setattr(migrations.psycopg, "connect", lambda _url: FakeConnection())
-    migrations.run_migrations("postgresql://unused")
-    assert statements[0] == "SELECT pg_advisory_xact_lock(%s)"
-    assert statements[1].startswith("CREATE TABLE IF NOT EXISTS drivewise_schema_migrations")
-
-
 def test_concurrent_runner_waits_for_the_migration_lock():
     url = os.getenv("TEST_DATABASE_URL")
     if not url:

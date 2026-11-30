@@ -32,8 +32,7 @@ _LISTING_SELECT = f"""
               l.last_seen_at,
               l.valid_until,
               l.is_active,
-              l.content_hash,
-              v.id AS vehicle_id_nested,{vehicle_summary_columns("spec")},
+              l.content_hash,{vehicle_summary_columns("spec")},
               spec.id AS spec_id_nested,{spec_columns("spec")}
             FROM listings l
             JOIN vehicles v ON v.id = l.vehicle_id
@@ -101,44 +100,11 @@ class ListingsRepository:
         return self._row_to_listing(row)
 
     def _row_to_listing(self, row: dict[str, Any]) -> dict[str, Any]:
+        """The listing columns with its vehicle and spec nested; the response
+        models drop the columns of the other two."""
         return {
-            "id": row["id"],
-            "vehicle_id": row["vehicle_id"],
-            "spec_id": row["spec_id"],
-            "source_id": row["source_id"],
-            "source_key": row["source_key"],
-            "source_name": row["source_name"],
-            "source_license": row["source_license"],
-            "source_ranking_permission": row["source_ranking_permission"],
-            "listing_ref": row["listing_ref"],
-            "title": row["title"],
-            "price_eur": row["price_eur"],
-            "mileage": row["mileage"],
-            "condition": row["condition"],
-            "location_region": row["location_region"],
-            "listed_at": row["listed_at"],
-            "source_url": row["source_url"],
-            "first_seen_at": row["first_seen_at"],
-            "last_seen_at": row["last_seen_at"],
-            "valid_until": row["valid_until"],
-            "is_active": row["is_active"],
-            "content_hash": row["content_hash"],
-            "vehicle": {
-                "id": row["vehicle_id_nested"],
-                "canonical_key": row["canonical_key"],
-                "model_family_key": row["model_family_key"],
-                "make": row["make"],
-                "model": row["model"],
-                "model_year": row["model_year"],
-                "catalog_version": row.get("catalog_version", 1),
-                "vehicle_type": row.get("vehicle_type"),
-                "generation_key": row.get("generation_key"),
-                "phase_key": row.get("phase_key"),
-                "body_style": row["body_style"],
-                "fuel_type": row["fuel_type"],
-                "market": row["market"],
-                "base_price_eur": row["base_price_eur"],
-            },
+            **row,
+            "vehicle": {**row, "id": row["vehicle_id"]},
             "spec": None
             if row["spec_id_nested"] is None
             else spec_from_row(row, id_key="spec_id_nested"),
