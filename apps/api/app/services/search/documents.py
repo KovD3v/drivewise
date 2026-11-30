@@ -195,23 +195,18 @@ def _snippet_from(text: str, match_index: int) -> str:
 
 
 def _minimal_metadata(candidate: dict[str, Any]) -> dict[str, Any]:
-    created_at = candidate["created_at"]
     return {
         "source_id": _string_or_none(candidate["source_id"]),
         "vehicle_id": _string_or_none(candidate["vehicle_id"]),
         "listing_id": _string_or_none(candidate["listing_id"]),
-        "created_at": _datetime_or_string(created_at),
+        "created_at": candidate["created_at"].isoformat(),
     }
 
 
 def _recency_bounds(
     candidates: list[dict[str, Any]],
 ) -> tuple[datetime | None, datetime | None]:
-    dates = [
-        created_at
-        for created_at in (_parse_datetime(candidate["created_at"]) for candidate in candidates)
-        if created_at is not None
-    ]
+    dates = [candidate["created_at"] for candidate in candidates]
     if not dates:
         return (None, None)
     return (min(dates), max(dates))
@@ -222,8 +217,8 @@ def _recency_boost(
     bounds: tuple[datetime | None, datetime | None],
 ) -> float:
     oldest, newest = bounds
-    created_at = _parse_datetime(candidate["created_at"])
-    if created_at is None or oldest is None or newest is None:
+    created_at = candidate["created_at"]
+    if oldest is None or newest is None:
         return 0.0
 
     total_seconds = (newest - oldest).total_seconds()
@@ -232,24 +227,6 @@ def _recency_boost(
 
     age_seconds = (created_at - oldest).total_seconds()
     return (age_seconds / total_seconds) * MAX_RECENCY_BOOST
-
-
-def _parse_datetime(value: Any) -> datetime | None:
-    if isinstance(value, datetime):
-        return value
-    if isinstance(value, str):
-        try:
-            return datetime.fromisoformat(value.replace("Z", "+00:00"))
-        except ValueError:
-            return None
-    return None
-
-
-def _datetime_or_string(value: Any) -> str | None:
-    parsed = _parse_datetime(value)
-    if parsed is not None:
-        return parsed.isoformat()
-    return _string_or_none(value)
 
 
 def _string_or_none(value: Any) -> str | None:

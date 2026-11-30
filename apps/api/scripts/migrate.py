@@ -6,7 +6,7 @@ import psycopg
 
 from app.core.config import PROJECT_ROOT
 from app.core.database_url import script_database_url
-from app.db.migrations import MigrationRun, run_migrations
+from app.db.migrations import MigrationFailed, MigrationRun, run_migrations
 
 
 def main(env_path: Path = PROJECT_ROOT / ".env") -> int:
@@ -30,6 +30,11 @@ def main(env_path: Path = PROJECT_ROOT / ".env") -> int:
             file=sys.stderr,
         )
         return 1
+    except MigrationFailed as failure:
+        _print_migration_error(
+            failure.__cause__, database_url, migration_name=failure.migration_name
+        )
+        return 1
     except psycopg.Error as error:
         _print_migration_error(error, database_url)
         return 1
@@ -38,15 +43,19 @@ def main(env_path: Path = PROJECT_ROOT / ".env") -> int:
     return 0
 
 
-def _print_migration_error(error: psycopg.Error, database_url: str) -> None:
+def _print_migration_error(
+    error: BaseException,
+    database_url: str,
+    *,
+    migration_name: str | None = None,
+) -> None:
     lines = [
         "Database migration failed. Verify database privileges, pgvector "
         "support, and migration SQL.",
     ]
-    migration_name = getattr(error, "migration_name", None)
     if migration_name:
         lines.append(
-            f"Migration file: {_redact_sensitive(str(migration_name), database_url)}"
+            f"Migration file: {_redact_sensitive(migration_name, database_url)}"
         )
 
     lines.append(f"Exception type: {error.__class__.__name__}")
