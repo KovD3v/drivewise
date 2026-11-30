@@ -10,6 +10,7 @@ the text cannot drift from the numbers the scorer uses.
 from __future__ import annotations
 
 from app.services.advisor.energy_prices import (
+    DEFAULT_FUEL_PRICE_EUR_PER_LITER,
     ELECTRICITY_PRICE_EUR_PER_KWH,
     ENERGY_ASSUMPTION_VERSION,
     ENERGY_PRICES_OBSERVED_AT,
@@ -113,6 +114,36 @@ def energy_assumptions() -> list[str]:
             "una tariffa di ricarica pubblica."
         ),
     ]
+
+
+def model_analysis_assumptions() -> list[str]:
+    fuel = f"{DEFAULT_FUEL_PRICE_EUR_PER_LITER:.2f}".replace(".", ",")
+    electricity = f"{ELECTRICITY_PRICE_EUR_PER_KWH:.2f}".replace(".", ",")
+    return [
+        "L’analisi V1 non usa fonti di mercato in tempo reale.",
+        "I chilometri annui sono stimati in modo deterministico dal profilo di utilizzo.",
+        (
+            f"Il carburante è stimato a {fuel} €/L e l’elettricità a "
+            f"{electricity} €/kWh ({ENERGY_ASSUMPTION_VERSION})."
+        ),
+        "La manutenzione è una stima basata su carrozzeria, alimentazione, età e chilometraggio.",
+        "La svalutazione a tre anni è stimata al 28% del prezzo disponibile.",
+    ]
+
+
+# Model Analysis says where its reference price came from, by basis.
+REFERENCE_PRICE_ASSUMPTIONS = {
+    "offers": "Il prezzo di riferimento è la media delle offerte recenti per questa versione.",
+    "list_price": (
+        "Non ci sono offerte valide. Il prezzo di riferimento è il prezzo di "
+        "listino di questa versione."
+    ),
+    "base_price": (
+        "Non ci sono offerte valide né un prezzo di listino per questa versione. "
+        "Il prezzo di riferimento è il prezzo base del modello."
+    ),
+    "none": "Non abbiamo un prezzo di riferimento: mancano offerte valide e prezzo di listino.",
+}
 
 
 def _italian_integer(value: int) -> str:

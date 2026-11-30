@@ -15,8 +15,3 @@ const labels: Record<string, string> = {
 export function categoryLabel(value: string): string {
   return labels[value] ?? value;
 }
-
-export function categoryText(value: string): string {
-  return Object.keys(labels).sort((a, b) => b.length - a.length)
-    .reduce((text, key) => text.replaceAll(key, categoryLabel(key)), value);
-}

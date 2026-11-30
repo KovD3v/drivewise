@@ -15,10 +15,10 @@ from app.schemas.vehicles import (
     VehicleSpec,
     VehicleSummary,
 )
+from app.services.advisor import messages_it
 from app.services.advisor.energy_prices import (
     DEFAULT_FUEL_PRICE_EUR_PER_LITER,
     ELECTRICITY_PRICE_EUR_PER_KWH,
-    flat_rate_assumption_sentence,
 )
 from app.services.advisor.maintenance import estimate_annual_maintenance
 from app.services.advisor.policy import DEFAULT_ANNUAL_KM, HYBRID_FUEL_TYPES
@@ -32,13 +32,7 @@ def build_model_analysis(
     as_of: datetime | None = None,
 ) -> ModelAnalysisResponse:
     analysis_year = (as_of or datetime.now(timezone.utc)).year
-    assumptions = [
-        "No live market sources are used in Model Analysis V1.",
-        "Annual kilometres are estimated deterministically from usage_profile.",
-        flat_rate_assumption_sentence(),
-        "Maintenance is a heuristic based on body style, powertrain, age, and mileage.",
-        "Three-year depreciation is estimated at 28% of the available price.",
-    ]
+    assumptions = messages_it.model_analysis_assumptions()
     warnings: list[str] = []
     missing_data: list[str] = []
     scopes = set(request.analysis_scope)
@@ -90,7 +84,7 @@ def build_model_analysis(
         missing_data.append("resolved_spec")
 
     reference_price, reference_basis = _market_reference_price(candidate, vehicle, spec)
-    assumptions.insert(1, REFERENCE_PRICE_ASSUMPTIONS[reference_basis])
+    assumptions.insert(1, messages_it.REFERENCE_PRICE_ASSUMPTIONS[reference_basis])
     price_assessment, price_warnings, price_flags = (
         _assess_price(
             asking_price=request.asking_price_eur,
@@ -228,21 +222,6 @@ def _select_spec(
         if spec["id"] == spec_id:
             return VehicleSpec.model_validate(spec)
     return None
-
-
-# The assumption that says where the reference price came from, by basis.
-REFERENCE_PRICE_ASSUMPTIONS = {
-    "offers": "Reference prices use eligible, fresh offers for the selected variant.",
-    "list_price": (
-        "No eligible offer was found, so the reference price is the list price "
-        "of the selected variant."
-    ),
-    "base_price": (
-        "No eligible offer or variant list price was found, so the reference "
-        "price is the model's base price."
-    ),
-    "none": "No reference price is available: no eligible offer and no list price.",
-}
 
 
 def is_rankable_offer(listing: dict[str, Any]) -> bool:

@@ -45,16 +45,3 @@ ELECTRICITY_PRICE_EUR_PER_KWH = 0.29593
 # Flat liquid-fuel rate for call sites that do not distinguish between
 # petrol/diesel/LPG (e.g. Model Analysis V1's single-rate cost estimate).
 DEFAULT_FUEL_PRICE_EUR_PER_LITER = LIQUID_ENERGY_PRICES_EUR_PER_LITER["petrol"]
-
-def flat_rate_assumption_sentence() -> str:
-    """Prose summary of the flat fuel/electricity rates.
-
-    For call sites (like Model Analysis) whose assumptions list quotes a
-    single number per energy type, this derives the sentence directly from
-    the shared constants so the prose can never drift from the numbers.
-    """
-    return (
-        f"Fuel is estimated at EUR {DEFAULT_FUEL_PRICE_EUR_PER_LITER:.2f}/L "
-        f"and electricity at EUR {ELECTRICITY_PRICE_EUR_PER_KWH:.2f}/kWh "
-        f"({ENERGY_ASSUMPTION_VERSION})."
-    )

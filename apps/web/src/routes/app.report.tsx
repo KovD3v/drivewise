@@ -20,7 +20,7 @@ import { EASE } from "@/lib/motion";
 import { buildReportSections } from "@/lib/report-sections";
 import { useCountUp } from "@/lib/use-count-up";
 import { Button } from "@/components/ui/button";
-import { categoryLabel, categoryText } from "@/lib/category-labels";
+import { categoryLabel } from "@/lib/category-labels";
 
 const title = "Riepilogo della scelta | DriveWise";
 const description =
@@ -405,7 +405,7 @@ function ReportRanking({
                         {a.vehicle.brand} {a.vehicle.model}
                       </span>
                       <span className="mt-0.5 block truncate text-[0.8rem] text-muted-foreground">
-                        {a.decisionStatus === 'insufficient_data' ? 'Valutazione provvisoria: dati insufficienti' : categoryText(a.why[0] ?? a.vehicle.category)}
+                        {a.decisionStatus === 'insufficient_data' ? 'Valutazione provvisoria: dati insufficienti' : a.why[0] ?? categoryLabel(a.vehicle.category)}
                       </span>
                     </span>
                     <span className="font-heading shrink-0 font-semibold tabular-nums">

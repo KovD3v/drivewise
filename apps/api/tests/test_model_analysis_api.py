@@ -467,10 +467,10 @@ def test_model_analysis_uses_exact_selected_variant_for_price_energy_and_checks(
 @pytest.mark.parametrize(
     ("listings", "list_price", "base_price", "expected_price", "says"),
     [
-        ([{"price_eur": 21_000, "condition": "new"}], 20_000, 19_000, 21_000, "fresh offers"),
-        ([], 20_000, 19_000, 20_000, "list price of the selected variant"),
-        ([], None, 19_000, 19_000, "model's base price"),
-        ([], None, None, None, "No reference price is available"),
+        ([{"price_eur": 21_000, "condition": "new"}], 20_000, 19_000, 21_000, "offerte recenti"),
+        ([], 20_000, 19_000, 20_000, "prezzo di listino di questa versione"),
+        ([], None, 19_000, 19_000, "prezzo base del modello"),
+        ([], None, None, None, "Non abbiamo un prezzo di riferimento"),
     ],
 )
 def test_model_analysis_says_where_its_reference_price_comes_from(
@@ -498,5 +498,15 @@ def test_model_analysis_says_where_its_reference_price_comes_from(
         [candidate],
     )
     assert result.estimated_costs.market_reference_price_eur == expected_price
-    reference = [line for line in result.assumptions if "reference price" in line.lower()]
+    reference = [line for line in result.assumptions if "prezzo di riferimento" in line.lower()]
     assert len(reference) == 1 and says in reference[0]
+
+
+def test_model_analysis_quotes_the_shared_energy_prices_in_italian():
+    result = build_model_analysis(
+        ModelAnalysisRequest(vehicle_id=UUID("00000000-0000-4000-8000-0000000000c2")), []
+    )
+    assert (
+        "Il carburante è stimato a 1,92 €/L e l’elettricità a 0,30 €/kWh "
+        "(it-energy-2026-07-16-v1)."
+    ) in result.assumptions

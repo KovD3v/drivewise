@@ -1,4 +1,4 @@
-/** Italian labels for the codes and assumptions returned by POST /advisor/model-analysis. */
+/** Italian labels for the codes returned by POST /advisor/model-analysis. */
 const resultLabels: Record<string, string> = {
   asking_price_eur: 'Prezzo richiesto',
   current_km: 'Chilometraggio attuale',
@@ -34,31 +34,6 @@ const resultLabels: Record<string, string> = {
   vehicle_resolution_no_match: 'Nessun veicolo corrispondente',
 }
 
-const assumptionLabels: Record<string, string> = {
-  'No live market sources are used in Model Analysis V1.':
-    'L’analisi V1 non usa fonti di mercato in tempo reale.',
-  'Reference prices use eligible, fresh offers for the selected variant.':
-    'Il prezzo di riferimento è la media delle offerte recenti per questa versione.',
-  'No eligible offer was found, so the reference price is the list price of the selected variant.':
-    'Non ci sono offerte valide. Il prezzo di riferimento è il prezzo di listino di questa versione.',
-  "No eligible offer or variant list price was found, so the reference price is the model's base price.":
-    'Non ci sono offerte valide né un prezzo di listino per questa versione. Il prezzo di riferimento è il prezzo base del modello.',
-  'No reference price is available: no eligible offer and no list price.':
-    'Non abbiamo un prezzo di riferimento: mancano offerte valide e prezzo di listino.',
-  'Annual kilometres are estimated deterministically from usage_profile.':
-    'I chilometri annui sono stimati in modo deterministico dal profilo di utilizzo.',
-  'Fuel is estimated at EUR 1.85/L and electricity at EUR 0.30/kWh.':
-    'Il carburante è stimato a 1,85 €/L e l’elettricità a 0,30 €/kWh.',
-  'Maintenance is a heuristic based on body style, powertrain, age, and mileage.':
-    'La manutenzione è una stima basata su carrozzeria, alimentazione, età e chilometraggio.',
-  'Three-year depreciation is estimated at 28% of the available price.':
-    'La svalutazione a tre anni è stimata al 28% del prezzo disponibile.',
-}
-
 export function formatResultLabel(value: string) {
   return resultLabels[value] ?? value.replaceAll('_', ' ')
-}
-
-export function formatAssumption(value: string) {
-  return assumptionLabels[value] ?? value
 }

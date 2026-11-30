@@ -259,7 +259,7 @@ def test_only_unknown_mileage_offers_fall_back_to_the_list_price():
     response = _analyse(None, candidate)
 
     assert response.estimated_costs.market_reference_price_eur == 18_000
-    assert any("list price" in sentence for sentence in response.assumptions)
+    assert any("prezzo di listino" in sentence for sentence in response.assumptions)
 
 
 # --- F-16: realistic upper bounds -------------------------------------------------
