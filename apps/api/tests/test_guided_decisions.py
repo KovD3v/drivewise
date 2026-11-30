@@ -408,6 +408,22 @@ def test_guided_decision_rejects_unsupported_market(guided_client):
     assert response.status_code == 422
 
 
+def test_guided_decision_rejects_a_blank_message(guided_client):
+    client, _repository = guided_client
+    created = client.post("/guided-decisions", json={"message": "Cerco un'auto"})
+    decision_id = created.json()["decisionId"]
+
+    blank_start = client.post("/guided-decisions", json={"message": "   "})
+    blank_turn = client.post(
+        f"/guided-decisions/{decision_id}/turns",
+        json={"message": " \n ", "expectedProfileVersion": 1},
+    )
+
+    assert blank_start.status_code == 422
+    assert blank_turn.status_code == 422
+    assert client.get(f"/guided-decisions/{decision_id}").json()["profileVersion"] == 1
+
+
 def test_guided_turn_rejects_zero_garage_dimension_with_typed_warning(guided_client):
     client, _repository = guided_client
     created = client.post(

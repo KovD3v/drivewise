@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Generic, Literal, TypeVar
+from typing import Annotated, Any, Generic, Literal, TypeVar
 from uuid import UUID
 
-from pydantic import ConfigDict, Field, field_validator
+from pydantic import ConfigDict, Field, StringConstraints, field_validator
 
 from app.catalog.contract import SUPPORTED_MARKET, BodyStyle, FuelType
 from app.schemas.advisor import (
@@ -140,15 +140,16 @@ class GarageCompatibility(GuidedDecisionWireModel):
     evaluation_version: str | None = None
 
 
+# Stripped before the length check, so a blank message is rejected.
+GuidedMessage = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2_000)
+]
+
+
 class CreateGuidedDecisionRequest(GuidedDecisionWireModel):
-    message: str = Field(min_length=1, max_length=2_000)
+    message: GuidedMessage
     locale: str = Field(default="it-IT", min_length=2, max_length=20)
     market: str = Field(default=SUPPORTED_MARKET, min_length=2, max_length=3)
-
-    @field_validator("message")
-    @classmethod
-    def strip_message(cls, value: str) -> str:
-        return value.strip()
 
     @field_validator("locale")
     @classmethod
@@ -167,13 +168,8 @@ class CreateGuidedDecisionRequest(GuidedDecisionWireModel):
 
 
 class AddGuidedDecisionTurnRequest(GuidedDecisionWireModel):
-    message: str = Field(min_length=1, max_length=2_000)
+    message: GuidedMessage
     expected_profile_version: int = Field(ge=1)
-
-    @field_validator("message")
-    @classmethod
-    def strip_message(cls, value: str) -> str:
-        return value.strip()
 
 
 class GuidedDecisionResponse(GuidedDecisionWireModel):
