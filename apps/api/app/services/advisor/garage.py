@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from app.schemas.advisor import AdvisorRecommendationRequest
-from app.services.advisor.decision import ModuleAssessment
+from app.services.advisor.decision import ModuleAssessment, get_field, parse_nonnegative_number
 
 
 FAMILY_FIT_VERSION = "family-fit-v1"
@@ -19,8 +19,8 @@ def family_fit(
     children = children_count or 0
     target = min(550, 250 + 75 * children)
     spec = candidate.get("spec") or {}
-    seats = _number(spec.get("seats"))
-    cargo = _number(spec.get("cargo_volume_liters"))
+    seats = parse_nonnegative_number(spec.get("seats"))
+    cargo = parse_nonnegative_number(spec.get("cargo_volume_liters"))
     missing: list[str] = []
     if passengers_usual is not None and seats is None:
         missing.append("vehicle.seats")
@@ -50,7 +50,7 @@ def garage_fit(
     request: AdvisorRecommendationRequest | dict[str, Any],
     candidate: dict[str, Any],
 ) -> ModuleAssessment:
-    garage = _value(request, "garage")
+    garage = get_field(request, "garage")
     if garage is None and isinstance(request, Mapping):
         garage = request
     dimensions = (candidate.get("decision_context") or {}).get("dimensions") or {}
@@ -67,7 +67,7 @@ def garage_fit(
             "width_mirrors_folded_mm"
         ),
     }
-    values = {key: _number(value) for key, value in required.items()}
+    values = {key: parse_nonnegative_number(value) for key, value in required.items()}
     missing = tuple(key for key, value in values.items() if value is None)
     pairs = {
         "length_mm": ("garage.useful_length_mm", "vehicle.length_mm"),
@@ -76,7 +76,7 @@ def garage_fit(
         "door_width_mm": ("garage.door_width_mm", "vehicle.width_mirrors_folded_mm"),
         "door_height_mm": ("garage.door_height_mm", "vehicle.height_mm"),
     }
-    # Subtract the raw values, as before, so integer inputs keep integer margins.
+    # Subtract the raw values so integer inputs keep integer margins.
     margins = {
         name: required[garage_key] - required[vehicle_key]
         for name, (garage_key, vehicle_key) in pairs.items()
@@ -104,22 +104,10 @@ def garage_fit(
     )
 
 
-def _value(obj: Any, name: str) -> Any:
-    return getattr(obj, name, None) if not isinstance(obj, Mapping) else obj.get(name)
-
-
 def _field(obj: Any, name: str) -> Any:
-    value = _value(obj, name)
+    value = get_field(obj, name)
     if value is None:
         return None
     if isinstance(value, Mapping) or hasattr(value, "value"):
-        return _value(value, "value")
+        return get_field(value, "value")
     return value
-
-
-def _number(value: Any) -> float | None:
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        return None
-    return number if number >= 0 else None

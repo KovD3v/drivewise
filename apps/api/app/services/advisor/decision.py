@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -22,3 +23,21 @@ class ModuleAssessment:
             not self.version.strip() or not self.assumptions
         ):
             raise ValueError("estimated assessments require version and assumptions")
+
+
+def get_field(obj: Any, name: str) -> Any:
+    """Read `name` from a mapping or an object; None when it is absent."""
+    return obj.get(name) if isinstance(obj, Mapping) else getattr(obj, name, None)
+
+
+def clamp_score(value: float) -> float:
+    return max(0.0, min(100.0, float(value)))
+
+
+def parse_nonnegative_number(value: Any) -> float | None:
+    """A number, numeric strings included; None when missing, unparsable or negative."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if number >= 0 else None

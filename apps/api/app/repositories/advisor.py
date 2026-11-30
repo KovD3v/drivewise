@@ -19,7 +19,7 @@ from app.repositories.list_price import (
     list_price_block,
 )
 from app.schemas.advisor import AdvisorRecommendationGroup
-from app.services.advisor.scoring import FRESHNESS_DAYS, SCORING_VERSION
+from app.services.advisor.policy import FRESHNESS_DAYS, SCORING_VERSION, is_https_url
 
 
 
@@ -28,6 +28,8 @@ def _sql_values(literal: Any) -> str:
 
 
 _SUPPORTED_MARKET_SQL = f"'{SUPPORTED_MARKET}'"
+# The HTTPS rule in SQL: `<url> LIKE` or `<url> NOT LIKE` this pattern.
+_HTTPS_URL_PATTERN_SQL = "'https://%%'"
 _FUEL_TYPES_SQL = _sql_values(FuelType)
 _BODY_STYLES_SQL = _sql_values(BodyStyle)
 _OFFER_CONDITIONS_SQL = _sql_values(OfferCondition)
@@ -553,12 +555,10 @@ class AdvisorRepository:
             + _NO_ELIGIBLE_OFFER
             + """              AND s.list_price_eur IS NOT NULL
               AND list_price.decision_id IS NOT NULL
-              AND list_price.source_url LIKE 'https://%%'
+              AND list_price.source_url LIKE """ + _HTTPS_URL_PATTERN_SQL + """
 """
             + _SPEC_PROVENANCE_GATES
             + _SPEC_VALUE_GATES
-            # Offers first by condition, family, price, mileage and reference; then
-            # list-price variants by family, price, variant key and id.
             + """            ORDER BY
               candidate_branch,
               sort_condition,
@@ -654,7 +654,7 @@ class AdvisorRepository:
                   THEN 'source_not_permitted'
                 WHEN s.list_price_eur IS NULL
                   OR list_price.decision_id IS NULL
-                  OR list_price.source_url NOT LIKE 'https://%%'
+                  OR list_price.source_url NOT LIKE """ + _HTTPS_URL_PATTERN_SQL + """
                   THEN 'missing_list_price'
                 WHEN nullif(trim(s.variant_key), '') IS NULL
                   THEN 'unresolved_spec'
@@ -1072,9 +1072,7 @@ def _model_analysis_spec(row: dict[str, Any]) -> dict[str, Any]:
     # A v2 list price is shown only with its document, under the Advisor URL rule.
     # A v1 price has no reviewed decision and stays as it was.
     reviewed_price = row.get("list_price_decision_id") is not None
-    citable_price = reviewed_price and str(
-        row.get("list_price_source_url") or ""
-    ).startswith("https://")
+    citable_price = reviewed_price and is_https_url(row.get("list_price_source_url"))
     return {
         "id": row["spec_id"],
         "variant_key": row["variant_key"],
@@ -1110,7 +1108,6 @@ def _model_analysis_spec(row: dict[str, Any]) -> dict[str, Any]:
         "euro_emission_standard": row["euro_emission_standard"],
         "seats": row["seats"],
         "cargo_volume_liters": row["cargo_volume_liters"],
-        # The source and terms of list_price_eur, under the Advisor URL rule.
         "list_price": list_price_block(row) if citable_price else None,
     }
 
@@ -1263,7 +1260,7 @@ def _trusted_metric(
         supported_metrics = set(
             metadata.get("supported_metrics") or metadata.get("metrics") or []
         )
-        if metric in supported_metrics and isinstance(source_url, str) and source_url.startswith("https://"):
+        if metric in supported_metrics and is_https_url(source_url):
             return value
     return None
 

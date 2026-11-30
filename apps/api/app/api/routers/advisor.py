@@ -18,9 +18,9 @@ from app.schemas.advisor import (
     ModelAnalysisResponse,
 )
 from app.services.advisor.model_analysis import build_model_analysis
+from app.services.advisor.policy import SCORING_VERSION
 from app.services.advisor.scoring import (
     ACTIVE_MODULE_VERSIONS,
-    SCORING_VERSION,
     build_assumptions,
     score_recommendations,
 )

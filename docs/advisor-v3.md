@@ -21,7 +21,7 @@ Each candidate has one price basis, returned as `price_basis` on every item:
   the registered version is no longer listed, and the source link.
 
 An eligible offer is one request-independent rule: active, seen within
-`FRESHNESS_DAYS`, not expired, from a permitted Italian source with a name and
+[`FRESHNESS_DAYS`](../apps/api/app/services/advisor/policy.py), not expired, from a permitted Italian source with a name and
 licence, from a completed import, with a price, a valid condition and, when
 used, a mileage. A variant with any such offer is only an offer candidate. A
 variant whose offers are all stale, inactive or unreviewed falls back to its

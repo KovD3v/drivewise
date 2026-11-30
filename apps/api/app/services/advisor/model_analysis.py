@@ -20,6 +20,8 @@ from app.services.advisor.energy_prices import (
     ELECTRICITY_PRICE_EUR_PER_KWH,
     flat_rate_assumption_sentence,
 )
+from app.services.advisor.maintenance import estimate_annual_maintenance
+from app.services.advisor.policy import DEFAULT_ANNUAL_KM, HYBRID_FUEL_TYPES
 
 
 def build_model_analysis(
@@ -360,15 +362,8 @@ def _estimate_costs(
 
 def _annual_km(usage_profile: list[str]) -> int:
     if not usage_profile:
-        return 12000
-    profile_values = {
-        "city": 10000,
-        "mixed": 12000,
-        "family": 14000,
-        "highway": 18000,
-        "work": 18000,
-    }
-    return max(profile_values.get(profile, 12000) for profile in usage_profile)
+        return DEFAULT_ANNUAL_KM["mixed"]
+    return max(DEFAULT_ANNUAL_KM.get(profile, DEFAULT_ANNUAL_KM["mixed"]) for profile in usage_profile)
 
 
 def _annual_maintenance(
@@ -392,23 +387,6 @@ def _annual_maintenance(
         fuel_type=fuel_type,
         analysis_year=analysis_year,
     )
-
-
-def estimate_annual_maintenance(
-    *,
-    model_year: int,
-    current_km: int | None,
-    body_style: str | None,
-    fuel_type: str | None,
-    analysis_year: int,
-) -> float:
-    """Deterministic maintenance estimate shared with TCO V1."""
-    age = max(1, analysis_year - model_year)
-    km_factor = (current_km or 0) / 1000 * 2.5
-    base_cost = 420 if body_style == "city_car" else 520
-    if fuel_type == "electric":
-        base_cost = 340
-    return round(base_cost + age * 70 + km_factor, 2)
 
 
 def _monthly_energy_cost(
@@ -459,11 +437,7 @@ def _build_checklist(
     fuel_type = spec.fuel_type if spec and spec.fuel_type else vehicle.fuel_type
     if fuel_type == "electric":
         checklist.append("check_battery_health_report")
-    if fuel_type in {
-        "full_hybrid_petrol",
-        "hybrid_petrol",
-        "mild_hybrid_petrol",
-    }:
+    if fuel_type in HYBRID_FUEL_TYPES:
         checklist.append("check_hybrid_system_diagnostics")
     if spec and spec.transmission:
         checklist.append("test_transmission_shift_quality")

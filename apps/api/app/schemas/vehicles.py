@@ -15,6 +15,7 @@ from app.catalog.contract import (
     VehicleType,
 )
 from app.schemas.base import ApiModel
+from app.services.advisor.policy import HttpsUrl
 
 ScalarBasis = Literal["exact", "interval_upper"]
 
@@ -227,20 +228,13 @@ class ListPrice(ApiModel):
     price_list_valid_from: date
     substitute_note: str | None = None
     source_name: str
-    source_url: str
+    source_url: HttpsUrl
     # Licence or attribution text the product shows next to the source name.
     source_license: str | None = None
     # When the price-list document was retrieved.
     observed_at: datetime
     decision_id: UUID
     observation_id: UUID
-
-    @field_validator("source_url")
-    @classmethod
-    def require_https_source_url(cls, value: str) -> str:
-        if not value.strip().startswith("https://"):
-            raise ValueError("source_url must use https")
-        return value
 
 
 class VehicleSpecDetail(VehicleSpec):

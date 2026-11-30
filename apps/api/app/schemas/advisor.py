@@ -13,6 +13,15 @@ from pydantic import (
 from app.catalog.contract import SUPPORTED_MARKET, BodyStyle, FuelType, OfferCondition
 from app.schemas.base import ApiModel
 from app.schemas.vehicles import ListPrice, VehicleSpec, VehicleSummary
+from app.services.advisor.policy import (
+    ConditionGroup,
+    DEFAULT_ANNUAL_KM,
+    HttpsUrl,
+    PrimaryUse,
+    UsageProfile,
+    condition_group,
+    effective_use,
+)
 
 # Realistic upper bounds: larger integers fail with 422 instead of overflowing
 # float arithmetic in scoring and Model Analysis.
@@ -21,7 +30,6 @@ MAX_ANNUAL_KM = 500_000
 MAX_ODOMETER_KM = 5_000_000
 MAX_PEOPLE = 20
 
-PrimaryUse = Literal["city", "highway", "family", "work", "new_driver"]
 ConstraintMode = Literal["hard", "soft"]
 AdvisorPriority = Literal[
     "price",
@@ -45,7 +53,6 @@ AdvisorScoreComponent = Literal[
     "space",
     "efficiency_range",
 ]
-UsageProfile = Literal["city", "mixed", "highway", "family", "work"]
 AnalysisScope = Literal["price", "maintenance", "red_flags", "tco"]
 FlowStatus = Literal["completed", "needs_input", "low_confidence", "error"]
 ModelAnalysisVerdict = Literal[
@@ -112,13 +119,7 @@ class AdvisorRecommendationRequest(ApiModel):
             raise ValueError("budget_min_eur must be less than budget_max_eur")
         if self.annual_km is None:
             self._annual_km_was_defaulted = True
-            self.annual_km = {
-                "city": 10_000,
-                "new_driver": 10_000,
-                "family": 14_000,
-                "highway": 18_000,
-                "work": 18_000,
-            }[self.primary_use]
+            self.annual_km = DEFAULT_ANNUAL_KM[effective_use(self.primary_use)]
         if self.usage is None:
             self.usage = [self.primary_use]
         return self
@@ -224,18 +225,11 @@ class AdvisorOffer(ApiModel):
     mileage: int | None = None
     condition: OfferCondition
     location_region: str | None = None
-    source_url: str
+    source_url: HttpsUrl
     listed_at: date | None = None
     last_seen_at: datetime
     valid_until: datetime | None = None
     is_active: bool
-
-    @field_validator("source_url")
-    @classmethod
-    def require_https_source_url(cls, value: str) -> str:
-        if not value.strip().startswith("https://"):
-            raise ValueError("source_url must use https")
-        return value
 
 
 class AdvisorSelectedSpec(VehicleSpec):
@@ -263,17 +257,10 @@ class AdvisorMetricProvenance(ApiModel):
     observation_id: UUID | None = None
     metric: str
     source_name: str
-    source_url: str
+    source_url: HttpsUrl
     # Licence or attribution text the product shows next to the source name.
     source_license: str | None = None
     observed_at: date | datetime
-
-    @field_validator("source_url")
-    @classmethod
-    def require_https_source_url(cls, value: str) -> str:
-        if not value.strip().startswith("https://"):
-            raise ValueError("source_url must use https")
-        return value
 
 
 class AdvisorRecommendationItem(ApiModel):
@@ -318,12 +305,12 @@ class AdvisorRecommendationItem(ApiModel):
         return self.offer.price_eur if self.offer else self.list_price.price_eur
 
     @property
-    def condition_group(self) -> Literal["new", "used"]:
-        return "used" if self.offer and self.offer.condition != "new" else "new"
+    def condition_group(self) -> ConditionGroup:
+        return condition_group(self.offer.condition) if self.offer else "new"
 
 
 class AdvisorRecommendationGroup(ApiModel):
-    condition: Literal["new", "used"]
+    condition: ConditionGroup
     items: list[AdvisorRecommendationItem]
 
 

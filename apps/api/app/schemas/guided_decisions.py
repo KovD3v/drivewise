@@ -12,9 +12,9 @@ from app.schemas.advisor import (
     AdvisorConstraintModes,
     AdvisorPriority,
     AdvisorRecommendationGroup,
-    PrimaryUse,
 )
 from app.schemas.base import ApiModel
+from app.services.advisor.policy import PrimaryUse
 
 
 def _to_camel(value: str) -> str:

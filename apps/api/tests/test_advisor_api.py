@@ -17,8 +17,8 @@ from app.main import app
 from app.db.migrations import run_migrations
 from app.repositories.advisor import AdvisorRepository
 from app.schemas.advisor import AdvisorRecommendationRequest
+from app.services.advisor.policy import SCORING_VERSION
 from app.services.advisor.scoring import (
-    SCORING_VERSION,
     build_assumptions,
     score_recommendations,
 )

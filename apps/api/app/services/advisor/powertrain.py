@@ -6,11 +6,12 @@ from collections.abc import Mapping
 from typing import Any
 
 from app.schemas.advisor import AdvisorRecommendationRequest
-from app.services.advisor.decision import ModuleAssessment
+from app.services.advisor.decision import ModuleAssessment, clamp_score, get_field
 from app.services.advisor.energy_prices import (
     ELECTRICITY_PRICE_EUR_PER_KWH,
     LIQUID_ENERGY_PRICES_EUR_PER_LITER,
 )
+from app.services.advisor.policy import HYBRID_FUEL_TYPES
 
 
 POWERTRAIN_FIT_VERSION = "powertrain-fit-v1"
@@ -21,9 +22,6 @@ DIESEL_HIGHWAY_ANNUAL_KM_THRESHOLD = 22_000
 EV_HIGHWAY_RANGE_THRESHOLD_KM = 250
 
 _LIQUID_TYPES = frozenset(LIQUID_ENERGY_PRICES_EUR_PER_LITER)
-_HYBRID_TYPES = frozenset(
-    {"mild_hybrid_petrol", "full_hybrid_petrol", "hybrid_petrol"}
-)
 
 
 def powertrain_fit(
@@ -32,8 +30,8 @@ def powertrain_fit(
 ) -> ModuleAssessment:
     spec = candidate.get("spec") or {}
     fuel_type = spec.get("fuel_type")
-    annual_km = _value(request, "annual_km")
-    usage = _value(request, "usage") or [_value(request, "primary_use")]
+    annual_km = get_field(request, "annual_km")
+    usage = get_field(request, "usage") or [get_field(request, "primary_use")]
     usage = {str(value) for value in usage if value}
     missing: list[str] = []
 
@@ -96,7 +94,7 @@ def powertrain_fit(
     return ModuleAssessment(
         status="available",
         version=POWERTRAIN_FIT_VERSION,
-        value=max(0.0, min(100.0, score)),
+        value=clamp_score(score),
         details={
             "fuel_type": fuel_type,
             "annual_km": km,
@@ -105,7 +103,7 @@ def powertrain_fit(
             "ev_highway_range_threshold_km": EV_HIGHWAY_RANGE_THRESHOLD_KM,
         },
         assumptions=(
-            "powertrain-fit-v1 uses deterministic city/highway and annual-distance thresholds.",
+            f"{POWERTRAIN_FIT_VERSION} uses deterministic city/highway and annual-distance thresholds.",
             "EV highway range affects fit continuously; it is not a hard exclusion.",
         ),
         evidence=(
@@ -125,7 +123,7 @@ def _base_score(fuel_type: str, usage: set[str], annual_km: float) -> float:
         if "highway" in usage:
             score -= 6
         return score
-    if fuel_type in _HYBRID_TYPES:
+    if fuel_type in HYBRID_FUEL_TYPES:
         score = 86.0
         if "city" in usage:
             score += 5
@@ -155,7 +153,7 @@ def _charging_context(
     request: AdvisorRecommendationRequest | Mapping[str, Any],
     candidate: Mapping[str, Any],
 ) -> bool | None:
-    request_context = _value(request, "charging_context")
+    request_context = get_field(request, "charging_context")
     if request_context is not None:
         return bool(request_context)
     context = candidate.get("charging_context")
@@ -171,10 +169,6 @@ def _charging_context(
     if isinstance(context, Mapping):
         return any(bool(value) for value in context.values())
     return bool(context) if context is not None else None
-
-
-def _value(obj: Any, name: str) -> Any:
-    return getattr(obj, name, None) if not isinstance(obj, Mapping) else obj.get(name)
 
 
 def _positive(value: Any) -> float | None:

@@ -29,7 +29,7 @@ from app.core.version import (
 )
 from app.db.pool import DatabaseConnectionPool
 from app.schemas.version import VersionResponse
-from app.services.advisor.scoring import SCORING_VERSION
+from app.services.advisor.policy import SCORING_VERSION
 
 
 PRIVATE_NO_STORE = "private, no-store"

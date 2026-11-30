@@ -3,7 +3,7 @@
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from app.services.advisor.decision import ModuleAssessment
+from app.services.advisor.decision import ModuleAssessment, get_field
 
 ISSUES_VERSION = "known-issues-v1"
 _FIELDS = {
@@ -24,7 +24,7 @@ def known_issue_penalty(candidate: dict[str, Any], issues: Sequence[Any]) -> Mod
     unknown = False
     evidence = []
     for issue in issues:
-        state = _applicability(candidate, issue)
+        state = issue_applicability(candidate, issue)
         if state == "unknown":
             unknown = True
         elif state == "match":
@@ -34,8 +34,8 @@ def known_issue_penalty(candidate: dict[str, Any], issues: Sequence[Any]) -> Mod
     return ModuleAssessment(status="available", version=ISSUES_VERSION, value=min(8.0, matched), evidence=tuple(evidence), missing_data=missing)
 
 
-def _applicability(candidate: dict[str, Any], issue: Any) -> str:
-    explicit = str(_get(issue, "applicability") or "").strip().lower()
+def issue_applicability(candidate: dict[str, Any], issue: Any) -> str:
+    explicit = str(get_field(issue, "applicability") or "").strip().lower()
     if explicit in _NON_APPLICABLE:
         return "conflict"
     if explicit in _APPLICABLE:
@@ -48,7 +48,7 @@ def _applicability(candidate: dict[str, Any], issue: Any) -> str:
     actual = {**identity, **powertrain, **vehicle, **spec}
     constraints = [(key, value) for key, value in _items(issue) if key in _FIELDS and value is not None]
     for key, operator in (("production_year_min", ">="), ("production_year_max", "<=")):
-        expected = _get(issue, key)
+        expected = get_field(issue, key)
         if expected is None:
             continue
         actual_year = actual.get("model_year")
@@ -56,7 +56,7 @@ def _applicability(candidate: dict[str, Any], issue: Any) -> str:
             return "unknown"
         if (operator == ">=" and actual_year < expected) or (operator == "<=" and actual_year > expected):
             return "conflict"
-    if _get(issue, "production_year_min") is not None or _get(issue, "production_year_max") is not None:
+    if get_field(issue, "production_year_min") is not None or get_field(issue, "production_year_max") is not None:
         constraints.append(("model_year", actual.get("model_year")))
     if not constraints:
         return "unknown"
@@ -71,15 +71,11 @@ def _applicability(candidate: dict[str, Any], issue: Any) -> str:
 
 
 def _severity(issue: Any) -> float:
-    value = _get(issue, "penalty")
+    value = get_field(issue, "penalty")
     if value is not None:
         return max(0.0, float(value))
-    return {"low": 1.0, "moderate": 3.0, "medium": 3.0, "high": 5.0, "critical": 8.0}.get(str(_get(issue, "severity") or "moderate").lower(), 3.0)
+    return {"low": 1.0, "moderate": 3.0, "medium": 3.0, "high": 5.0, "critical": 8.0}.get(str(get_field(issue, "severity") or "moderate").lower(), 3.0)
 
 
 def _items(value: Any):
     return value.items() if isinstance(value, Mapping) else vars(value).items()
-
-
-def _get(value: Any, key: str) -> Any:
-    return value.get(key) if isinstance(value, Mapping) else getattr(value, key, None)

@@ -14,8 +14,8 @@ from app.schemas.guided_decisions import (
     GuidedDecisionResponse,
     PreviewRanking,
 )
+from app.services.advisor.policy import SCORING_VERSION
 from app.services.advisor.scoring import (
-    SCORING_VERSION,
     build_assumptions,
     score_recommendations,
 )
