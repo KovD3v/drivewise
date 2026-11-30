@@ -1,51 +1,27 @@
-import {
-  BadgeEuro,
-  Ruler,
-  Route,
-  Sparkles,
-  Target,
-  type LucideIcon,
-} from "lucide-react";
+import { BadgeEuro, Ruler, Sparkles, type LucideIcon } from "lucide-react";
 
 export type Tint = "primary" | "accent";
 
+export type StepThemeId = "facts" | "garage" | "budget";
+
 export type StepTheme = {
-  id: string;
   eyebrow: string;
   icon: LucideIcon;
   tint: Tint;
   /** Motivo grafico di sfondo, discreto. */
-  motif: "grid" | "waves" | "rings" | "bars";
+  motif: "grid" | "rings" | "bars";
   hint: string;
 };
 
-export const stepThemes: Record<string, StepTheme> = {
+export const stepThemes: Record<StepThemeId, StepTheme> = {
   facts: {
-    id: "facts",
     eyebrow: "Comprensione",
     icon: Sparkles,
     tint: "accent",
     motif: "rings",
-    hint: "Estratto dal tuo racconto",
-  },
-  km: {
-    id: "km",
-    eyebrow: "Utilizzo quotidiano",
-    icon: Route,
-    tint: "primary",
-    motif: "waves",
-    hint: "Incide su alimentazione e costi reali",
-  },
-  priority: {
-    id: "priority",
-    eyebrow: "Valori e priorità",
-    icon: Target,
-    tint: "accent",
-    motif: "bars",
-    hint: "Pesa le variabili del Decision Score",
+    hint: "Le tue risposte",
   },
   garage: {
-    id: "garage",
     eyebrow: "Vincoli fisici",
     icon: Ruler,
     tint: "primary",
@@ -53,7 +29,6 @@ export const stepThemes: Record<string, StepTheme> = {
     hint: "Serve per verificare le misure",
   },
   budget: {
-    id: "budget",
     eyebrow: "Sostenibilità economica",
     icon: BadgeEuro,
     tint: "accent",

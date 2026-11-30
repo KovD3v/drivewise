@@ -1,4 +1,4 @@
-import { fetchGuidedDecision, type AdvisorOffer, type DecisionStatus, type GarageCompatibility, type GuidedDecisionResponse, type VehicleCondition, type VehicleType } from '@/api/drivewise';
+import { fetchGuidedDecision, type AdvisorOffer, type DecisionStatus, type GarageCompatibility, type GuidedDecisionResponse, type VehicleCondition } from '@/api/drivewise';
 import type { DecisionProfile } from './decision-profile';
 import { creditsFrom, fromApiVehicle, type Vehicle } from '@/services/vehicleService';
 
@@ -117,10 +117,4 @@ export async function loadGuidedDecisionReport(decisionId: string): Promise<Deci
 export async function loadDecisionReport(profile: DecisionProfile): Promise<DecisionReport> {
   if (profile.vehicleType !== 'car' || !profile.decisionId) return EMPTY_DECISION_REPORT;
   return reportFrom(await fetchGuidedDecision(profile.decisionId));
-}
-
-export type PreviewVehicle = { id: string; name: string; segment: string; score: number; decisionStatus?: ScoredVehicle['decisionStatus']; vehicleType: VehicleType };
-export function toPreview(s: ScoredVehicle): PreviewVehicle {
-  return { id: s.vehicle.id, name: `${s.vehicle.brand} ${s.vehicle.model}`, segment: s.vehicle.category,
-    score: s.score, decisionStatus: s.decisionStatus, vehicleType: s.vehicle.vehicle_type };
 }

@@ -4,7 +4,7 @@ import { EASE } from '@/lib/motion';
 import { MobilePanel } from './MobilePanel';
 import { useNavigate } from '@tanstack/react-router';
 import { createGuidedDecision, addGuidedDecisionTurn, fetchGuidedDecision, isApiErrorCode, type BodyStyle, type ConditionPreference, type FuelType, type GuidedDecisionResponse, type Parking, type PrimaryUse, type Priority } from '@/api/drivewise';
-import { guidedConfidence, guidedProfile, guidedRanking, toPreview } from '@/lib/decision-engine';
+import { guidedConfidence, guidedProfile, guidedRanking } from '@/lib/decision-engine';
 import { clearState, saveState } from '@/lib/decision-state';
 import { reportLink } from '@/lib/decision-search';
 import { vehicleTypeLabels } from '@/lib/vehicle-format';
@@ -168,7 +168,7 @@ export function GuidedCarFlow({ initialQuery }: { initialQuery: string }) {
             {response && !capped && <DecisionBar placeholder="Aggiungi o correggi un'esigenza" disabled={busy} onSubmit={v => void submit(v)} />}
           </div>
         </div>
-        <motion.aside className="min-w-0" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.2, ease: EASE }}><MobilePanel><DecisionProfilePanel known={known} missing={response ? response.missingInformation.map(m => ({ id: m.key, label: fieldLabels[m.key] ?? m.reason })) : initialMissing.slice(category === null ? 0 : 1).map(label => ({ id: label, label }))} completion={completion} confidence={confidence} ranking={ranking.slice(0, 3).map(toPreview)} /></MobilePanel></motion.aside>
+        <motion.aside className="min-w-0" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.2, ease: EASE }}><MobilePanel><DecisionProfilePanel known={known} missing={response ? response.missingInformation.map(m => ({ id: m.key, label: fieldLabels[m.key] ?? m.reason })) : initialMissing.slice(category === null ? 0 : 1).map(label => ({ id: label, label }))} completion={completion} confidence={confidence} ranking={ranking.slice(0, 3)} /></MobilePanel></motion.aside>
       </div>
     </main>
   </div>;

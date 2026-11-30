@@ -81,7 +81,7 @@ export async function fetchVehicle(vehicleId: string): Promise<VehicleDetail> {
 }
 
 export async function analyzeModel(request: ModelAnalysisRequest): Promise<ModelAnalysisResponse> {
-  return postJson('/advisor/model-analysis', normalizeModelAnalysisRequest(request))
+  return postJson('/advisor/model-analysis', request)
 }
 
 /** Server rendering waits at most this long for the API, so a slow API cannot hang a page. */
@@ -131,35 +131,6 @@ function buildPath(path: string, filters: VehicleFilters) {
   })
   const query = params.toString()
   return query ? `${path}?${query}` : path
-}
-
-function normalizeModelAnalysisRequest(
-  request: ModelAnalysisRequest,
-): ModelAnalysisRequest {
-  const query = request.query?.trim().replace(/\s+/g, ' ') || undefined
-  const vehicleId = request.vehicle_id?.trim() || undefined
-  if (!query && !vehicleId) {
-    throw new Error('Model query is required')
-  }
-
-  return {
-    query,
-    vehicle_id: vehicleId,
-    spec_id: request.spec_id?.trim() || undefined,
-    market: (request.market?.trim() || 'IT').toUpperCase(),
-    model_year: request.model_year,
-    fuel_type: request.fuel_type?.trim() || undefined,
-    body_style: request.body_style?.trim() || undefined,
-    asking_price_eur: request.asking_price_eur,
-    current_km: request.current_km,
-    usage_profile: request.usage_profile ?? [],
-    analysis_scope: request.analysis_scope ?? [
-      'price',
-      'maintenance',
-      'red_flags',
-      'tco',
-    ],
-  }
 }
 
 class ApiResponseError extends Error {

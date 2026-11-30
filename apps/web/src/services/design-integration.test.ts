@@ -5,7 +5,7 @@ import type { VehicleDetail } from '@/api/drivewise';
 const sampleDetail = carDetail as VehicleDetail;
 import { createGuidedDecision, addGuidedDecisionTurn } from '@/api/drivewise';
 import { creditsFrom, fromApiVehicle, getVehicleById, getVehiclesByType } from './vehicleService';
-import { loadDecisionReport, toPreview } from '@/lib/decision-engine';
+import { loadDecisionReport } from '@/lib/decision-engine';
 import scooterDetail from '@/test/fixtures/scooter-detail.synthetic.json';
 import { saveAnalysis, listSavedAnalyses } from '@/lib/local-account/saved-analyses';
 import { signInMock } from '@/lib/local-account/mock-account';
@@ -97,7 +97,6 @@ test('ranking preserves complete-first backend order, ties and assessment status
   const { ranking } = await loadDecisionReport({ vehicleType: 'car', decisionId: 'decision-123' });
   expect(ranking.map(item => item.vehicle.id)).toEqual(['complete', 'tie', 'provisional']);
   expect(ranking[2].decisionStatus).toBe('insufficient_data');
-  expect(toPreview(ranking[2]).decisionStatus).toBe('insufficient_data');
 });
 
 test('a ranked version keeps the fuel the catalogue stores on the version', () => {

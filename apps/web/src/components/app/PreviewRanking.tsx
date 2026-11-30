@@ -1,9 +1,9 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { EASE } from "@/lib/motion";
 import { VehiclePreviewCard } from "./VehiclePreviewCard";
-import type { PreviewVehicle } from "@/lib/decision-engine";
+import type { ScoredVehicle } from "@/lib/decision-engine";
 
-export function PreviewRanking({ ranking }: { ranking: PreviewVehicle[] }) {
+export function PreviewRanking({ ranking }: { ranking: ScoredVehicle[] }) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 12 }}
@@ -22,7 +22,7 @@ export function PreviewRanking({ ranking }: { ranking: PreviewVehicle[] }) {
       <ul className="space-y-3">
         <AnimatePresence mode="popLayout" initial={false}>
           {ranking.map((v, i) => (
-            <VehiclePreviewCard key={v.id} vehicle={v} index={i} />
+            <VehiclePreviewCard key={v.vehicle.id} item={v} index={i} />
           ))}
         </AnimatePresence>
       </ul>
