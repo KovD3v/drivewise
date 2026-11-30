@@ -18,7 +18,12 @@ import { PrioritySelector } from './PrioritySelector';
 import { UserMessage } from './UserMessage';
 import { ProgressNarrative } from './ProgressNarrative';
 
-const categories = ['City Car', 'Crossover', 'Hatchback', 'Station Wagon', 'SUV', 'Utilitaria', 'Non lo so ancora'];
+type CategoryChip = { label: string; value: BodyStyle | null };
+const categories: CategoryChip[] = [
+  { label: 'City Car', value: 'city_car' }, { label: 'Crossover', value: 'crossover' }, { label: 'Hatchback', value: 'hatchback' },
+  { label: 'Station Wagon', value: 'wagon' }, { label: 'SUV', value: 'suv' }, { label: 'Utilitaria', value: 'city_car' },
+  { label: 'Non lo so ancora', value: null },
+];
 const categoryPrompt = 'Quale categoria stai considerando?';
 const categoryHint = 'Le categorie disponibili nel catalogo DriveWise per questa scelta.';
 const initialMissing = ['Categoria', 'Esigenza', 'Utilizzo', 'Priorità', 'Budget', 'Parcheggio', 'Passeggeri'];
@@ -58,7 +63,7 @@ const fieldLabels: Record<string, string> = {
 
 export function GuidedCarFlow({ initialQuery }: { initialQuery: string }) {
   const navigate = useNavigate();
-  const [category, setCategory] = useState<string | null>(null);
+  const [category, setCategory] = useState<CategoryChip | null>(null);
   const [response, setResponse] = useState<GuidedDecisionResponse | null>(null);
   const [messages, setMessages] = useState<{ prompt: string; answer: string }[]>([]);
   const [busy, setBusy] = useState(false);
@@ -88,7 +93,7 @@ export function GuidedCarFlow({ initialQuery }: { initialQuery: string }) {
     if (!fact || !('value' in fact)) return [];
     const value = fact.value;
     return [`${fieldLabels[key] ?? key}: ${Array.isArray(value) ? value.map(v => valueLabel(key, v)).join(', ') : valueLabel(key, value)}`];
-  }) : ['Tipo veicolo: Auto', ...(category && category !== 'Non lo so ancora' ? [`Categoria: ${category}`] : [])];
+  }) : ['Tipo veicolo: Auto', ...(category?.value ? [`Categoria: ${category.label}`] : [])];
   const persist = (next: GuidedDecisionResponse) => saveState({
     sessionId: next.decisionId, status: next.previewRanking.status === 'ready' ? 'ready' : 'collecting',
     currentStep: next.nextQuestion?.id ?? 'report', profile: guidedProfile(next), answers: {},
@@ -101,8 +106,9 @@ export function GuidedCarFlow({ initialQuery }: { initialQuery: string }) {
   };
   const submit = async (message: string) => {
     if (inFlight.current || capped || !message.trim()) return;
-    const request = !response && category && category !== 'Non lo so ancora'
-      ? `Cerco una ${category === 'Hatchback' ? 'compatta' : category}. ${message}` : message;
+    // Every bodyStyleChips label is an interpreter term for its body style.
+    const request = !response && category?.value
+      ? `Cerco una ${bodyStyleChips[category.value].toLowerCase()}. ${message}` : message;
     if (request.length > 2000) { setError('Scrivi al massimo 2000 caratteri.'); return; }
     inFlight.current = true; setBusy(true); setError(''); setRetry({ message, version: response?.profileVersion ?? null });
     try {
@@ -136,7 +142,7 @@ export function GuidedCarFlow({ initialQuery }: { initialQuery: string }) {
             <ProgressNarrative completion={completion} remainingCount={response ? response.missingInformation.length : initialMissing.length - (category === null ? 0 : 1)} />
             <StepStage themeId="facts" active={category === null}>
               <DecisionMessage><p>{categoryPrompt}</p><p className="text-muted-foreground">{categoryHint}</p></DecisionMessage>
-              <div className="pl-[3.125rem]">{category === null ? <QuickChoice options={categories} onSelect={setCategory} /> : <span className="inline-flex items-center rounded-full border border-primary/35 bg-primary/10 px-4 py-2 text-[0.85rem] text-foreground">{category}</span>}</div>
+              <div className="pl-[3.125rem]">{category === null ? <QuickChoice options={categories.map(chip => chip.label)} onSelect={label => setCategory(categories.find(chip => chip.label === label) ?? null)} /> : <span className="inline-flex items-center rounded-full border border-primary/35 bg-primary/10 px-4 py-2 text-[0.85rem] text-foreground">{category.label}</span>}</div>
             </StepStage>
             {messages.map((m, i) => <StepStage key={i} themeId="facts" active={false}><DecisionMessage><p>{m.prompt}</p></DecisionMessage><UserMessage>{m.answer}</UserMessage></StepStage>)}
             {category !== null && !capped && (busy ? <DecisionMessage><TypingIndicator /></DecisionMessage> : <StepStage themeId={question?.id.includes('garage') ? 'garage' : question?.id === 'budget_eur' ? 'budget' : 'facts'} active>
