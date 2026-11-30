@@ -1,14 +1,15 @@
-import { SectionAurora, RevealText } from "./DesignEffects";
+import { SectionAurora, RevealText } from "@/components/motion/DesignEffects";
 import { RiseOnScroll } from "./RiseOnScroll";
 import { WeightsVignette } from "./WeightsVignette";
-import { MotionPause } from "./MotionPause";
+import { MotionPause } from "@/components/motion/MotionPause";
 import { Section, Eyebrow } from "./Section";
-import { RevealItem } from "./Reveal";
+import { RevealItem } from "@/components/motion/Reveal";
+import { HOME_SECTION } from "@/components/site/home-sections";
 
 export function TrustSignals() {
   return (
     <Section
-      id="analisi"
+      id={HOME_SECTION.choice}
       className="dw-band dw-band-card relative isolate pt-20 pb-10 md:pt-24 md:pb-10 lg:pt-28 lg:pb-10"
     >
       <SectionAurora variant="mint" />

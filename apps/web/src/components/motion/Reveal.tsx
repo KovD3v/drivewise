@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useScrollReveal } from "@/hooks/use-scroll-reveal";
+import { useScrollReveal } from "./use-scroll-reveal";
 
 export function Reveal({ children, className = "" }: { children: ReactNode; className?: string }) {
   const { ref } = useScrollReveal<HTMLDivElement>();

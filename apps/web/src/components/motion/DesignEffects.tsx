@@ -1,5 +1,5 @@
-import { useScrollReveal } from "@/hooks/use-scroll-reveal";
-import { wordRevealDelay } from "@/lib/reveal-policy";
+import { useScrollReveal } from "./use-scroll-reveal";
+import { wordRevealDelay } from "./reveal-policy";
 import { Fragment, useEffect, useRef, type ReactNode, type PointerEvent } from "react";
 
 /**

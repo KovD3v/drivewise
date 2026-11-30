@@ -1,4 +1,5 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useRef, type CSSProperties, type ReactNode } from "react";
+import { usePauseOffscreen } from "@/components/motion/use-pause-offscreen";
 import { PastelCar, PastelMoto, PastelScooter } from "./PastelVehicles";
 
 /**
@@ -97,13 +98,7 @@ type Vars = CSSProperties & Record<`--${string}`, string | number>;
 export function DecisionPipeline({ className = "" }: { className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const io = new IntersectionObserver(([e]) => el.classList.toggle("dp-paused", !e?.isIntersecting));
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
+  usePauseOffscreen(ref);
 
   return (
     <div
@@ -319,7 +314,6 @@ const CSS = `
 .dp-card-out li.dp-trade i{ background:var(--peach); color:var(--peach-ink); }
 
 /* pausa fuori schermo */
-.dp-paused, .dp-paused *, .dp-paused *::after{ animation-play-state:paused !important; }
 
 /* ------------ keyframes (ciclo 18 s, ogni scena vive nel primo terzo) ------------ */
 @keyframes dp-pulse{ 0%,100%{opacity:1} 50%{opacity:.35} }

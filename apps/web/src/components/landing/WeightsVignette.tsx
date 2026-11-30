@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { usePauseOffscreen } from "@/components/motion/use-pause-offscreen";
 import { PastelCar, PastelMoto, PastelScooter } from "./PastelVehicles";
-import { setStoryPick } from "./storyStore";
+import { HOME_SECTION } from "@/components/site/home-sections";
+import { setStoryPick, type StoryVehicle } from "./storyStore";
 
 /**
  * Vignetta 16:9 "Dalle tue domande alla scelta": una sola storia, ripetuta per 3 profili.
@@ -30,7 +32,6 @@ type Key =
   | "svalutazione"
   | "dna"
   | "compat";
-type VKey = "auto" | "moto" | "scooter";
 type Check = { q: string; a: string; warn?: boolean };
 type Phase = "ask" | "weigh";
 
@@ -61,7 +62,7 @@ type Profile = {
   chips: string[];
   checks: Check[];
   weights: Record<Key, number>;
-  scores: Record<VKey, number>;
+  scores: Record<StoryVehicle, number>;
   why: string[];
 };
 
@@ -170,7 +171,7 @@ const PROFILES: [Profile, ...Profile[]] = [
   },
 ];
 
-const VEHICLES: Record<VKey, { name: string; kind: string; art: ReactNode }> = {
+const VEHICLES: Record<StoryVehicle, { name: string; kind: string; art: ReactNode }> = {
   auto: { name: "Station wagon", kind: "Auto", art: <PastelCar /> },
   moto: { name: "Naked 700 cc", kind: "Moto", art: <PastelMoto /> },
   scooter: { name: "Scooter 300 cc", kind: "Scooter", art: <PastelScooter /> },
@@ -211,11 +212,9 @@ const AIM: Record<string, [number, number]> = {
 
 export function WeightsVignette({
   ctaHref = "/app/start",
-  nextHref = "#dopo-la-scelta",
   className = "",
 }: {
   ctaHref?: string;
-  nextHref?: string;
   className?: string;
 }) {
   const [active, setActive] = useState(0); // profilo acceso
@@ -225,7 +224,8 @@ export function WeightsVignette({
   const ref = useRef<HTMLDivElement>(null);
   const elapsed = useRef(0);
   const holdUntil = useRef(0);
-  const visible = useRef(false);
+  // il racconto parte (e si ferma) quando la vignetta è visibile per almeno un terzo
+  const visible = usePauseOffscreen(ref, { minRatio: 0.35 });
   const still = useRef(false);
   const activeRef = useRef(0);
   const cursorRef = useRef<HTMLSpanElement>(null);
@@ -281,16 +281,6 @@ export function WeightsVignette({
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
     still.current = reduce.matches;
     if (reduce.matches) setPhase("weigh");
-    const io = new IntersectionObserver(
-      ([e]) => {
-        if (!e) return;
-        // il racconto parte (e si ferma) quando la vignetta è visibile per almeno un terzo
-        visible.current = e.intersectionRatio >= 0.35;
-        el.classList.toggle("wv-paused", !visible.current);
-      },
-      { threshold: [0, 0.35, 0.6] },
-    );
-    io.observe(el);
     const t = window.setInterval(() => {
       const held = Date.now() < holdUntil.current;
       el.classList.toggle("wv-held", held);
@@ -319,7 +309,6 @@ export function WeightsVignette({
     });
     ro.observe(el);
     return () => {
-      io.disconnect();
       ro.disconnect();
       window.clearInterval(t);
     };
@@ -358,7 +347,7 @@ export function WeightsVignette({
 
   const a = (PROFILES[active] ?? PROFILES[0]);
   const p = (PROFILES[weighed] ?? PROFILES[0]);
-  const order = (Object.keys(p.scores) as VKey[]).sort((x, y) => p.scores[y] - p.scores[x]);
+  const order = (Object.keys(p.scores) as StoryVehicle[]).sort((x, y) => p.scores[y] - p.scores[x]);
 
   // passa il vincitore al capitolo 2
   useEffect(() => {
@@ -498,7 +487,7 @@ export function WeightsVignette({
         <div className="wv-col wv-rank">
           <div className="wv-label">3 · La classifica per te</div>
           <div className="wv-rlist" data-cur="top">
-            {(Object.keys(VEHICLES) as VKey[]).map((k) => {
+            {(Object.keys(VEHICLES) as StoryVehicle[]).map((k) => {
               const pos = order.indexOf(k);
               const v = VEHICLES[k];
               return (
@@ -563,7 +552,7 @@ export function WeightsVignette({
             Stessi dati. Priorità diverse. <b>Scelta diversa.</b>
           </span>
           <span className="wv-links">
-            <a className="wv-next" href={nextHref}>
+            <a className="wv-next" href={`#${HOME_SECTION.afterChoice}`}>
               E dopo la scelta? ↓
             </a>
             <a href={ctaHref}>Prova con il tuo profilo →</a>
@@ -704,7 +693,6 @@ const CSS = `
 @keyframes wv-in{ from{ opacity:0; transform:translateY(.6cqw) } to{ opacity:1; transform:none } }
 
 /* pausa fuori schermo e dopo un clic sull'interruttore */
-.wv-paused *, .wv-paused *::before, .wv-paused *::after{ animation-play-state:paused !important; }
 .wv-held .wv-progress{ animation-play-state:paused; }
 
 /* cursore che "naviga" la vignetta */

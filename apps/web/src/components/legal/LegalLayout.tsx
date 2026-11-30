@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { AppHeader } from "@/components/app/AppHeader";
-import { Header } from "@/components/landing/Header";
-import { Footer } from "@/components/landing/Footer";
+import { Header } from "@/components/site/Header";
+import { Footer } from "@/components/site/Footer";
 import { ScrollWayfinding } from "./ScrollWayfinding";
 import { cn } from "@/lib/utils";
 

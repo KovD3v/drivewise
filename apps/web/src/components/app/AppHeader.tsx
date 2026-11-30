@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Logo } from "@/components/landing/Logo";
+import { Logo } from "@/components/site/Logo";
 import { cn } from "@/lib/utils";
 
 /** Header minimale condiviso da tutte le pagine non-landing: stesso logo della Landing. */

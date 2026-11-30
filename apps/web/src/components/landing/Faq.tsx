@@ -1,11 +1,12 @@
-import { RevealText } from "./DesignEffects";
+import { RevealText } from "@/components/motion/DesignEffects";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { Section, Eyebrow } from "./Section";
-import { Reveal } from "./Reveal";
+import { Reveal } from "@/components/motion/Reveal";
 import { EASE } from "@/lib/motion";
 import { homeFaqs as faqs } from "@/lib/home-faqs";
+import { HOME_SECTION } from "@/components/site/home-sections";
 
 /** Progressive "typing" of an answer, character by character. */
 function Typewriter({ text, enabled }: { text: string; enabled: boolean }) {
@@ -66,7 +67,7 @@ export function Faq() {
   const progress = seen.length / faqs.length;
 
   return (
-    <Section id="faq" className="dw-band">
+    <Section id={HOME_SECTION.faq} className="dw-band">
       <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:items-start lg:gap-20">
         <Reveal className="lg:sticky lg:top-32">
           <Eyebrow>FAQ</Eyebrow>
@@ -154,7 +155,7 @@ export function Faq() {
             </ul>
 
             <a
-              href="#decision-bar"
+              href={`#${HOME_SECTION.decisionBar}`}
               className="group mt-8 inline-flex min-h-6 items-center gap-2 py-2 max-sm:min-h-11 max-sm:py-3 text-sm font-medium text-muted-foreground transition-colors duration-300 hover:text-foreground"
             >
               Altre domande? Inizia la scelta guidata

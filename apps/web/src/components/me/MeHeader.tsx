@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { UserCircle } from "lucide-react";
-import { Logo } from "@/components/landing/Logo";
+import { Logo } from "@/components/site/Logo";
 import { cn } from "@/lib/utils";
 
 /** Header interno di My DriveWise: logo cliccabile verso il sito + badge stato utente. */

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Header } from "@/components/landing/Header";
-import { Footer } from "@/components/landing/Footer";
+import { Header } from "@/components/site/Header";
+import { Footer } from "@/components/site/Footer";
 import { ContactForm } from "@/components/legal/ContactForm";
 import { safeContactSource } from "@/components/legal/contact-intelligence";
 import { isUuid } from "@/lib/uuid";

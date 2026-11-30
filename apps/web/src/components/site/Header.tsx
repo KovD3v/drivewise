@@ -5,11 +5,13 @@ import { AppTransitionLink } from "@/components/transition/AppTransitionLink";
 import { CtaButton } from "./CtaButton";
 import { cn } from "@/lib/utils";
 import { track } from "@/lib/analytics";
+import { HOME_SECTION } from "./home-sections";
 
+const TOP = `#${HOME_SECTION.top}`;
 const links = [
-  { label: "Come funziona", href: "#come-funziona" },
-  { label: "Perché DriveWise", href: "#perche" },
-  { label: "FAQ", href: "#faq" },
+  { label: "Come funziona", href: `#${HOME_SECTION.howItWorks}` },
+  { label: "Perché DriveWise", href: `#${HOME_SECTION.why}` },
+  { label: "FAQ", href: `#${HOME_SECTION.faq}` },
 ];
 
 export function Header({ homeNavigation = false }: { homeNavigation?: boolean }) {
@@ -23,7 +25,6 @@ export function Header({ homeNavigation = false }: { homeNavigation?: boolean })
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // Scroll to the section on click and on direct hash navigation.
   const scrollToHash = (hash: string) => {
     const el = document.querySelector(hash);
     if (!el) return false;
@@ -34,7 +35,7 @@ export function Header({ homeNavigation = false }: { homeNavigation?: boolean })
 
   const onNavClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     if (!href.startsWith("#")) return;
-    if (href === "#top") {
+    if (href === TOP) {
       e.preventDefault();
       window.history.replaceState(null, "", href);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -64,7 +65,7 @@ export function Header({ homeNavigation = false }: { homeNavigation?: boolean })
       )}
     >
       <div className="mx-auto flex h-18 w-full max-w-6xl items-center justify-between px-6 py-4 sm:h-20 sm:px-8 sm:py-5">
-        <a href={homeNavigation ? "/" : "#top"} aria-label={homeNavigation ? "DriveWise, torna alla home" : "DriveWise, torna in cima"} onClick={homeNavigation ? undefined : (e) => onNavClick(e, "#top")}>
+        <a href={homeNavigation ? "/" : TOP} aria-label={homeNavigation ? "DriveWise, torna alla home" : "DriveWise, torna in cima"} onClick={homeNavigation ? undefined : (e) => onNavClick(e, TOP)}>
           <Logo />
         </a>
 

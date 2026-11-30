@@ -4,7 +4,7 @@ import { Check, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
-import { ctaVariants } from "@/components/landing/CtaButton";
+import { ctaVariants } from "@/components/site/CtaButton";
 import { cn } from "@/lib/utils";
 import { contactDetailSchema, contactRequestSchema, contactReasons, collaborationTypes, privacyTypes, contactSubmissionAllowed, remainingCharacterAnnouncement, type ContactField, type ContactReason } from "./contact-validation";
 import { responseDate } from "./contact-intelligence";

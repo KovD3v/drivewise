@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { track } from "@/lib/analytics";
 import { saveInitialQuery } from "@/lib/initial-query";
 import { DecisionBarShell } from "@/components/decision-bar/DecisionBarShell";
+import { HOME_SECTION } from "@/components/site/home-sections";
 
 const suggestions = [
   "Cerco un SUV per la famiglia",
@@ -44,7 +45,7 @@ export function DecisionBar() {
   return (
     <DecisionBarShell
       size="lg"
-      id="decision-bar"
+      id={HOME_SECTION.decisionBar}
       className="scroll-mt-28"
       value={value}
       onValueChange={setValue}

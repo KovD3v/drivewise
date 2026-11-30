@@ -1,6 +1,7 @@
-import { useScrollReveal } from "@/hooks/use-scroll-reveal";
+import { useScrollReveal } from "@/components/motion/use-scroll-reveal";
 import { Link } from "@tanstack/react-router";
 import { Logo } from "./Logo";
+import { HOME_SECTION } from "./home-sections";
 
 const routeLinks = [
   { label: "Privacy", to: "/privacy" as const },
@@ -25,7 +26,7 @@ export function Footer() {
             </Link>
           ))}
           <a
-            href="/#faq"
+            href={`/#${HOME_SECTION.faq}`}
             className="inline-flex min-h-11 items-center py-3 text-[0.8125rem] text-muted-foreground transition-colors duration-300 hover:text-foreground sm:min-h-[1.5rem] sm:py-1"
           >
             FAQ

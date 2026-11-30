@@ -576,8 +576,9 @@ html:not(.js-reveal) .dw-scroll-reveal, .dw-reveal-instant { opacity: 1 !importa
   .dw-scroll-reveal { opacity: 1 !important; translate: none !important; transition: none !important; }
 }
 
-/* ---- pausa delle vignette scelta dall'utente (MotionPause) ---- */
-.dw-user-paused *, .dw-user-paused *::before, .dw-user-paused *::after { animation-play-state: paused !important; }
+/* ---- vignette in pausa: scelta dall'utente (MotionPause) o fuori schermo (usePauseOffscreen) ---- */
+.dw-user-paused *, .dw-user-paused *::before, .dw-user-paused *::after,
+.dw-offscreen *, .dw-offscreen *::before, .dw-offscreen *::after { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) { .dw-motion-btn { display: none; } }
 
 /* ---- riduci movimento ---- */
@@ -628,7 +629,6 @@ html:not(.js-reveal) .dw-scroll-reveal, .dw-reveal-instant { opacity: 1 !importa
 @media (prefers-reduced-motion:no-preference) {
  .cj-data-card { animation:cj-data-flight 400ms ease-out both; }
  .cj-stamp { animation:cj-receipt-stamp 300ms ease-out both; }
- .cj-outside * { animation-play-state:paused !important; }
 }
 @media (prefers-reduced-motion:reduce) { .contact-chip-pill { transition:none; }.cj-data-card { display:none; }.cj-stamp,.cj-ticket { transform:none; } }
 @media (min-width:640px) and (max-width:1023px) { .cj-ticket { width:70%; margin-left:18%; }.cj-scene { padding:28px 24px 36px; } }

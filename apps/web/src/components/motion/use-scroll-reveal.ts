@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { REVEAL_DURATION_MS, REVEAL_OBSERVER_OPTIONS, revealImmediately } from "@/lib/reveal-policy";
+import { REVEAL_DURATION_MS, REVEAL_OBSERVER_OPTIONS, revealImmediately } from "./reveal-policy";
 
 /** Visible SSR baseline; only unseen, below-fold elements are armed after mount. */
 export function useScrollReveal<T extends HTMLElement>() {

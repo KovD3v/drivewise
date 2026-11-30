@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { usePauseOffscreen } from "@/components/motion/use-pause-offscreen";
 import { PastelCar, PastelMoto, PastelScooter } from "./PastelVehicles";
 import { getStoryPick, subscribeStoryPick, type StoryPick, type StoryVehicle } from "./storyStore";
 
@@ -144,28 +145,16 @@ function stopsFor(pick: StoryPick): Stop[] {
 export function LifecycleVignette({ className = "" }: { className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pick, setPick] = useState<StoryPick>(getStoryPick);
-  const visible = useRef(false);
+  // entra in scena col veicolo scelto
+  const visible = usePauseOffscreen(ref, { onChange: (v) => v && setPick(getStoryPick()) });
 
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const io = new IntersectionObserver(([e]) => {
-      if (!e) return;
-      visible.current = e.isIntersecting;
-      el.classList.toggle("lv-paused", !e.isIntersecting);
-      if (e.isIntersecting) setPick(getStoryPick()); // entra in scena col veicolo scelto
-    });
-    io.observe(el);
     // fuori schermo (o senza animazioni) il cambio è immediato; altrimenti aspetta il giro successivo
-    const unsub = subscribeStoryPick((p) => {
+    return subscribeStoryPick((p) => {
       if (!visible.current || reduce.matches) setPick(p);
     });
-    return () => {
-      io.disconnect();
-      unsub();
-    };
-  }, []);
+  }, [visible]);
 
   const r = RIDE[pick.vehicle];
   const stops = stopsFor(pick);
@@ -280,7 +269,6 @@ const CSS = `
 .lv-car{ position:absolute; top:auto; bottom:calc(100% - 82.5%); height:var(--h); aspect-ratio:var(--ar); margin-left:calc(var(--h) * var(--ar) / -2); left:11%; filter:drop-shadow(0 .8cqw .8cqw rgba(31,42,68,.14)); animation:lv-car 16s cubic-bezier(.45,0,.2,1) infinite both; }
 .lv-car svg{ width:100%; height:100%; display:block; }
 
-.lv-paused, .lv-paused *, .lv-paused *::after{ animation-play-state:paused !important; }
 
 /* tempi delle card e dei punti: ognuno si accende quando arriva l'auto */
 .lv-t0{ animation-name:lv-on-3; }
