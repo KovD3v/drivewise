@@ -20,26 +20,14 @@ import {
 import { useAuthSession } from "@/lib/local-account/use-auth-session";
 import { useCountUp } from "@/components/motion/use-count-up";
 import { EASE } from "@/lib/motion";
+import { pageHead } from "@/lib/page-head";
+
+const title = "My DriveWise — la tua area personale";
+const description =
+  "My DriveWise: garage, costi, manutenzione, documenti e consigli intelligenti per tutto il ciclo di vita del tuo veicolo.";
 
 export const Route = createFileRoute("/app/me/")({
-  head: () => ({
-    meta: [
-      { title: "My DriveWise — la tua area personale" },
-      {
-        name: "description",
-        content:
-          "My DriveWise: garage, costi, manutenzione, documenti e consigli intelligenti per tutto il ciclo di vita del tuo veicolo.",
-      },
-      { property: "og:title", content: "My DriveWise — la tua area personale" },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      {
-        property: "og:description",
-        content:
-          "Un assistente personale che ti accompagna in tutto il ciclo di vita del veicolo.",
-      },
-    ],
-  }),
+  head: () => pageHead({ title, description }),
   component: MyDriveWise,
 });
 
