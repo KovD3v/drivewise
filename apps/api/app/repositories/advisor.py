@@ -12,7 +12,7 @@ from app.repositories.list_price import (
     LIST_PRICE_FACT_JOIN,
     list_price_block,
 )
-from app.schemas.advisor import AdvisorRecommendationGroup, AdvisorRecommendationItem
+from app.schemas.advisor import AdvisorRecommendationGroup
 from app.services.advisor.scoring import FRESHNESS_DAYS, SCORING_VERSION
 
 
@@ -824,7 +824,6 @@ class AdvisorRepository:
         self,
         request_payload: dict[str, Any],
         *,
-        scoring_version: str = SCORING_VERSION,
         assumptions: list[str] | None = None,
         exclusion_counts: dict[str, int] | None = None,
     ) -> UUID:
@@ -844,7 +843,7 @@ class AdvisorRepository:
             (
                 run_id,
                 Jsonb(request_payload),
-                scoring_version,
+                SCORING_VERSION,
                 Jsonb(assumptions or []),
                 Jsonb(exclusion_counts or {}),
             ),
@@ -854,11 +853,14 @@ class AdvisorRepository:
     def save_items(
         self,
         run_id: UUID,
-        groups_or_items: list[AdvisorRecommendationGroup]
-        | list[AdvisorRecommendationItem],
+        groups: list[AdvisorRecommendationGroup],
     ) -> None:
-        ranked_items = _ranked_items(groups_or_items)
-        for condition_group, rank, item in ranked_items:
+        ranked = (
+            (group.condition, rank, item)
+            for group in groups
+            for rank, item in enumerate(group.items, start=1)
+        )
+        for condition_group, rank, item in ranked:
             breakdown = {
                 "condition_group": condition_group,
                 "decision_status": item.decision_status,
@@ -1033,7 +1035,6 @@ def _candidate_from_row(row: dict[str, Any]) -> dict[str, Any]:
         "import_status": row["import_status"],
         "price_basis": "offer",
         "reviewed": True,
-        "repository_eligible": True,
         "provenance": _offer_provenance(row, offer) + _metric_provenance(row, spec),
     }
     candidate["decision_context"] = {
@@ -1287,31 +1288,6 @@ def _trusted_metric(
         if metric in supported_metrics and isinstance(source_url, str) and source_url.startswith("https://"):
             return value
     return None
-
-
-def _ranked_items(
-    groups_or_items: list[AdvisorRecommendationGroup]
-    | list[AdvisorRecommendationItem],
-) -> list[tuple[str, int, AdvisorRecommendationItem]]:
-    if not groups_or_items:
-        return []
-    first = groups_or_items[0]
-    if isinstance(first, AdvisorRecommendationGroup):
-        return [
-            (group.condition, rank, item)
-            for group in groups_or_items
-            if isinstance(group, AdvisorRecommendationGroup)
-            for rank, item in enumerate(group.items, start=1)
-        ]
-    counters = {"new": 0, "used": 0}
-    ranked: list[tuple[str, int, AdvisorRecommendationItem]] = []
-    for item in groups_or_items:
-        if not isinstance(item, AdvisorRecommendationItem):
-            continue
-        condition_group = item.condition_group
-        counters[condition_group] += 1
-        ranked.append((condition_group, counters[condition_group], item))
-    return ranked
 
 
 def _as_utc(value: datetime | None) -> datetime:

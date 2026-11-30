@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.api.dependencies import ConnectionDep, create_database_pool
+from app.api.dependencies import ConnectionDep
 from app.api.routers import (
     advisor,
     documents,
@@ -27,6 +27,7 @@ from app.core.version import (
     get_git_commit,
     get_schema_version,
 )
+from app.db.pool import DatabaseConnectionPool
 from app.schemas.version import VersionResponse
 from app.services.advisor.scoring import SCORING_VERSION
 
@@ -37,9 +38,7 @@ PUBLIC_CATALOG_CACHE = "public, max-age=60, stale-while-revalidate=300"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    app.state.database_pool = create_database_pool(
-        getattr(app.state, "settings", None)
-    )
+    app.state.database_pool = DatabaseConnectionPool(app.state.settings)
     try:
         yield
     finally:
@@ -159,7 +158,7 @@ def create_app(settings: Settings) -> FastAPI:
 
 
 def health() -> dict[str, str]:
-    return {"status": "ok", "service": "drivewise-api"}
+    return {"status": "ok", "service": SERVICE_NAME}
 
 
 def version() -> VersionResponse:
@@ -178,7 +177,7 @@ def ready(conn: ConnectionDep) -> dict[str, str]:
     except psycopg.Error as error:
         raise HTTPException(status_code=503, detail="Database is not ready.") from error
 
-    return {"status": "ready", "service": "drivewise-api", "database": "ok"}
+    return {"status": "ready", "service": SERVICE_NAME, "database": "ok"}
 
 
 settings = get_settings()

@@ -46,20 +46,6 @@ ELECTRICITY_PRICE_EUR_PER_KWH = 0.29593
 # petrol/diesel/LPG (e.g. Model Analysis V1's single-rate cost estimate).
 DEFAULT_FUEL_PRICE_EUR_PER_LITER = LIQUID_ENERGY_PRICES_EUR_PER_LITER["petrol"]
 
-ENERGY_ASSUMPTIONS = [
-    (
-        f"{ENERGY_ASSUMPTION_VERSION}: MIMIT arithmetic mean of published "
-        "regional/provincial averages on 2026-07-16: petrol EUR 1.91662/L, "
-        "diesel EUR 2.04276/L, LPG EUR 0.77695/L."
-    ),
-    (
-        f"{ENERGY_ASSUMPTION_VERSION}: electricity EUR 0.29593/kWh, inferred "
-        "from the ARERA Q3 2026 vulnerable-household reference of EUR 591.86 "
-        "for 2,000 kWh/year; this is not a public-charging tariff."
-    ),
-]
-
-
 def flat_rate_assumption_sentence() -> str:
     """Prose summary of the flat fuel/electricity rates.
 

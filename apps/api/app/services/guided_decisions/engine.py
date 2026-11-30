@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -54,12 +53,6 @@ RECOMPUTE_FALLBACK_WARNING = (
 )
 
 
-@dataclass(frozen=True)
-class GuidedDecisionEngineResult:
-    profile: DecisionProfile
-    response: GuidedDecisionResponse
-
-
 def process_guided_decision_turn(
     *,
     decision_id: UUID,
@@ -68,7 +61,7 @@ def process_guided_decision_turn(
     message: str,
     advisor_repository,
     as_of: datetime,
-) -> GuidedDecisionEngineResult:
+) -> GuidedDecisionResponse:
     previous_question = next_question(current_profile)
     profile, updated_fields = extract_profile_updates(
         message,
@@ -82,7 +75,7 @@ def process_guided_decision_turn(
         profile, updated_fields, live["next_question"]
     )
 
-    response = GuidedDecisionResponse(
+    return GuidedDecisionResponse(
         decision_id=decision_id,
         profile_version=profile_version,
         status="active",
@@ -99,7 +92,6 @@ def process_guided_decision_turn(
             ),
         ),
     )
-    return GuidedDecisionEngineResult(profile=profile, response=response)
 
 
 def recompute_guided_decision_response(

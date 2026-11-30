@@ -60,7 +60,7 @@ def resolve_vehicle_query(
     query_tokens = set(normalized_query.split())
 
     candidates = [
-        _score_candidate(request, normalized_query, query_tokens, row)
+        _score_candidate(request, query_tokens, row)
         for row in rows
     ]
     candidates.sort(
@@ -107,7 +107,6 @@ def resolve_vehicle_query(
 
 def _score_candidate(
     request: VehicleResolveRequest,
-    normalized_query: str,
     query_tokens: set[str],
     row: dict[str, Any],
 ) -> ScoredCandidate:
@@ -115,7 +114,7 @@ def _score_candidate(
     matched_fields: list[str] = []
     warnings: list[str] = []
 
-    if _all_tokens_match(row["make"], normalized_query, query_tokens):
+    if _all_tokens_match(row["make"], query_tokens):
         score += 0.18
         matched_fields.append("make")
 
@@ -178,23 +177,10 @@ def _resolve_status(candidates: list[ScoredCandidate]) -> str:
     return "ambiguous"
 
 
-def _all_tokens_match(
-    value: str,
-    _normalized_query: str,
-    query_tokens: set[str],
-) -> bool:
+def _all_tokens_match(value: str, query_tokens: set[str]) -> bool:
     normalized_value = normalize_query_text(value)
     value_tokens = set(normalized_value.split())
     return bool(value_tokens) and value_tokens <= query_tokens
-
-
-def _token_overlap(value: str | None, query_tokens: set[str]) -> float:
-    if not value:
-        return 0.0
-    value_tokens = set(normalize_query_text(value).split())
-    if not value_tokens:
-        return 0.0
-    return len(value_tokens & query_tokens) / len(value_tokens)
 
 
 def _model_overlap(value: str, query_tokens: set[str]) -> float:

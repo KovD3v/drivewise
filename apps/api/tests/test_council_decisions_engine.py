@@ -21,8 +21,7 @@ from app.api.dependencies import (
     get_advisor_repository,
     get_guided_decisions_repository,
 )
-from app.api.routers.advisor import get_advisor_clock
-from app.api.routers.guided_decisions import get_guided_decision_clock
+from app.api.dependencies import get_clock
 from app.main import app
 from app.schemas.advisor import AdvisorConstraintModes, AdvisorRecommendationRequest
 from app.schemas.guided_decisions import DecisionFact, DecisionProfile, GarageProfile
@@ -110,8 +109,7 @@ def guided_api():
     advisor = SwappableAdvisorRepository()
     app.dependency_overrides[get_guided_decisions_repository] = lambda: decisions
     app.dependency_overrides[get_advisor_repository] = lambda: advisor
-    app.dependency_overrides[get_guided_decision_clock] = lambda: AS_OF
-    app.dependency_overrides[get_advisor_clock] = lambda: AS_OF
+    app.dependency_overrides[get_clock] = lambda: AS_OF
     yield TestClient(app), decisions, advisor
     app.dependency_overrides.clear()
 
@@ -319,9 +317,9 @@ def test_out_of_range_counts_never_reach_the_advisor_request(message):
         advisor_repository=CandidateAdvisorRepository(),
         as_of=AS_OF,
     )
-    assert result.profile.passengers_usual is None
-    assert result.profile.children_count is None
-    assert result.response.preview_ranking.status != "blocked"
+    assert result.decision_profile.passengers_usual is None
+    assert result.decision_profile.children_count is None
+    assert result.preview_ranking.status != "blocked"
 
 
 def test_budget_answer_with_distance_unit_is_rejected():
@@ -469,7 +467,7 @@ def _preview(profile: DecisionProfile):
         message="ok",
         advisor_repository=DimensionedAdvisorRepository(),
         as_of=AS_OF,
-    ).response
+    )
 
 
 def test_hard_garage_with_missing_measures_keeps_the_preview_provisional():

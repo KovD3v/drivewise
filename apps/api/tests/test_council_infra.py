@@ -371,6 +371,7 @@ def test_closed_pool_on_app_state_is_replaced(monkeypatch):
 
     class State:
         database_pool = pool
+        settings = Settings()
 
     class FakeApp:
         state = State()

@@ -259,10 +259,6 @@ class AdvisorOffer(ApiModel):
         return value
 
 
-# The list-price block is shared with vehicle detail (ADR-013, ADR-015).
-AdvisorListPrice = ListPrice
-
-
 class AdvisorSelectedSpec(VehicleSpec):
     variant_key: str
     body_style: AdvisorBodyStyle
@@ -307,7 +303,8 @@ class AdvisorRecommendationItem(ApiModel):
     # Null when the variant has no eligible offer and is evaluated at list price.
     offer: AdvisorOffer | None
     price_basis: Literal["offer", "list_price"] = "offer"
-    list_price: AdvisorListPrice | None = None
+    # Shared with vehicle detail (ADR-013, ADR-015).
+    list_price: ListPrice | None = None
     score: float
     decision_status: Literal["complete", "insufficient_data"] = "insufficient_data"
     decision_score: float | None = None

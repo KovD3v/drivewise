@@ -28,7 +28,7 @@ from app.repositories.filters import ListingFilters, VehicleFilters
 from app.repositories.listings import ListingsRepository
 from app.repositories.vehicles import VehiclesRepository
 from app.schemas.advisor import AdvisorRecommendationRequest, ModelAnalysisRequest
-from app.services.advisor.scoring import build_recommendations
+from app.services.advisor.scoring import score_recommendations
 from app.schemas.listings import ListingWithVehicle
 from app.schemas.vehicles import VehicleDetail, VehicleResolveRequest, VehicleSpec
 from app.services.advisor.model_analysis import build_model_analysis
@@ -528,16 +528,17 @@ def test_permitted_facts_feed_both_consumers_and_revocation_removes_them(
     assert len(candidates) == 1
     assert identity(candidates[0]["spec"]) == expected_identity
     assert candidates[0]["spec"]["consumption_l_100km"] == 4.5
-    items = build_recommendations(
+    result = score_recommendations(
         AdvisorRecommendationRequest(budget_max_eur=15000, primary_use="city"),
         candidates,
     )
+    items = result.items
     assert len(items) == 1 and items[0].vehicle.catalog_version == 2
     assert items[0].selected_spec.catalog_version == 2
     assert identity(items[0].selected_spec) == expected_identity
     assert any(p.decision_id for p in items[0].provenance if p.metric == "seats")
     recommendation_id = repo.create_run({})
-    repo.save_items(recommendation_id, items)
+    repo.save_items(recommendation_id, result.groups)
     saved = conn.execute(
         "SELECT score_breakdown FROM recommendation_items WHERE run_id = %s",
         (recommendation_id,),
@@ -910,7 +911,7 @@ def test_car_decision_flows_never_return_two_wheelers(conn, tmp_path, vehicle_ty
     )
     guided_ids = {
         item.vehicle.id
-        for group in guided.response.preview_ranking.groups
+        for group in guided.preview_ranking.groups
         for item in group.items
     }
     assert (spec["vehicle_id"] in guided_ids) is is_car
@@ -971,14 +972,15 @@ def test_variant_without_offer_is_ranked_at_its_list_price(conn, tmp_path):
     assert candidates[0]["list_price"]["trim_label"] == "Synthetic Trim 50/68"
     assert candidates[0]["list_price"]["decision_id"] is not None
     request = AdvisorRecommendationRequest(budget_max_eur=15000, primary_use="city")
-    items = build_recommendations(request, candidates)
+    result = score_recommendations(request, candidates)
+    items = result.items
     assert [(i.price_basis, i.offer, i.list_price.price_eur) for i in items] == [
         ("list_price", None, 12200.01)
     ]
     assert items[0].list_price.computed_from_excl_vat is True
     assert items[0].list_price.substitute_note == "Synthetic: nearest current row."
     run_id = repo.create_run({})
-    repo.save_items(run_id, items)
+    repo.save_items(run_id, result.groups)
     saved = conn.execute(
         "SELECT listing_id, condition_group, score_breakdown FROM recommendation_items WHERE run_id = %s",
         (run_id,),
@@ -996,7 +998,7 @@ def test_variant_without_offer_is_ranked_at_its_list_price(conn, tmp_path):
         as_of=datetime.now(timezone.utc),
     )
     guided_items = [
-        item for group in guided.response.preview_ranking.groups for item in group.items
+        item for group in guided.preview_ranking.groups for item in group.items
     ]
     assert [(i.selected_spec.id, i.price_basis) for i in guided_items] == [
         (spec["id"], "list_price")
@@ -1075,10 +1077,10 @@ def test_plug_in_hybrids_get_the_advisor_fuel_names_and_petrol_ones_rank(
         ("metro-g2-phev", "plug_in_hybrid_petrol")
     ]
     assert repo.count_excluded_candidates()["unsupported_fuel_type"] == 1
-    items = build_recommendations(
+    items = score_recommendations(
         AdvisorRecommendationRequest(budget_max_eur=15000, primary_use="city"),
         candidates,
-    )
+    ).items
     assert [i.selected_spec.variant_key for i in items] == ["metro-g2-phev"]
 
 

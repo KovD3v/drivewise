@@ -1,10 +1,11 @@
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
 from app.api.dependencies import (
     get_advisor_repository,
+    get_clock,
     get_vehicles_repository,
     require_internal_routes,
 )
@@ -31,10 +32,6 @@ from app.services.vehicles.resolver import resolve_vehicle_query
 router = APIRouter(prefix="/advisor", tags=["advisor"])
 
 
-def get_advisor_clock() -> datetime:
-    return datetime.now(timezone.utc)
-
-
 @router.post(
     "/recommendations",
     response_model=AdvisorRecommendationResponse,
@@ -43,7 +40,7 @@ def get_advisor_clock() -> datetime:
 def create_recommendations(
     request: AdvisorRecommendationRequest,
     repository: Annotated[AdvisorRepository, Depends(get_advisor_repository)],
-    as_of: Annotated[datetime, Depends(get_advisor_clock)],
+    as_of: Annotated[datetime, Depends(get_clock)],
 ) -> AdvisorRecommendationResponse:
     candidates = repository.list_candidates(as_of=as_of)
     repository_exclusions = repository.count_excluded_candidates(as_of=as_of)
@@ -76,7 +73,6 @@ def create_recommendations(
     request_payload["annual_km_defaulted"] = request.annual_km_was_defaulted
     run_id = repository.create_run(
         request_payload,
-        scoring_version=SCORING_VERSION,
         assumptions=assumptions,
         exclusion_counts=result.excluded_counts_by_reason,
     )
@@ -104,7 +100,7 @@ def create_model_analysis(
         VehiclesRepository,
         Depends(get_vehicles_repository),
     ],
-    as_of: Annotated[datetime, Depends(get_advisor_clock)],
+    as_of: Annotated[datetime, Depends(get_clock)],
 ) -> ModelAnalysisResponse:
     resolve_response = None
     if request.vehicle_id is None and request.query is not None:
@@ -125,14 +121,9 @@ def create_model_analysis(
         ]
         resolve_response = resolve_vehicle_query(resolve_request, car_candidates)
 
-    list_model_candidates = getattr(
-        advisor_repository,
-        "list_model_analysis_candidates",
-        advisor_repository.list_candidates,
-    )
     return build_model_analysis(
         request,
-        list_model_candidates(),
+        advisor_repository.list_model_analysis_candidates(),
         resolve_response,
         as_of=as_of,
     )

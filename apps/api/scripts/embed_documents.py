@@ -3,26 +3,22 @@ import os
 import sys
 from pathlib import Path
 
-API_ROOT = Path(__file__).resolve().parents[1]
-if str(API_ROOT) not in sys.path:
-    sys.path.insert(0, str(API_ROOT))
+import psycopg
+from psycopg.rows import dict_row
 
-import psycopg  # noqa: E402
-from psycopg.rows import dict_row  # noqa: E402
-
-from app.core.config import PROJECT_ROOT, load_env_file  # noqa: E402
-from app.core.database_url import contains_placeholder_database_url  # noqa: E402
-from app.embeddings.pipeline import (  # noqa: E402
+from app.core.config import PROJECT_ROOT, load_env_file
+from app.core.database_url import contains_placeholder_database_url
+from app.embeddings.pipeline import (
     EmbeddingExecutionResult,
     embed_document_batch,
 )
-from app.embeddings.planner import (  # noqa: E402
+from app.embeddings.planner import (
     DEFAULT_EMBEDDING_BATCH_LIMIT,
     EmbeddingPlanError,
     validate_document_type,
     validate_embedding_limit,
 )
-from app.embeddings.providers import (  # noqa: E402
+from app.embeddings.providers import (
     DEFAULT_FAKE_EMBEDDING_MODEL,
     EmbeddingProviderError,
     get_embedding_provider,

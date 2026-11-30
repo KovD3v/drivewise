@@ -137,7 +137,3 @@ def run_migrations(database_url: str | None = None) -> MigrationRun:
             applied_now.append(migration.name)
 
     return MigrationRun(applied=applied_now, already_applied=already_applied)
-
-
-def apply_migrations(database_url: str | None = None) -> list[str]:
-    return run_migrations(database_url).applied

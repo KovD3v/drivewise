@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from psycopg.rows import dict_row
 
-from app.db.migrations import apply_migrations
+from app.db.migrations import run_migrations
 from app.ingestion.catalog import (
     CatalogValidationError,
     ProvenanceClaim,
@@ -491,7 +491,7 @@ def test_catalog_historical_profile_replay_restores_materialized_collection():
     import psycopg
 
     database_url = os.environ["TEST_DATABASE_URL"]
-    apply_migrations(database_url)
+    run_migrations(database_url)
 
     with psycopg.connect(
         database_url,
@@ -556,7 +556,7 @@ def test_catalog_write_is_idempotent_updates_and_rolls_back_atomically():
     import psycopg
 
     database_url = os.environ["TEST_DATABASE_URL"]
-    apply_migrations(database_url)
+    run_migrations(database_url)
 
     with psycopg.connect(
         database_url,

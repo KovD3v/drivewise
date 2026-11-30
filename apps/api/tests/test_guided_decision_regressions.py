@@ -71,13 +71,13 @@ def test_short_answer_advances_active_question(key, answer, value):
         advisor_repository=EmptyAdvisorRepository(),
         as_of=AS_OF,
     )
-    target = result.profile.garage if key.startswith("garage.") else result.profile
+    target = result.decision_profile.garage if key.startswith("garage.") else result.decision_profile
     assert getattr(target, key.split(".")[-1]).value == value
-    assert key in result.response.updated_fields
+    assert key in result.updated_fields
     assert (
-        result.response.next_question is None or result.response.next_question.id != key
+        result.next_question is None or result.next_question.id != key
     )
-    DecisionProfile.model_validate_json(result.profile.model_dump_json())
+    DecisionProfile.model_validate_json(result.decision_profile.model_dump_json())
 
 
 @pytest.mark.parametrize(

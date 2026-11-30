@@ -165,7 +165,7 @@ class FakeAdvisorRepository:
     def __init__(self, candidates: list[dict]) -> None:
         self.candidates = candidates
 
-    def list_candidates(self):
+    def list_model_analysis_candidates(self):
         return self.candidates
 
 

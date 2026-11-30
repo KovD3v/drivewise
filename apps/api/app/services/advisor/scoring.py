@@ -9,7 +9,6 @@ from typing import Any
 
 from app.schemas.advisor import (
     AdvisorFactor,
-    AdvisorListPrice,
     AdvisorMetricProvenance,
     AdvisorOffer,
     AdvisorRecommendationGroup,
@@ -19,6 +18,7 @@ from app.schemas.advisor import (
     AdvisorSelectedSpec,
     AdvisorVehicleSummary,
 )
+from app.schemas.vehicles import ListPrice
 from app.services.advisor.confidence import CONFIDENCE_VERSION, decision_confidence
 from app.services.advisor.constraints import evaluate_constraints
 from app.services.advisor.decision import ModuleAssessment
@@ -189,7 +189,6 @@ EXCLUSION_REASON_ORDER = (
     "above_max_mileage",
     "missing_body_style",
     "missing_fuel_type",
-    "unsupported_phev",
     "unsupported_fuel_type",
     "unsupported_body_style",
     "missing_seats",
@@ -197,7 +196,6 @@ EXCLUSION_REASON_ORDER = (
     "missing_liquid_consumption",
     "missing_ev_consumption",
     "missing_ev_range",
-    "insufficient_highway_ev_range",
 )
 
 
@@ -258,7 +256,7 @@ def score_recommendations(
         "used": [],
     }
 
-    for candidate in _expand_exact_pairs(candidates):
+    for candidate in candidates:
         reason = _exclusion_reason(request, candidate, evaluation_time)
         if reason is not None:
             excluded[reason] += 1
@@ -336,48 +334,6 @@ def score_recommendations(
         excluded_counts_by_reason=ordered_exclusions,
         weights=weights,
     )
-
-
-def build_recommendations(
-    request: AdvisorRecommendationRequest,
-    candidates: list[dict[str, Any]],
-    *,
-    as_of: datetime | None = None,
-) -> list[AdvisorRecommendationItem]:
-    """Compatibility wrapper returning the flattened Advisor v2 ranking."""
-    return score_recommendations(request, candidates, as_of=as_of).items
-
-
-def _expand_exact_pairs(
-    candidates: list[dict[str, Any]],
-) -> list[dict[str, Any]]:
-    pairs: list[dict[str, Any]] = []
-    for candidate in candidates:
-        if "spec" in candidate or "offer" in candidate:
-            pairs.append(candidate)
-            continue
-
-        specs = candidate.get("specs") or []
-        listings = candidate.get("listings") or []
-        specs_by_id = {str(spec.get("id")): spec for spec in specs if spec.get("id")}
-        for offer in listings:
-            spec_id = offer.get("spec_id")
-            spec = specs_by_id.get(str(spec_id)) if spec_id is not None else None
-            pairs.append(
-                {
-                    "vehicle": candidate.get("vehicle"),
-                    "spec": spec,
-                    "offer": offer,
-                    "provenance": candidate.get("provenance", []),
-                    "reviewed": candidate.get("reviewed", False),
-                    "repository_eligible": candidate.get(
-                        "repository_eligible",
-                        False,
-                    ),
-                    "decision_context": candidate.get("decision_context", {}),
-                }
-            )
-    return pairs
 
 
 def _exclusion_reason(
@@ -669,7 +625,7 @@ def _score_candidate(
         "powertrain_fit": assessments["powertrain_fit"],
     }
     pillar_scores, pillar_missing = _compose_pillars(factors)
-    structural = _structural_fit(pillar_scores, pillar_missing, assessments)
+    structural = _structural_fit(pillar_scores, assessments)
     preference, preference_missing = _preference_fit(request, factors)
     assessment_missing = [
         missing
@@ -820,7 +776,7 @@ def _score_candidate(
         ),
         price_basis=price_basis(candidate),
         list_price=(
-            AdvisorListPrice.model_validate(candidate["list_price"])
+            ListPrice.model_validate(candidate["list_price"])
             if price_basis(candidate) == "list_price"
             else None
         ),
@@ -915,14 +871,10 @@ def _assess_candidate(
             "reliability-v1", lambda: assess_reliability(candidate)
         ),
         "safety": _safe_assessment("safety-v1", lambda: assess_safety(candidate)),
-        "comfort": _safe_assessment(
-            "vehicle-dna-v1", lambda: dna["comfort"]
-        ),
-        "sport": _safe_assessment("vehicle-dna-v1", lambda: dna["sport"]),
-        "travel": _safe_assessment("vehicle-dna-v1", lambda: dna["travel"]),
-        "technology": _safe_assessment(
-            "vehicle-dna-v1", lambda: dna["technology"]
-        ),
+        "comfort": dna["comfort"],
+        "sport": dna["sport"],
+        "travel": dna["travel"],
+        "technology": dna["technology"],
         "powertrain_fit": _safe_assessment(
             "powertrain-fit-v1", lambda: powertrain_fit(request, candidate)
         ),
@@ -974,7 +926,6 @@ def _compose_pillars(
         scores[pillar] = sum(
             factors[name].value * weight / total
             for name, weight in available.items()
-            if factors[name].value is not None
         )
         for name in set(components) - set(available):
             missing.append(name)
@@ -983,7 +934,6 @@ def _compose_pillars(
 
 def _structural_fit(
     pillar_scores: dict[str, float],
-    missing: list[str],
     assessments: dict[str, ModuleAssessment],
 ) -> float:
     if "economics" not in pillar_scores or "practicality" not in pillar_scores:
@@ -1451,11 +1401,6 @@ def _with_ranking_confidence(
             )
         )
     return result
-
-
-def _is_phev(fuel_type: str) -> bool:
-    normalized = fuel_type.casefold().replace("-", "_")
-    return "plug_in" in normalized or "plugin" in normalized or normalized == "phev"
 
 
 def _nonblank(value: Any) -> bool:

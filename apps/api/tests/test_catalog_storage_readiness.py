@@ -19,7 +19,7 @@ from app.repositories.advisor import AdvisorRepository
 from app.repositories.vehicles import VehiclesRepository
 from app.schemas.advisor import AdvisorRecommendationRequest
 from app.schemas.vehicles import CatalogFact, VehicleDetail
-from app.services.advisor.scoring import build_recommendations
+from app.services.advisor.scoring import score_recommendations
 from tests.test_catalog_v2_publication import conn  # noqa: F401  (fixture)
 
 REGISTRY = "00000000-0000-4000-8000-0000000000a1"
@@ -384,7 +384,7 @@ def test_a_synthetic_bundle_is_published_only_once_its_sources_are_permitted(
     # Ranking keeps one variant per model family, so each is scored on its own.
     request = AdvisorRecommendationRequest(budget_max_eur=35000, primary_use="family")
     items = {
-        key: build_recommendations(request, [candidate])
+        key: score_recommendations(request, [candidate]).items
         for key, candidate in by_variant.items()
     }
     assert {key: len(found) for key, found in items.items()} == {

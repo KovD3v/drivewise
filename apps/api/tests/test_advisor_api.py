@@ -12,9 +12,9 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from app.api.dependencies import get_advisor_repository
-from app.api.routers.advisor import get_advisor_clock
+from app.api.dependencies import get_clock
 from app.main import app
-from app.db.migrations import apply_migrations
+from app.db.migrations import run_migrations
 from app.repositories.advisor import AdvisorRepository
 from app.schemas.advisor import AdvisorRecommendationRequest
 from app.services.advisor.scoring import (
@@ -149,7 +149,7 @@ class FakeAdvisorRepository:
 def fake_repository():
     repository = FakeAdvisorRepository()
     app.dependency_overrides[get_advisor_repository] = lambda: repository
-    app.dependency_overrides[get_advisor_clock] = lambda: AS_OF
+    app.dependency_overrides[get_clock] = lambda: AS_OF
     yield repository
     app.dependency_overrides.clear()
 
@@ -223,7 +223,6 @@ def test_post_advisor_v2_returns_frontend_shape_and_persists_run_context(
     assert fake_repository.run_payload["evaluated_at"] == AS_OF.isoformat()
     assert fake_repository.run_payload["annual_km_defaulted"] is True
     assert fake_repository.run_metadata == {
-        "scoring_version": SCORING_VERSION,
         "assumptions": expected_assumptions,
         "exclusion_counts": {"stale_offer": 2},
     }
@@ -668,7 +667,6 @@ def test_repository_persists_run_and_each_condition_item_with_v2_breakdown():
 
     run_id = repository.create_run(
         {"budget_max_eur": 20_000},
-        scoring_version=SCORING_VERSION,
         assumptions=assumptions,
         exclusion_counts=scoring.excluded_counts_by_reason,
     )
@@ -706,7 +704,7 @@ def test_repository_persists_run_and_each_condition_item_with_v2_breakdown():
 )
 def test_repository_v2_persistence_round_trips_in_postgres():
     database_url = os.environ["TEST_DATABASE_URL"]
-    apply_migrations(database_url)
+    run_migrations(database_url)
     request = AdvisorRecommendationRequest(
         budget_max_eur=20_000,
         primary_use="city",
@@ -725,7 +723,6 @@ def test_repository_v2_persistence_round_trips_in_postgres():
         repository = AdvisorRepository(conn)
         run_id = repository.create_run(
             request.model_dump(mode="json"),
-            scoring_version=SCORING_VERSION,
             assumptions=assumptions,
             exclusion_counts=scoring.excluded_counts_by_reason,
         )

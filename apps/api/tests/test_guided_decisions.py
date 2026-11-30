@@ -14,7 +14,7 @@ from app.api.dependencies import (
     get_advisor_repository,
     get_guided_decisions_repository,
 )
-from app.api.routers.guided_decisions import get_guided_decision_clock
+from app.api.dependencies import get_clock
 from app.main import app
 from app.db.migrations import MIGRATIONS_PATH
 from app.repositories.guided_decisions import (
@@ -78,7 +78,7 @@ def test_sample_message_builds_structured_profile_and_next_question():
         as_of=AS_OF,
     )
 
-    profile = result.profile
+    profile = result.decision_profile
     assert profile.vehicle_type.value == "car"
     assert profile.vehicle_type.source == "inferred"
     assert profile.vehicle_type.confirmed is False
@@ -88,11 +88,11 @@ def test_sample_message_builds_structured_profile_and_next_question():
     assert profile.budget_eur.value == 35_000
     assert profile.primary_use.value == "family"
     assert profile.family.value is True
-    assert result.response.next_question.id == "annual_km"
-    assert result.response.preview_ranking.status == "insufficient_inventory"
-    assert result.response.preview_ranking.scoring_version == "advisor-v3.0"
-    assert result.response.profile_completion > 0
-    assert result.response.decision_confidence > 0
+    assert result.next_question.id == "annual_km"
+    assert result.preview_ranking.status == "insufficient_inventory"
+    assert result.preview_ranking.scoring_version == "advisor-v3.0"
+    assert result.profile_completion > 0
+    assert result.decision_confidence > 0
     # The preview never runs the catalogue-wide exclusion count it used to discard.
     assert repository.calls == [("list", AS_OF)]
 
@@ -111,12 +111,12 @@ def test_guided_profile_collects_family_and_constraints():
         as_of=AS_OF,
     )
 
-    profile = result.profile
+    profile = result.decision_profile
     assert profile.children_count.value == 3
     assert profile.passengers_usual.value == 5
     assert profile.automatic_required.value is True
     assert profile.usage.value == ["city", "highway"]
-    assert result.response.preview_ranking.status == "blocked"
+    assert result.preview_ranking.status == "blocked"
 
 
 def test_guided_provisional_preview_has_non_empty_items_and_confidence():
@@ -130,11 +130,11 @@ def test_guided_provisional_preview_has_non_empty_items_and_confidence():
         as_of=AS_OF,
     )
 
-    assert result.response.preview_ranking.status == "provisional"
+    assert result.preview_ranking.status == "provisional"
     assert any(
-        group.items for group in result.response.preview_ranking.groups
+        group.items for group in result.preview_ranking.groups
     )
-    assert 0 < result.response.decision_confidence <= 1
+    assert 0 < result.decision_confidence <= 1
 
 
 def test_guided_api_create_and_turn_keep_non_empty_provisional_preview():
@@ -144,7 +144,7 @@ def test_guided_api_create_and_turn_keep_non_empty_provisional_preview():
         decisions_repository
     )
     app.dependency_overrides[get_advisor_repository] = lambda: advisor_repository
-    app.dependency_overrides[get_guided_decision_clock] = lambda: AS_OF
+    app.dependency_overrides[get_clock] = lambda: AS_OF
     try:
         client = TestClient(app)
         created = client.post(
@@ -217,10 +217,10 @@ def test_contextual_constraint_modes_answer_uses_question_options():
         as_of=AS_OF,
     )
 
-    assert result.profile.constraint_modes.budget == "hard"
-    assert result.profile.constraint_modes.body_style == "hard"
-    assert result.profile.constraint_modes.transmission == "hard"
-    assert result.response.next_question is None
+    assert result.decision_profile.constraint_modes.budget == "hard"
+    assert result.decision_profile.constraint_modes.body_style == "hard"
+    assert result.decision_profile.constraint_modes.transmission == "hard"
+    assert result.next_question is None
 
 
 def test_short_answer_uses_previous_next_question_context():
@@ -237,15 +237,15 @@ def test_short_answer_uses_previous_next_question_context():
     second = process_guided_decision_turn(
         decision_id=DECISION_ID,
         profile_version=2,
-        current_profile=first.profile,
+        current_profile=first.decision_profile,
         message="15.000",
         advisor_repository=repository,
         as_of=AS_OF,
     )
 
-    assert second.profile.annual_km.value == 15_000
-    assert second.response.updated_fields == ["annual_km"]
-    assert second.response.next_question.id == "condition"
+    assert second.decision_profile.annual_km.value == 15_000
+    assert second.updated_fields == ["annual_km"]
+    assert second.next_question.id == "condition"
 
 
 def test_garage_context_normalizes_decimal_metres_to_millimetres():
@@ -270,8 +270,8 @@ def test_garage_context_normalizes_decimal_metres_to_millimetres():
         as_of=AS_OF,
     )
 
-    assert result.response.updated_fields == ["garage.door_width_mm"]
-    assert result.profile.garage.door_width_mm.value == 2_500
+    assert result.updated_fields == ["garage.door_width_mm"]
+    assert result.decision_profile.garage.door_width_mm.value == 2_500
 
 
 def test_contextual_multi_select_answer_updates_priorities():
@@ -295,10 +295,10 @@ def test_contextual_multi_select_answer_updates_priorities():
         as_of=AS_OF,
     )
 
-    assert result.response.updated_fields == ["priorities"]
-    assert result.profile.priorities.value == ["space", "running_cost"]
+    assert result.updated_fields == ["priorities"]
+    assert result.decision_profile.priorities.value == ["space", "running_cost"]
     # A family primary use still needs the child count.
-    assert result.response.next_question.id == "children_count"
+    assert result.next_question.id == "children_count"
 
 
 def test_garage_dimensions_become_missing_only_for_a_garage():
@@ -315,11 +315,11 @@ def test_garage_dimensions_become_missing_only_for_a_garage():
         as_of=AS_OF,
     )
 
-    missing_keys = [item.key for item in result.response.missing_information]
-    assert result.profile.parking.value == "garage"
+    missing_keys = [item.key for item in result.missing_information]
+    assert result.decision_profile.parking.value == "garage"
     assert "garage.door_width_mm" in missing_keys
     assert "garage.useful_length_mm" in missing_keys
-    assert result.response.next_question.id == "garage.door_width_mm"
+    assert result.next_question.id == "garage.door_width_mm"
 
 
 def test_garage_compatibility_reports_tight_and_incompatible_geometry():
@@ -438,7 +438,7 @@ def guided_client():
         decisions_repository
     )
     app.dependency_overrides[get_advisor_repository] = lambda: advisor_repository
-    app.dependency_overrides[get_guided_decision_clock] = lambda: AS_OF
+    app.dependency_overrides[get_clock] = lambda: AS_OF
     yield TestClient(app), decisions_repository
     app.dependency_overrides.clear()
 
@@ -563,7 +563,7 @@ def test_guided_decision_repository_persists_and_updates_profile_versions():
                 as_of=AS_OF,
             )
             repository.create(
-                response=first.response,
+                response=first,
                 locale="it-IT",
                 market="IT",
                 user_message="SUV per la famiglia, budget 35.000 euro",
@@ -583,7 +583,7 @@ def test_guided_decision_repository_persists_and_updates_profile_versions():
                 as_of=AS_OF,
             )
             repository.update(
-                response=second.response,
+                response=second,
                 previous_profile_version=1,
                 user_message="15.000",
             )
@@ -615,7 +615,7 @@ def test_guided_decision_repository_persists_and_updates_profile_versions():
                 as_of=AS_OF,
             )
             repository.update(
-                response=confirmed.response,
+                response=confirmed,
                 previous_profile_version=2,
                 user_message="nessuno",
             )

@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from psycopg.rows import dict_row
 
-from app.db.migrations import apply_migrations
+from app.db.migrations import run_migrations
 from app.ingestion import catalog
 from app.ingestion.catalog import import_catalog, load_catalog
 from tests.test_catalog_import import _cleanup_catalog_test_rows
@@ -45,7 +45,7 @@ def test_failed_retry_keeps_the_completed_run_and_its_listings(monkeypatch):
     import psycopg
 
     database_url = os.environ["TEST_DATABASE_URL"]
-    apply_migrations(database_url)
+    run_migrations(database_url)
     with psycopg.connect(database_url, row_factory=dict_row, autocommit=True) as conn:
         _cleanup_catalog_test_rows(conn)
         try:

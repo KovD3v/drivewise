@@ -18,7 +18,6 @@ ENV_FILE_KEYS = frozenset(
         "DATABASE_URL",
         "API_CORS_ORIGINS",
         "API_ROOT_PATH",
-        "FIRECRAWL_API_KEY",
         "ENABLE_INTERNAL_ROUTES",
     }
 )
@@ -29,7 +28,6 @@ class Settings:
     app_env: str = "local"
     database_url: str = DEFAULT_DATABASE_URL
     api_cors_origins: tuple[str, ...] = DEFAULT_API_CORS_ORIGINS
-    firecrawl_api_key: str | None = None
     # Path prefix the API is served under when it shares a domain with the
     # frontend (for example "/api"). Requests without the prefix still match.
     api_root_path: str = ""
@@ -96,7 +94,6 @@ def get_settings() -> Settings:
         app_env=app_env,
         database_url=os.getenv("DATABASE_URL", DEFAULT_DATABASE_URL),
         api_cors_origins=api_cors_origins,
-        firecrawl_api_key=os.getenv("FIRECRAWL_API_KEY") or None,
         api_root_path=os.getenv("API_ROOT_PATH", "").rstrip("/"),
         enable_internal_routes=parse_bool(
             os.getenv("ENABLE_INTERNAL_ROUTES"),

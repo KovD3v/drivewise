@@ -22,15 +22,6 @@ from app.services.advisor.energy_prices import (
 )
 
 
-def _resolve_analysis_year(as_of: datetime | None) -> int:
-    """Derive the analysis year from the current date (or an injected anchor).
-
-    Kept injectable so tests stay deterministic: pass `as_of` explicitly to
-    pin the year instead of relying on the real clock.
-    """
-    return (as_of or datetime.now(timezone.utc)).year
-
-
 def build_model_analysis(
     request: ModelAnalysisRequest,
     candidates: list[dict[str, Any]],
@@ -38,7 +29,7 @@ def build_model_analysis(
     *,
     as_of: datetime | None = None,
 ) -> ModelAnalysisResponse:
-    analysis_year = _resolve_analysis_year(as_of)
+    analysis_year = (as_of or datetime.now(timezone.utc)).year
     assumptions = [
         "No live market sources are used in Model Analysis V1.",
         "Annual kilometres are estimated deterministically from usage_profile.",
@@ -534,6 +525,4 @@ def _next_actions(status: str, red_flags: list[str]) -> list[str]:
 def _as_float(value: float | Decimal | None) -> float | None:
     if value is None:
         return None
-    if isinstance(value, Decimal):
-        return float(value)
     return float(value)

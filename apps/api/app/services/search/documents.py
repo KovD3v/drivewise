@@ -73,7 +73,7 @@ def search_documents_vector_fake(
     items = [
         _build_item(
             candidate,
-            score=float(_row_value(candidate, "score")),
+            score=float(candidate["score"]),
             query=normalized_query,
             tokens=tokens,
             include_content=include_content,
@@ -111,8 +111,8 @@ def score_document_candidate(
     normalized_query: str,
     tokens: tuple[str, ...],
 ) -> float:
-    title = _normalized_text(_row_value(candidate, "title"))
-    content = _normalized_text(_row_value(candidate, "content"))
+    title = _normalized_text(candidate["title"])
+    content = _normalized_text(candidate["content"])
     query = normalized_query.lower()
     score = 0.0
 
@@ -138,14 +138,14 @@ def _build_item(
     tokens: tuple[str, ...],
     include_content: bool,
 ) -> dict[str, Any]:
-    content = _row_value(candidate, "content")
+    content = candidate["content"]
     item = {
-        "id": _row_value(candidate, "id"),
-        "title": _row_value(candidate, "title"),
-        "document_type": _row_value(candidate, "document_type"),
+        "id": candidate["id"],
+        "title": candidate["title"],
+        "document_type": candidate["document_type"],
         "score": round(score, 4),
         "snippet": build_search_snippet(
-            title=_row_value(candidate, "title"),
+            title=candidate["title"],
             content=content,
             query=query,
             tokens=tokens,
@@ -198,11 +198,11 @@ def _snippet_from(text: str, match_index: int) -> str:
 
 
 def _minimal_metadata(candidate: dict[str, Any]) -> dict[str, Any]:
-    created_at = _row_value(candidate, "created_at")
+    created_at = candidate["created_at"]
     return {
-        "source_id": _string_or_none(_row_value(candidate, "source_id")),
-        "vehicle_id": _string_or_none(_row_value(candidate, "vehicle_id")),
-        "listing_id": _string_or_none(_row_value(candidate, "listing_id")),
+        "source_id": _string_or_none(candidate["source_id"]),
+        "vehicle_id": _string_or_none(candidate["vehicle_id"]),
+        "listing_id": _string_or_none(candidate["listing_id"]),
         "created_at": _datetime_or_string(created_at),
     }
 
@@ -212,7 +212,7 @@ def _recency_bounds(
 ) -> tuple[datetime | None, datetime | None]:
     dates = [
         created_at
-        for created_at in (_parse_datetime(_row_value(candidate, "created_at")) for candidate in candidates)
+        for created_at in (_parse_datetime(candidate["created_at"]) for candidate in candidates)
         if created_at is not None
     ]
     if not dates:
@@ -225,7 +225,7 @@ def _recency_boost(
     bounds: tuple[datetime | None, datetime | None],
 ) -> float:
     oldest, newest = bounds
-    created_at = _parse_datetime(_row_value(candidate, "created_at"))
+    created_at = _parse_datetime(candidate["created_at"])
     if created_at is None or oldest is None or newest is None:
         return 0.0
 
@@ -264,8 +264,3 @@ def _string_or_none(value: Any) -> str | None:
 def _normalized_text(value: str) -> str:
     return " ".join(value.lower().split())
 
-
-def _row_value(row: Any, key: str) -> Any:
-    if isinstance(row, dict):
-        return row[key]
-    return getattr(row, key)

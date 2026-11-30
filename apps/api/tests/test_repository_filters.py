@@ -1,5 +1,4 @@
 from app.repositories.filters import ListingFilters, VehicleFilters
-from app.repositories.document_vector_search import search_document_vector_candidates
 from app.repositories.documents import DocumentsRepository
 from app.repositories.listings import ListingsRepository
 from app.repositories.vehicles import VehiclesRepository
@@ -156,8 +155,7 @@ def test_document_vector_search_rejects_wrong_embedding_dimension():
     conn = RecordingConnection()
 
     try:
-        search_document_vector_candidates(
-            conn,
+        DocumentsRepository(conn).search_document_vector_candidates(
             query_embedding=[0.0, 0.1],
             document_type=None,
             limit=10,

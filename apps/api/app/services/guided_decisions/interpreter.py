@@ -695,10 +695,6 @@ _STANDALONE_QUANTITY = re.compile(
 _STANDALONE_MILLIMETRES = re.compile(rf"(?:circa )?({_NUMBER})\s?(mm|cm|m)?")
 
 
-def _standalone_number(normalized: str) -> int | None:
-    return _standalone_quantity(normalized)[0]
-
-
 def _standalone_quantity(normalized: str) -> tuple[int | None, str | None]:
     match = _STANDALONE_QUANTITY.fullmatch(normalized)
     if match is None:

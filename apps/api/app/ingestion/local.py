@@ -150,7 +150,7 @@ def upsert_source(
             notes,
         ),
     ).fetchone()
-    return _row_value(row, "id")
+    return row["id"]
 
 
 def upsert_document(
@@ -174,7 +174,7 @@ def upsert_document(
     if existing_by_hash is not None:
         return DocumentUpsertResult(
             status="skipped",
-            document_id=_row_value(existing_by_hash, "id"),
+            document_id=existing_by_hash["id"],
         )
 
     existing_by_path = conn.execute(
@@ -187,7 +187,7 @@ def upsert_document(
         (source_id, document.local_path),
     ).fetchone()
     if existing_by_path is not None:
-        document_id = _row_value(existing_by_path, "id")
+        document_id = existing_by_path["id"]
         conn.execute(
             """
             UPDATE documents
@@ -478,8 +478,3 @@ def _document_metadata(
         "ingestion_mode": "local_fixture",
     }
 
-
-def _row_value(row: Any, key: str) -> Any:
-    if isinstance(row, dict):
-        return row[key]
-    return row[0]

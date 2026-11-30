@@ -1,4 +1,4 @@
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from math import isfinite
 from typing import Any
 
@@ -54,7 +54,6 @@ def embed_document_batch(
         limit=validated_limit,
         document_type=validated_document_type,
     )
-    plan = replace(plan, database_writes_enabled=write)
     skipped_existing = (
         0
         if force
@@ -148,10 +147,7 @@ def count_existing_embeddings(conn, *, document_type: str | None) -> int:
         FROM documents
         WHERE {" AND ".join(where_clauses)}
     """
-    row = conn.execute(query, params).fetchone()
-    if isinstance(row, dict):
-        return int(row["count"])
-    return int(row[0])
+    return int(conn.execute(query, params).fetchone()["count"])
 
 
 def update_document_embedding(
@@ -199,21 +195,16 @@ def _validate_provider_vectors(
             raise EmbeddingProviderError("embedding provider returned non-finite values")
 
 
-def _candidate_from_row(row: Any) -> EmbeddingDocumentCandidate:
-    content = _row_value(row, "content")
+def _candidate_from_row(row: dict[str, Any]) -> EmbeddingDocumentCandidate:
+    content = row["content"]
     estimate = estimate_embedding_input(content)
     return EmbeddingDocumentCandidate(
-        id=_row_value(row, "id"),
-        title=_row_value(row, "title"),
-        document_type=_row_value(row, "document_type"),
+        id=row["id"],
+        title=row["title"],
+        document_type=row["document_type"],
         content=content,
         estimated_characters=estimate.character_count,
         estimated_tokens=estimate.estimated_tokens,
         preview=estimate.preview,
     )
 
-
-def _row_value(row: Any, key: str) -> Any:
-    if isinstance(row, dict):
-        return row[key]
-    return getattr(row, key)

@@ -604,10 +604,10 @@ def import_catalog(
     ).fetchone()
     if (
         current_run is not None
-        and _row_value(current_run, "dataset_hash") == dataset_hash
+        and current_run["dataset_hash"] == dataset_hash
     ):
         return CatalogImportResult(
-            run_id=_row_value(current_run, "id"),
+            run_id=current_run["id"],
             dataset_hash=dataset_hash,
             status="unchanged",
             counts=ImportCounts(
@@ -639,7 +639,6 @@ def import_catalog(
             Jsonb(input_counts),
         ),
     )
-    _commit_if_needed(conn)
 
     counts = ImportCounts()
     try:
@@ -685,7 +684,6 @@ def import_catalog(
                 (Jsonb(completed_counts), run_id),
             )
     except Exception as error:
-        _rollback_if_needed(conn)
         conn.execute(
             """
             UPDATE import_runs
@@ -694,10 +692,8 @@ def import_catalog(
             """,
             (f"{error.__class__.__name__}: {str(error)[:400]}", run_id),
         )
-        _commit_if_needed(conn)
         raise
 
-    _commit_if_needed(conn)
     return CatalogImportResult(
         run_id=run_id,
         dataset_hash=dataset_hash,
@@ -723,7 +719,7 @@ def _supersede_completed_run(conn, dataset_hash: str, run_id: UUID) -> None:
     ).fetchone()
     if previous is None:
         return
-    previous_id = _row_value(previous, "id")
+    previous_id = previous["id"]
     conn.execute(
         "UPDATE listings SET import_run_id = %s WHERE import_run_id = %s",
         (run_id, previous_id),
@@ -771,7 +767,7 @@ def _upsert_sources(conn, sources: list[SourceRecord]) -> dict[str, UUID]:
             "SELECT id FROM sources WHERE source_key = %s",
             (source.source_key,),
         ).fetchone()
-        source_ids[source.source_key] = _row_value(row, "id")
+        source_ids[source.source_key] = row["id"]
     return source_ids
 
 
@@ -816,7 +812,7 @@ def _upsert_vehicles(
             "record_observed_at",
         )
         vehicle_id = (
-            _row_value(existing, "id")
+            existing["id"]
             if existing is not None
             else uuid5(VEHICLE_NAMESPACE, vehicle.canonical_key)
         )
@@ -853,7 +849,7 @@ def _upsert_vehicles(
                 default_variant.list_price_eur,
             ),
         ).fetchone()
-        vehicle_id = _row_value(row, "id")
+        vehicle_id = row["id"]
         vehicle_ids[vehicle.canonical_key] = vehicle_id
         _replace_provenance_set(
             conn,
@@ -917,7 +913,7 @@ def _upsert_variants(
             "record_observed_at",
         )
         variant_id = (
-            _row_value(existing, "id")
+            existing["id"]
             if existing is not None
             else uuid5(VARIANT_NAMESPACE, variant.variant_key)
         )
@@ -1040,7 +1036,7 @@ def _upsert_variants(
                 Jsonb(variant.metadata),
             ),
         ).fetchone()
-        variant_id = _row_value(row, "id")
+        variant_id = row["id"]
         variant_ids[variant.variant_key] = variant_id
         _sync_variant_profile_children(conn, variant, variant_id, source_ids)
         _replace_provenance_set(
@@ -1068,32 +1064,28 @@ def _sync_variant_profile_children(
             "maintenance_schedule",
             "vehicle_maintenance_items",
             variant.maintenance_schedule,
-            lambda record: record.operation_code,
             _upsert_maintenance_item,
         ),
         (
             "safety_ratings",
             "vehicle_safety_ratings",
             variant.safety_ratings,
-            lambda record: f"{record.assessment_system}:{record.assessment_year}",
             _upsert_safety_rating,
         ),
         (
             "features",
             "vehicle_features",
             variant.features,
-            lambda record: record.feature_key,
             _upsert_feature,
         ),
         (
             "media",
             "vehicle_media_assets",
             variant.media,
-            lambda record: record.asset_key,
             _upsert_media_asset,
         ),
     )
-    for field_name, table, records, _key_function, upsert in configurations:
+    for field_name, table, records, upsert in configurations:
         if field_name not in variant.model_fields_set:
             continue
         retained_ids = [
@@ -1341,14 +1333,14 @@ def _upsert_listings(
             "last_seen_at",
         )
         listing_id = (
-            _row_value(existing, "id")
+            existing["id"]
             if existing is not None
             else uuid5(LISTING_NAMESPACE, f"{listing.source_key}:{listing.listing_ref}")
         )
         _track_status(existing, content_hash, counts)
         if (
             existing is not None
-            and _row_value(existing, "is_active")
+            and existing["is_active"]
             and not listing.is_active
         ):
             counts.deactivated += 1
@@ -1500,7 +1492,7 @@ def _upsert_provenance(
 def _track_status(existing: Any, content_hash: str, counts: ImportCounts) -> None:
     if existing is None:
         counts.inserted += 1
-    elif _row_value(existing, "content_hash") == content_hash:
+    elif existing["content_hash"] == content_hash:
         counts.unchanged += 1
     else:
         counts.updated += 1
@@ -1515,7 +1507,7 @@ def _reject_stale_record(
 ) -> None:
     if existing is None:
         return
-    current_observed_at = _row_value(existing, existing_observed_key)
+    current_observed_at = existing[existing_observed_key]
     if (
         current_observed_at is not None
         and incoming_observed_at < current_observed_at
@@ -1646,17 +1638,3 @@ def _format_validation_error(error: ValidationError) -> str:
     return f"Catalog validation failed at {location}: {first['msg']}"
 
 
-def _row_value(row: Any, key: str) -> Any:
-    if isinstance(row, dict):
-        return row[key]
-    return getattr(row, key)
-
-
-def _commit_if_needed(conn) -> None:
-    if not getattr(conn, "autocommit", False):
-        conn.commit()
-
-
-def _rollback_if_needed(conn) -> None:
-    if not getattr(conn, "autocommit", False):
-        conn.rollback()

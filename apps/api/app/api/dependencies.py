@@ -1,10 +1,11 @@
 from collections.abc import Generator
+from datetime import datetime, timezone
 from typing import Annotated
 
 import psycopg
 from fastapi import Depends, HTTPException, Request
 
-from app.core.config import Settings, get_settings
+from app.core.config import Settings
 from app.db.pool import (
     DatabaseConfigurationError,
     DatabaseConnectionPool,
@@ -18,12 +19,12 @@ from app.repositories.listings import ListingsRepository
 from app.repositories.vehicles import VehiclesRepository
 
 
-def create_database_pool(settings: Settings | None = None) -> DatabaseConnectionPool:
-    return DatabaseConnectionPool(settings or get_settings())
-
-
 def get_app_settings(request: Request) -> Settings:
-    return getattr(request.app.state, "settings", None) or get_settings()
+    return request.app.state.settings
+
+
+def get_clock() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 def get_database_pool(request: Request) -> DatabaseConnectionPool:
@@ -31,7 +32,7 @@ def get_database_pool(request: Request) -> DatabaseConnectionPool:
     # A pool closed by lifespan shutdown refuses connections, so a later request
     # on the same app object (tests reuse it) gets a fresh one.
     if pool is None or pool.closed:
-        pool = create_database_pool(get_app_settings(request))
+        pool = DatabaseConnectionPool(get_app_settings(request))
         request.app.state.database_pool = pool
     return pool
 
