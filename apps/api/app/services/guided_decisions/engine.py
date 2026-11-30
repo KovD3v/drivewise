@@ -14,14 +14,16 @@ from app.schemas.guided_decisions import (
     GuidedDecisionResponse,
     PreviewRanking,
 )
+from app.services.advisor.garage import GARAGE_DIMENSIONS, vehicle_dimensions
 from app.services.advisor.policy import SCORING_VERSION
 from app.services.advisor.scoring import (
     build_assumptions,
     score_recommendations,
 )
 from app.services.guided_decisions.garage import (
-    VehicleDimensions,
     evaluate_garage_compatibility,
+    garage_values,
+    parks_in_garage,
 )
 from app.services.guided_decisions.interpreter import (
     extract_profile_updates,
@@ -38,14 +40,6 @@ from app.services.guided_decisions.questions import (
 # Every turn rewrites the stored profile and appends a turn row; the cap bounds
 # what one anonymous decision link can write. Creation counts as turn one.
 MAX_GUIDED_DECISION_TURNS = 40
-
-GARAGE_DIMENSION_FIELDS = (
-    "useful_length_mm",
-    "useful_width_mm",
-    "useful_height_mm",
-    "door_width_mm",
-    "door_height_mm",
-)
 
 RECOMPUTE_FALLBACK_WARNING = (
     "Non è stato possibile ricalcolare la classifica con il catalogo attuale: "
@@ -198,40 +192,27 @@ def _build_preview_ranking(
     return preview, _garage_compatibility(profile, result.groups, candidates)
 
 
-def _garage_values(profile: DecisionProfile) -> dict[str, int]:
-    return {
-        field_name: getattr(profile.garage, field_name).value
-        for field_name in GARAGE_DIMENSION_FIELDS
-        if getattr(profile.garage, field_name) is not None
-    }
-
-
-def _parks_in_garage(profile: DecisionProfile) -> bool:
-    return profile.parking is not None and profile.parking.value == "garage"
-
-
 def _pending_hard_garage(profile: DecisionProfile) -> dict[str, int] | None:
     """Known garage measures while a hard garage constraint is still incomplete.
 
     Without them the Advisor request carries no garage at all, so the hard
     constraint would vanish and the preview could report ``ready``.
     """
-    garage_values = _garage_values(profile)
+    known = garage_values(profile)
     if (
-        _parks_in_garage(profile)
+        parks_in_garage(profile)
         and profile.constraint_modes.garage == "hard"
-        and len(garage_values) < len(GARAGE_DIMENSION_FIELDS)
+        and len(known) < len(GARAGE_DIMENSIONS)
     ):
-        return garage_values
+        return known
     return None
 
 
 def _advisor_request_from_profile(profile: DecisionProfile) -> AdvisorRecommendationRequest:
-    garage_values = _garage_values(profile)
+    known = garage_values(profile)
     garage = (
-        AdvisorGarageDimensions.model_validate(garage_values)
-        if _parks_in_garage(profile)
-        and len(garage_values) == len(GARAGE_DIMENSION_FIELDS)
+        AdvisorGarageDimensions.model_validate(known)
+        if parks_in_garage(profile) and len(known) == len(GARAGE_DIMENSIONS)
         else None
     )
     return AdvisorRecommendationRequest(
@@ -267,36 +248,24 @@ def _garage_compatibility(
     groups,
     candidates: list[dict[str, Any]],
 ) -> list[GarageCompatibility]:
-    if profile.parking is None or profile.parking.value != "garage":
+    if not parks_in_garage(profile):
         return []
 
-    dimensions_by_spec = {}
-    for candidate in candidates:
-        dimensions = (candidate.get("decision_context") or {}).get(
-            "dimensions"
-        ) or {}
-        dimensions_by_spec[candidate["spec"]["id"]] = VehicleDimensions(
-            length_mm=dimensions.get("length_mm"),
-            body_width_mm=dimensions.get("body_width_mm"),
-            height_mm=dimensions.get("height_mm"),
-            entry_width_mm=dimensions.get("width_mirrors_folded_mm"),
+    candidates_by_spec = {
+        candidate["spec"]["id"]: candidate for candidate in candidates
+    }
+    return [
+        evaluate_garage_compatibility(
+            profile,
+            vehicle_id=item.vehicle.id,
+            spec_id=item.selected_spec.id,
+            vehicle=vehicle_dimensions(
+                candidates_by_spec.get(item.selected_spec.id, {})
+            ),
         )
-    checks: list[GarageCompatibility] = []
-    for group in groups:
-        for item in group.items:
-            dimensions = dimensions_by_spec.get(
-                item.selected_spec.id,
-                VehicleDimensions(None, None, None, None),
-            )
-            check = evaluate_garage_compatibility(
-                profile,
-                vehicle_id=item.vehicle.id,
-                spec_id=item.selected_spec.id,
-                vehicle_dimensions=dimensions,
-            )
-            if check is not None:
-                checks.append(check)
-    return checks
+        for group in groups
+        for item in group.items
+    ]
 
 
 _READY_RANKING_SIGNAL = 0.70

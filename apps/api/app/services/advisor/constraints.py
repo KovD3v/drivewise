@@ -95,7 +95,9 @@ def evaluate_constraints(
                 tradeoffs.append("transmission_mismatch")
 
     if request.garage:
-        garage = garage_assessment or garage_fit(request, candidate)
+        garage = garage_assessment or garage_fit(
+            request.garage.model_dump(), candidate
+        )
         if garage.status == "insufficient_data":
             if request.constraint_modes.garage == "hard":
                 missing.extend(garage.missing_data)

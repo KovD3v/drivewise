@@ -33,10 +33,7 @@ from app.services.guided_decisions.engine import (
     RECOMPUTE_FALLBACK_WARNING,
     process_guided_decision_turn,
 )
-from app.services.guided_decisions.garage import (
-    VehicleDimensions,
-    evaluate_garage_compatibility,
-)
+from app.services.guided_decisions.garage import evaluate_garage_compatibility
 from app.services.guided_decisions.interpreter import extract_profile_updates
 from app.services.guided_decisions.questions import QUESTION_DEFINITIONS
 from test_advisor_scoring import candidate as scoring_candidate
@@ -416,7 +413,12 @@ def test_negative_margin_is_incompatible_even_with_a_missing_dimension():
         profile,
         vehicle_id=VEHICLE_ID,
         spec_id=SPEC_ID,
-        vehicle_dimensions=VehicleDimensions(4_400, 1_850, 1_700, None),
+        vehicle={
+            "length_mm": 4_400,
+            "body_width_mm": 1_850,
+            "height_mm": 1_700,
+            "width_mirrors_folded_mm": None,
+        },
     )
     assert check.status == "incompatible"
     assert check.margins.length_mm == -400
@@ -432,7 +434,12 @@ def test_missing_dimension_without_a_misfit_stays_insufficient():
         profile,
         vehicle_id=VEHICLE_ID,
         spec_id=SPEC_ID,
-        vehicle_dimensions=VehicleDimensions(4_400, 1_850, 1_700, 1_950),
+        vehicle={
+            "length_mm": 4_400,
+            "body_width_mm": 1_850,
+            "height_mm": 1_700,
+            "width_mirrors_folded_mm": 1_950,
+        },
     )
     assert check.status == "insufficient_data"
     assert check.missing_data == ["garage.door_width_mm", "garage.door_height_mm"]

@@ -9,6 +9,7 @@ from app.schemas.guided_decisions import (
     NextQuestion,
     QuestionConstraints,
 )
+from app.services.guided_decisions.garage import parks_in_garage
 
 
 @dataclass(frozen=True)
@@ -27,10 +28,6 @@ def _has(field_name: str) -> Callable[[DecisionProfile], bool]:
 
 def _garage_has(field_name: str) -> Callable[[DecisionProfile], bool]:
     return lambda profile: getattr(profile.garage, field_name) is not None
-
-
-def _has_garage(profile: DecisionProfile) -> bool:
-    return profile.parking is not None and profile.parking.value == "garage"
 
 
 def _explicit_family(profile: DecisionProfile) -> bool:
@@ -276,7 +273,7 @@ QUESTION_DEFINITIONS = (
             constraints=QuestionConstraints(minimum=1_000, unit="mm"),
         ),
         is_answered=_garage_has("door_width_mm"),
-        is_applicable=_has_garage,
+        is_applicable=parks_in_garage,
     ),
     QuestionDefinition(
         key="garage.useful_width_mm",
@@ -290,7 +287,7 @@ QUESTION_DEFINITIONS = (
             constraints=QuestionConstraints(minimum=1_000, unit="mm"),
         ),
         is_answered=_garage_has("useful_width_mm"),
-        is_applicable=_has_garage,
+        is_applicable=parks_in_garage,
     ),
     QuestionDefinition(
         key="garage.useful_length_mm",
@@ -304,7 +301,7 @@ QUESTION_DEFINITIONS = (
             constraints=QuestionConstraints(minimum=1_500, unit="mm"),
         ),
         is_answered=_garage_has("useful_length_mm"),
-        is_applicable=_has_garage,
+        is_applicable=parks_in_garage,
     ),
     QuestionDefinition(
         key="garage.door_height_mm",
@@ -318,7 +315,7 @@ QUESTION_DEFINITIONS = (
             constraints=QuestionConstraints(minimum=1_000, unit="mm"),
         ),
         is_answered=_garage_has("door_height_mm"),
-        is_applicable=_has_garage,
+        is_applicable=parks_in_garage,
     ),
     QuestionDefinition(
         key="garage.useful_height_mm",
@@ -332,7 +329,7 @@ QUESTION_DEFINITIONS = (
             constraints=QuestionConstraints(minimum=1_000, unit="mm"),
         ),
         is_answered=_garage_has("useful_height_mm"),
-        is_applicable=_has_garage,
+        is_applicable=parks_in_garage,
     ),
 )
 

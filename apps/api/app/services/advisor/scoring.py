@@ -248,7 +248,10 @@ def score_recommendations(
             continue
 
         garage_assessment = (
-            _safe_assessment(GARAGE_FIT_VERSION, lambda: garage_fit(request, candidate))
+            _safe_assessment(
+                GARAGE_FIT_VERSION,
+                lambda: garage_fit(request.garage.model_dump(), candidate),
+            )
             if request.garage is not None
             else None
         )

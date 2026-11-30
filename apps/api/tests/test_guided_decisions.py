@@ -32,10 +32,7 @@ from app.services.guided_decisions.engine import process_guided_decision_turn
 from app.services.guided_decisions.engine import _garage_compatibility
 from app.services.guided_decisions.interpreter import extract_profile_updates
 from app.services.guided_decisions.questions import next_question
-from app.services.guided_decisions.garage import (
-    VehicleDimensions,
-    evaluate_garage_compatibility,
-)
+from app.services.guided_decisions.garage import evaluate_garage_compatibility
 from app.schemas.advisor import AdvisorRecommendationRequest
 from app.services.advisor.scoring import score_recommendations
 from test_advisor_scoring import candidate as scoring_candidate
@@ -335,13 +332,23 @@ def test_garage_compatibility_reports_tight_and_incompatible_geometry():
         profile,
         vehicle_id=VEHICLE_ID,
         spec_id=SPEC_ID,
-        vehicle_dimensions=VehicleDimensions(4_400, 1_850, 1_700, 1_950),
+        vehicle={
+            "length_mm": 4_400,
+            "body_width_mm": 1_850,
+            "height_mm": 1_700,
+            "width_mirrors_folded_mm": 1_950,
+        },
     )
     incompatible = evaluate_garage_compatibility(
         profile,
         vehicle_id=VEHICLE_ID,
         spec_id=SPEC_ID,
-        vehicle_dimensions=VehicleDimensions(4_400, 1_850, 1_700, 2_100),
+        vehicle={
+            "length_mm": 4_400,
+            "body_width_mm": 1_850,
+            "height_mm": 1_700,
+            "width_mirrors_folded_mm": 2_100,
+        },
     )
 
     assert tight.status == "tight"

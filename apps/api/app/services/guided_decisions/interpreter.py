@@ -8,6 +8,7 @@ from typing import Any
 
 from app.schemas.advisor import AdvisorConstraintModes
 from app.schemas.guided_decisions import DecisionFact, DecisionProfile
+from app.services.advisor.garage import GARAGE_DIMENSIONS
 from app.services.guided_decisions.questions import QUESTION_DEFINITIONS
 
 
@@ -76,13 +77,7 @@ MAX_CHILDREN = 10
 MAX_BUDGET_EUR = 10_000_000
 MAX_ANNUAL_KM = 500_000
 
-GARAGE_DIMENSION_FIELDS = {
-    "garage.useful_length_mm": "useful_length_mm",
-    "garage.useful_width_mm": "useful_width_mm",
-    "garage.useful_height_mm": "useful_height_mm",
-    "garage.door_width_mm": "door_width_mm",
-    "garage.door_height_mm": "door_height_mm",
-}
+GARAGE_DIMENSION_FIELDS = {f"garage.{name}": name for name in GARAGE_DIMENSIONS}
 
 
 def extract_profile_updates(
