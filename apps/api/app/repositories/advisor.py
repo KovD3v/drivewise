@@ -1,11 +1,17 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, get_args
 from uuid import UUID, uuid4
 
 from psycopg.types.json import Jsonb
 
+from app.catalog.contract import (
+    SUPPORTED_MARKET,
+    BodyStyle,
+    FuelType,
+    OfferCondition,
+)
 from app.repositories.filters import CAR_ONLY_SQL
 from app.repositories.list_price import (
     LIST_PRICE_COLUMNS,
@@ -15,6 +21,16 @@ from app.repositories.list_price import (
 from app.schemas.advisor import AdvisorRecommendationGroup
 from app.services.advisor.scoring import FRESHNESS_DAYS, SCORING_VERSION
 
+
+
+def _sql_values(literal: Any) -> str:
+    return ", ".join(f"'{value}'" for value in get_args(literal))
+
+
+_SUPPORTED_MARKET_SQL = f"'{SUPPORTED_MARKET}'"
+_FUEL_TYPES_SQL = _sql_values(FuelType)
+_BODY_STYLES_SQL = _sql_values(BodyStyle)
+_OFFER_CONDITIONS_SQL = _sql_values(OfferCondition)
 
 _CANDIDATE_SPEC_COLUMNS = """
             SELECT
@@ -233,7 +249,7 @@ _CANDIDATE_CHILDREN = """              COALESCE(
 
 # One request-independent definition of an eligible offer. The offer query applies it
 # to its own row; the list-price query asks that no such offer exists for the spec.
-_ELIGIBLE_OFFER_GATES = """              AND upper(listing_source.market) = 'IT'
+_ELIGIBLE_OFFER_GATES = """              AND upper(listing_source.market) = """ + _SUPPORTED_MARKET_SQL + """
               AND listing_source.ranking_permission = 'permitted'
               AND l.is_active IS TRUE
               AND l.last_seen_at >= %s
@@ -242,7 +258,7 @@ _ELIGIBLE_OFFER_GATES = """              AND upper(listing_source.market) = 'IT'
               AND nullif(trim(listing_source.name), '') IS NOT NULL
               AND nullif(trim(listing_source.license), '') IS NOT NULL
               AND l.price_eur IS NOT NULL
-              AND l.condition IN ('new', 'used', 'certified')
+              AND l.condition IN (""" + _OFFER_CONDITIONS_SQL + """)
               AND (
                 l.condition = 'new'
                 OR l.mileage IS NOT NULL
@@ -267,28 +283,9 @@ _SPEC_EXCLUSION_CASES = """                WHEN nullif(trim(s.body_style), '') I
                   THEN 'missing_body_style'
                 WHEN nullif(trim(s.fuel_type), '') IS NULL
                   THEN 'missing_fuel_type'
-                WHEN s.fuel_type NOT IN (
-                  'diesel',
-                  'electric',
-                  'full_hybrid_petrol',
-                  'hybrid_petrol',
-                  'mild_hybrid_petrol',
-                  'petrol',
-                  'petrol_lpg',
-                  'plug_in_hybrid_petrol'
-                )
+                WHEN s.fuel_type NOT IN (""" + _FUEL_TYPES_SQL + """)
                   THEN 'unsupported_fuel_type'
-                WHEN s.body_style NOT IN (
-                  'city_car',
-                  'crossover',
-                  'hatchback',
-                  'mpv',
-                  'sedan',
-                  'small_hatchback',
-                  'suv',
-                  'van',
-                  'wagon'
-                )
+                WHEN s.body_style NOT IN (""" + _BODY_STYLES_SQL + """)
                   THEN 'unsupported_body_style'
                 WHEN s.seats IS NULL
                   THEN 'missing_seats'
@@ -464,27 +461,8 @@ _SPEC_PROVENANCE_GATES = """              AND nullif(trim(v.model_family_key), '
 _SPEC_VALUE_GATES = """              AND nullif(trim(s.variant_key), '') IS NOT NULL
               AND nullif(trim(s.body_style), '') IS NOT NULL
               AND nullif(trim(s.fuel_type), '') IS NOT NULL
-              AND s.fuel_type IN (
-                'diesel',
-                'electric',
-                'full_hybrid_petrol',
-                'hybrid_petrol',
-                'mild_hybrid_petrol',
-                'petrol',
-                'petrol_lpg',
-                'plug_in_hybrid_petrol'
-              )
-              AND s.body_style IN (
-                'city_car',
-                'crossover',
-                'hatchback',
-                'mpv',
-                'sedan',
-                'small_hatchback',
-                'suv',
-                'van',
-                'wagon'
-              )
+              AND s.fuel_type IN (""" + _FUEL_TYPES_SQL + """)
+              AND s.body_style IN (""" + _BODY_STYLES_SQL + """)
               AND s.seats IS NOT NULL
               AND s.cargo_volume_liters IS NOT NULL
               AND (
@@ -542,7 +520,7 @@ class AdvisorRepository:
             JOIN import_runs AS import_run
               ON import_run.id = l.import_run_id
              AND import_run.status = 'completed'
-            WHERE upper(v.market) = 'IT'
+            WHERE upper(v.market) = """ + _SUPPORTED_MARKET_SQL + """
               AND """
             + CAR_ONLY_SQL
             + "\n"
@@ -567,7 +545,7 @@ class AdvisorRepository:
               ON s.vehicle_id = v.id
             """
             + LIST_PRICE_FACT_JOIN
-            + """            WHERE upper(v.market) = 'IT'
+            + """            WHERE upper(v.market) = """ + _SUPPORTED_MARKET_SQL + """
               AND s.catalog_version = 2
               AND """
             + CAR_ONLY_SQL
@@ -612,8 +590,8 @@ class AdvisorRepository:
               SELECT CASE
                 WHEN NOT """ + CAR_ONLY_SQL + """
                   THEN 'unsupported_vehicle_type'
-                WHEN upper(v.market) <> 'IT'
-                  OR upper(listing_source.market) <> 'IT'
+                WHEN upper(v.market) <> """ + _SUPPORTED_MARKET_SQL + """
+                  OR upper(listing_source.market) <> """ + _SUPPORTED_MARKET_SQL + """
                   THEN 'non_it_market'
                 WHEN listing_source.ranking_permission <> 'permitted'
                   THEN 'source_not_permitted'
@@ -636,7 +614,7 @@ class AdvisorRepository:
                   THEN 'missing_model_family_key'
                 WHEN l.price_eur IS NULL
                   THEN 'missing_price'
-                WHEN l.condition NOT IN ('new', 'used', 'certified')
+                WHEN l.condition NOT IN (""" + _OFFER_CONDITIONS_SQL + """)
                   THEN 'invalid_condition'
                 WHEN l.condition IN ('used', 'certified') AND l.mileage IS NULL
                   THEN 'missing_mileage'
@@ -691,7 +669,7 @@ class AdvisorRepository:
                 ON s.vehicle_id = v.id
               """
             + LIST_PRICE_FACT_JOIN
-            + """              WHERE upper(v.market) = 'IT'
+            + """              WHERE upper(v.market) = """ + _SUPPORTED_MARKET_SQL + """
                 AND s.catalog_version = 2
                 AND """
             + CAR_ONLY_SQL

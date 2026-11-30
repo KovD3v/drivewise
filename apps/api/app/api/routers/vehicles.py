@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.api.dependencies import get_vehicles_repository, require_internal_routes
-from app.ingestion.catalog_v2 import VehicleType
+from app.catalog.contract import VehicleType
 from app.repositories.filters import VehicleFilters
 from app.repositories.vehicles import VehiclesRepository
 from app.schemas.vehicles import (

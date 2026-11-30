@@ -10,6 +10,7 @@ from pydantic import (
     model_validator,
 )
 
+from app.catalog.contract import SUPPORTED_MARKET, BodyStyle, FuelType, OfferCondition
 from app.schemas.base import ApiModel
 from app.schemas.vehicles import ListPrice, VehicleSpec, VehicleSummary
 
@@ -37,28 +38,6 @@ AdvisorPriority = Literal[
     "powertrain_fit",
 ]
 AdvisorCondition = Literal["any", "new", "used"]
-AdvisorOfferCondition = Literal["new", "used", "certified"]
-AdvisorFuelType = Literal[
-    "diesel",
-    "electric",
-    "full_hybrid_petrol",
-    "hybrid_petrol",
-    "mild_hybrid_petrol",
-    "petrol",
-    "petrol_lpg",
-    "plug_in_hybrid_petrol",
-]
-AdvisorBodyStyle = Literal[
-    "city_car",
-    "crossover",
-    "hatchback",
-    "mpv",
-    "sedan",
-    "small_hatchback",
-    "suv",
-    "van",
-    "wagon",
-]
 AdvisorScoreComponent = Literal[
     "price_fit",
     "use_case_fit",
@@ -119,8 +98,8 @@ class AdvisorRecommendationRequest(ApiModel):
     annual_km: int | None = Field(default=None, gt=0, le=MAX_ANNUAL_KM)
     # Reliable charging access: True, no reliable access: False, unknown: None.
     charging_context: bool | None = None
-    preferred_fuel_type: AdvisorFuelType | None = None
-    preferred_body_style: AdvisorBodyStyle | None = None
+    preferred_fuel_type: FuelType | None = None
+    preferred_body_style: BodyStyle | None = None
     max_mileage: int | None = Field(default=None, ge=0, le=MAX_ODOMETER_KM)
     priorities: list[AdvisorPriority] = Field(default_factory=list)
 
@@ -173,7 +152,7 @@ class ModelAnalysisRequest(ApiModel):
     query: str | None = Field(default=None, min_length=2, max_length=160)
     vehicle_id: UUID | None = None
     spec_id: UUID | None = None
-    market: str = "IT"
+    market: str = SUPPORTED_MARKET
     model_year: int | None = Field(default=None, ge=1980, le=2100)
     fuel_type: str | None = None
     body_style: str | None = None
@@ -198,7 +177,7 @@ class ModelAnalysisRequest(ApiModel):
     @field_validator("market")
     @classmethod
     def normalize_market(cls, value: str) -> str:
-        return value.strip().upper() or "IT"
+        return value.strip().upper() or SUPPORTED_MARKET
 
     @model_validator(mode="after")
     def validate_model_reference(self) -> "ModelAnalysisRequest":
@@ -243,7 +222,7 @@ class AdvisorOffer(ApiModel):
     title: str
     price_eur: float
     mileage: int | None = None
-    condition: AdvisorOfferCondition
+    condition: OfferCondition
     location_region: str | None = None
     source_url: str
     listed_at: date | None = None
@@ -261,8 +240,8 @@ class AdvisorOffer(ApiModel):
 
 class AdvisorSelectedSpec(VehicleSpec):
     variant_key: str
-    body_style: AdvisorBodyStyle
-    fuel_type: AdvisorFuelType
+    body_style: BodyStyle
+    fuel_type: FuelType
 
 
 class AdvisorVehicleSummary(VehicleSummary):

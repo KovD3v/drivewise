@@ -3,20 +3,13 @@ import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 from uuid import UUID, uuid4
 
 from psycopg.types.json import Jsonb
 
+from app.catalog.contract import SUPPORTED_MARKET, DocumentType, SourceType
 
-DocumentType = Literal[
-    "vehicle_profile",
-    "listing_snapshot",
-    "review_excerpt",
-    "spec_sheet",
-    "seed_note",
-]
-SourceType = Literal["manual_seed", "public_dataset", "curated_internal"]
 
 SUPPORTED_SUFFIXES = {".md", ".txt", ".json"}
 
@@ -116,7 +109,7 @@ def upsert_source(
     *,
     name: str,
     source_key: str | None = None,
-    market: str = "IT",
+    market: str = SUPPORTED_MARKET,
     source_type: SourceType = "curated_internal",
     url: str | None = None,
     license: str | None = "Synthetic local fixture",
@@ -360,14 +353,7 @@ def _infer_document_type(file_path: Path) -> DocumentType:
 
 
 def _document_type_from_value(value: Any, fallback: DocumentType) -> DocumentType:
-    allowed = {
-        "vehicle_profile",
-        "listing_snapshot",
-        "review_excerpt",
-        "spec_sheet",
-        "seed_note",
-    }
-    return value if isinstance(value, str) and value in allowed else fallback
+    return value if isinstance(value, str) and value in get_args(DocumentType) else fallback
 
 
 def _local_path(file_path: Path) -> str:

@@ -4,10 +4,14 @@ from uuid import UUID
 
 from pydantic import Field, field_validator
 
-from app.ingestion.catalog_v2 import (
+from app.catalog.contract import (
+    SUPPORTED_MARKET,
     ExternalReference,
+    FactStatus,
+    ListPriceDerivation,
     MeasurementContext,
     Metric,
+    PrintedBasis,
     VehicleType,
 )
 from app.schemas.base import ApiModel
@@ -213,9 +217,9 @@ class ListPrice(ApiModel):
     computed_from_excl_vat: bool
     # How price_eur was obtained: as printed, from an ex-VAT figure, or from a
     # turnkey price minus its stated on-road charge (ADR-015).
-    derivation: Literal["printed", "computed_from_excl_vat", "computed_from_turnkey"]
+    derivation: ListPriceDerivation
     printed_amount_eur: float
-    printed_basis: Literal["incl_vat", "excl_vat", "turnkey"]
+    printed_basis: PrintedBasis
     vat_rate_percent: float | None = None
     on_road_charge_eur: float | None = None
     on_road_charge_includes_vat: bool | None = None
@@ -267,7 +271,7 @@ class VehicleDetail(VehicleSummary):
 
 class VehicleResolveRequest(ApiModel):
     query: str = Field(min_length=2, max_length=160)
-    market: str = "IT"
+    market: str = SUPPORTED_MARKET
     model_year: int | None = Field(default=None, ge=1980, le=2100)
     fuel_type: str | None = None
     body_style: str | None = None
@@ -284,7 +288,7 @@ class VehicleResolveRequest(ApiModel):
     @field_validator("market")
     @classmethod
     def normalize_market(cls, value: str) -> str:
-        return value.strip().upper() or "IT"
+        return value.strip().upper() or SUPPORTED_MARKET
 
 
 class VehicleResolveMatch(ApiModel):
@@ -309,7 +313,7 @@ class CatalogFact(ApiModel):
     variant_key: str
     metric: Metric
     context: MeasurementContext
-    status: Literal["verified", "unknown", "not_applicable", "conflicted"]
+    status: FactStatus
     eligible: bool
     value_min: float | None
     value_max: float | None

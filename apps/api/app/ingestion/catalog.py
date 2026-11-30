@@ -1,16 +1,13 @@
 import hashlib
 import json
-import re
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Literal
-from urllib.parse import urlparse
 from uuid import UUID, uuid4, uuid5
 
 from pydantic import (
     BaseModel,
-    ConfigDict,
     Field,
     ValidationError,
     field_validator,
@@ -18,9 +15,20 @@ from pydantic import (
 )
 from psycopg.types.json import Jsonb
 
+from app.catalog.contract import (
+    SUPPORTED_MARKET,
+    BodyStyle,
+    CatalogValidationError,
+    FuelType,
+    OfferCondition,
+    SourceRecord,
+    StrictModel,
+    validate_key,
+    validate_url,
+)
+
 
 SCHEMA_VERSION = 1
-KEY_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 SOURCE_NAMESPACE = UUID("c122e817-2f48-4ea9-8648-b115bc791fb5")
 VEHICLE_NAMESPACE = UUID("e98062b5-c1e1-43bc-95d3-d5fb5ef042bc")
 VARIANT_NAMESPACE = UUID("71b24cbd-74bb-4642-8a10-529085772138")
@@ -30,32 +38,6 @@ MAINTENANCE_ITEM_NAMESPACE = UUID("b4cbf797-413c-4ee5-b152-1e483fa73572")
 SAFETY_RATING_NAMESPACE = UUID("ac53e762-849a-49fa-9ef1-3dc003379119")
 FEATURE_NAMESPACE = UUID("422e3e4d-2895-49a5-9b3a-fc2e93c31e21")
 MEDIA_ASSET_NAMESPACE = UUID("d18a36ee-6e46-4379-90d1-93cbb1ed30b9")
-CatalogFuelType = Literal[
-    "diesel",
-    "electric",
-    "full_hybrid_petrol",
-    "hybrid_petrol",
-    "mild_hybrid_petrol",
-    "petrol",
-    "petrol_lpg",
-    "plug_in_hybrid_petrol",
-]
-CatalogBodyStyle = Literal[
-    "city_car",
-    "small_hatchback",
-    "hatchback",
-    "crossover",
-    "sedan",
-    "wagon",
-    "suv",
-    "mpv",
-    "van",
-]
-RankingPermission = Literal[
-    "permitted",
-    "not_permitted",
-    "manual_validation_only",
-]
 VEHICLE_PROVENANCE_FIELDS = (
     "canonical_key",
     "model_family_key",
@@ -117,40 +99,6 @@ PROFILE_COLLECTION_FIELDS = (
 )
 
 
-class CatalogValidationError(ValueError):
-    pass
-
-
-class StrictModel(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-
-class SourceRecord(StrictModel):
-    source_key: str = Field(min_length=1, max_length=120)
-    name: str = Field(min_length=1, max_length=200)
-    source_type: Literal["manual_seed", "public_dataset", "curated_internal"]
-    market: str = Field(default="IT", min_length=2, max_length=8)
-    ranking_permission: RankingPermission
-    url: str
-    license: str = Field(min_length=1, max_length=500)
-    notes: str | None = Field(default=None, max_length=2000)
-
-    @field_validator("source_key")
-    @classmethod
-    def validate_source_key(cls, value: str) -> str:
-        return _validate_key(value, "source_key")
-
-    @field_validator("market")
-    @classmethod
-    def normalize_market(cls, value: str) -> str:
-        return value.strip().upper()
-
-    @field_validator("url")
-    @classmethod
-    def validate_url(cls, value: str) -> str:
-        return _validate_url(value)
-
-
 class ProvenanceClaim(StrictModel):
     source_key: str = Field(min_length=1, max_length=120)
     source_url: str
@@ -160,7 +108,7 @@ class ProvenanceClaim(StrictModel):
     @field_validator("source_key")
     @classmethod
     def validate_source_key(cls, value: str) -> str:
-        return _validate_key(value, "source_key")
+        return validate_key(value, "source_key")
 
     @field_validator("source_url")
     @classmethod
@@ -190,7 +138,7 @@ class ProvenancedRecord(StrictModel):
     @field_validator("source_key")
     @classmethod
     def validate_source_key(cls, value: str) -> str:
-        return _validate_key(value, "source_key")
+        return validate_key(value, "source_key")
 
     @field_validator("source_url")
     @classmethod
@@ -213,12 +161,12 @@ class ChildSourceRecord(StrictModel):
     @field_validator("source_key")
     @classmethod
     def validate_source_key(cls, value: str) -> str:
-        return _validate_key(value, "source_key")
+        return validate_key(value, "source_key")
 
     @field_validator("source_url")
     @classmethod
     def validate_source_url(cls, value: str) -> str:
-        url = _validate_url(value)
+        url = validate_url(value)
         if not url.startswith("https://"):
             raise ValueError("child source URL must use https")
         return url
@@ -282,7 +230,7 @@ class MediaRecord(ChildSourceRecord):
     @field_validator("url")
     @classmethod
     def require_https(cls, value: str) -> str:
-        url = _validate_url(value)
+        url = validate_url(value)
         if not url.startswith("https://"):
             raise ValueError("media URL must use https")
         return url
@@ -294,13 +242,13 @@ class VehicleRecord(ProvenancedRecord):
     make: str = Field(min_length=1, max_length=100)
     model: str = Field(min_length=1, max_length=120)
     model_year: int = Field(strict=True, ge=1980, le=2100)
-    market: str = Field(default="IT", min_length=2, max_length=8)
+    market: str = Field(default=SUPPORTED_MARKET, min_length=2, max_length=8)
     provenance_claims: list[ProvenanceClaim] = Field(default_factory=list)
 
     @field_validator("canonical_key", "model_family_key")
     @classmethod
     def validate_keys(cls, value: str, info) -> str:
-        return _validate_key(value, info.field_name)
+        return validate_key(value, info.field_name)
 
     @field_validator("market")
     @classmethod
@@ -313,8 +261,8 @@ class VariantRecord(ProvenancedRecord):
     vehicle_key: str = Field(min_length=1, max_length=200)
     trim: str = Field(min_length=1, max_length=200)
     is_default: bool = Field(default=False, strict=True)
-    body_style: CatalogBodyStyle
-    fuel_type: CatalogFuelType
+    body_style: BodyStyle
+    fuel_type: FuelType
     list_price_eur: float | None = Field(default=None, strict=True, ge=0)
     drivetrain: str | None = Field(default=None, max_length=80)
     transmission: str | None = Field(default=None, max_length=120)
@@ -372,7 +320,7 @@ class VariantRecord(ProvenancedRecord):
     @field_validator("variant_key", "vehicle_key")
     @classmethod
     def validate_keys(cls, value: str, info) -> str:
-        return _validate_key(value, info.field_name)
+        return validate_key(value, info.field_name)
 
 
 class ListingRecord(ProvenancedRecord):
@@ -381,7 +329,7 @@ class ListingRecord(ProvenancedRecord):
     title: str = Field(min_length=1, max_length=300)
     price_eur: float = Field(strict=True, ge=0)
     mileage: int | None = Field(default=None, strict=True, ge=0)
-    condition: Literal["new", "used", "certified"]
+    condition: OfferCondition
     location_region: str | None = Field(default=None, max_length=120)
     listed_at: date | None = None
     valid_until: datetime | None = None
@@ -391,7 +339,7 @@ class ListingRecord(ProvenancedRecord):
     @field_validator("variant_key")
     @classmethod
     def validate_variant_key(cls, value: str) -> str:
-        return _validate_key(value, "variant_key")
+        return validate_key(value, "variant_key")
 
     @field_validator("valid_until")
     @classmethod
@@ -1596,24 +1544,8 @@ def _json_default(value: Any) -> str:
     raise TypeError(f"Unsupported catalog value: {type(value).__name__}")
 
 
-def _validate_key(value: str, field_name: str) -> str:
-    if not KEY_PATTERN.fullmatch(value):
-        raise ValueError(
-            f"{field_name} must contain only lowercase letters, digits, '.', '_', or '-'"
-        )
-    return value
-
-
-def _validate_url(value: str) -> str:
-    normalized = value.strip()
-    parsed = urlparse(normalized)
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-        raise ValueError("URL must be an absolute http(s) URL")
-    return normalized
-
-
 def _validate_https_url(value: str) -> str:
-    normalized = _validate_url(value)
+    normalized = validate_url(value)
     if not normalized.startswith("https://"):
         raise ValueError("primary source URL must use https")
     return normalized

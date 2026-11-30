@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.ingestion.catalog import CatalogValidationError
+from app.catalog.contract import CatalogValidationError
 from app.ingestion.catalog_v2 import CatalogV2
 from app.ingestion.catalog_v2_writer import (
     SyntheticSourceError,

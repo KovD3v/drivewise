@@ -5,8 +5,9 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, get_args
 
+from app.catalog.contract import SUPPORTED_MARKET, BodyStyle, FuelType, OfferCondition
 from app.schemas.advisor import (
     AdvisorFactor,
     AdvisorMetricProvenance,
@@ -344,7 +345,7 @@ def _exclusion_reason(
     vehicle = candidate.get("vehicle") or {}
     spec = candidate.get("spec") or {}
 
-    if str(vehicle.get("market", "")).upper() != "IT":
+    if str(vehicle.get("market", "")).upper() != SUPPORTED_MARKET:
         return "non_it_market"
     basis_reason = (
         _list_price_reason(candidate, spec)
@@ -366,7 +367,7 @@ def _exclusion_reason(
         )
 
     condition = offer.get("condition")
-    if condition not in {"new", "used", "certified"}:
+    if condition not in get_args(OfferCondition):
         return "invalid_condition"
     grouped_condition = "new" if condition == "new" else "used"
     if request.condition != "any" and grouped_condition != request.condition:
@@ -394,9 +395,9 @@ def _exclusion_reason(
     fuel_type = spec.get("fuel_type")
     if not _nonblank(fuel_type):
         return "missing_fuel_type"
-    if fuel_type not in LIQUID_ENERGY_PRICES_EUR_PER_LITER and fuel_type != "electric":
+    if fuel_type not in get_args(FuelType):
         return "unsupported_fuel_type"
-    if body_style not in BODY_USE_MATRIX["city"]:
+    if body_style not in get_args(BodyStyle):
         return "unsupported_body_style"
     if _positive_number(spec.get("seats")) is None:
         return "missing_seats"

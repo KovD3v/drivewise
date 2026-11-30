@@ -80,7 +80,7 @@ della versione 2 il modulo sicurezza dell'Advisor risponde `insufficient_data`.
 ### L'elenco delle metriche è ripetuto
 
 La stessa lista compare in sei file: le migrazioni `0008`, `0010` e `0011`,
-`catalog_v2.py`, `docs/catalog-v2.schema.json` e
+`app/catalog/contract.py`, `docs/catalog-v2.schema.json` e
 `apps/web/src/api/schema.gen.ts`. Ogni migrazione che aggiunge una metrica riscrive
 per intero il vincolo del dominio `catalog_metric` e il controllo delle unità.
 

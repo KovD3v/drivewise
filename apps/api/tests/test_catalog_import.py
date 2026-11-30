@@ -8,8 +8,8 @@ import pytest
 from psycopg.rows import dict_row
 
 from app.db.migrations import run_migrations
+from app.catalog.contract import CatalogValidationError
 from app.ingestion.catalog import (
-    CatalogValidationError,
     ProvenanceClaim,
     compute_catalog_hash,
     import_catalog,

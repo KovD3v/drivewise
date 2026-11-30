@@ -11,7 +11,7 @@ from uuid import UUID, uuid4
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
-from app.ingestion.catalog import CatalogValidationError
+from app.catalog.contract import CatalogValidationError
 from app.ingestion.catalog_v2 import CatalogV2
 
 # Never follow a symlink, never block on a FIFO or device, never leak the fd.
@@ -174,7 +174,7 @@ def _insert_immutable(conn, table: str, values: dict) -> None:
         raise CatalogValidationError(f"Immutable {table} ID has different content.")
 
 
-# Plug-in hybrids get the Advisor's own fuel names. Only the petrol one is scored;
+# Plug-in hybrids get `FuelType` names. Only the petrol one is in it and scored;
 # a diesel plug-in keeps its fuel in the name and is counted as unsupported.
 _PLUG_IN_FUEL_TYPES = {
     "petrol": "plug_in_hybrid_petrol",
@@ -417,7 +417,6 @@ def publish_catalog_v2(
                 values,
                 adopt_legacy=adopt_legacy,
             )
-        # A filled body style must reach every published variant of its vehicle.
         unfilled = conn.execute(
             """SELECT 1 FROM vehicle_specs s JOIN vehicles v ON v.id = s.vehicle_id
                WHERE v.id = ANY(%s) AND s.catalog_version = 2
@@ -428,7 +427,6 @@ def publish_catalog_v2(
             raise CatalogValidationError(
                 "Include every published variant when filling a body style."
             )
-        # Adopting a vehicle requires an explicit mapping for all its existing variants.
         remaining = conn.execute(
             "SELECT 1 FROM vehicle_specs WHERE vehicle_id = ANY(%s) AND catalog_version = 1 LIMIT 1",
             (list(vehicles.values()),),

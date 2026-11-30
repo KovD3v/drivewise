@@ -1,9 +1,10 @@
-from typing import Annotated, Literal
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.api.dependencies import get_listings_repository
+from app.catalog.contract import OfferCondition
 from app.repositories.filters import ListingFilters
 from app.repositories.listings import ListingsRepository
 from app.schemas.listings import ListingWithVehicle
@@ -19,7 +20,7 @@ def list_listings(
     spec_id: UUID | None = Query(default=None),
     make: str | None = Query(default=None),
     model: str | None = Query(default=None),
-    condition: Literal["new", "used", "certified"] | None = Query(default=None),
+    condition: OfferCondition | None = Query(default=None),
     active_only: bool = Query(default=True),
     max_price_eur: float | None = Query(default=None, ge=0),
     max_mileage: int | None = Query(default=None, ge=0),

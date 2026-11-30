@@ -4,23 +4,26 @@ from datetime import date
 from decimal import Decimal
 import math
 import re
-from typing import Literal
 from urllib.parse import urlsplit, urlunsplit
 from uuid import UUID
 
 from pydantic import Field, model_serializer, model_validator
 
-from app.ingestion.catalog import SourceRecord
-from app.ingestion.catalog_v2 import (
-    ContractModel,
-    Key,
-    ListPriceTerms,
-    Market,
+from app.catalog.contract import (
     METRIC_UNITS,
+    SUPPORTED_MARKET,
+    ContractModel,
+    FactStatus,
+    Key,
+    Market,
     MeasurementContext,
     Metric,
-    Number,
+    SourceRecord,
     Text,
+)
+from app.ingestion.catalog_v2 import (
+    ListPriceTerms,
+    Number,
     VariantIdentity,
     VehicleIdentity,
 )
@@ -67,7 +70,7 @@ class CollectionTarget(ContractModel):
     model_family_key: Key
     make: Text
     model: Text
-    market: Market = "IT"
+    market: Market = SUPPORTED_MARKET
     sold_from: date = date(2010, 1, 1)
     instructions: str = Field(default="", max_length=2000)
     metrics: list[Metric] = Field(min_length=1)
@@ -132,7 +135,6 @@ class ObservationProposal(ContractModel):
     context: MeasurementContext
     evidence_excerpt: str = Field(min_length=1, max_length=4000)
     evidence_locator: Text
-    # Required exactly for list_price_eur; the same terms as SpecObservation.
     list_price: ListPriceTerms | None = None
 
     @model_serializer(mode="wrap")
@@ -232,7 +234,7 @@ class DecisionProposal(ContractModel):
     variant_key: Key
     metric: Metric
     context: MeasurementContext
-    status: Literal["verified", "unknown", "not_applicable", "conflicted"]
+    status: FactStatus
     selected_observation_id: UUID | None = None
     evidence_ids: list[UUID] = Field(default_factory=list)
     reason: Text

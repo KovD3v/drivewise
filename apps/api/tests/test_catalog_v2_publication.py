@@ -15,7 +15,7 @@ from psycopg.rows import dict_row
 
 from app.api.dependencies import get_advisor_repository, get_vehicles_repository
 from app.db.migrations import MIGRATIONS_PATH, run_migrations
-from app.ingestion.catalog import CatalogValidationError
+from app.catalog.contract import CatalogValidationError
 from app.ingestion.catalog_v2 import CatalogV2
 from app.ingestion.catalog_v2_writer import (
     publish_catalog_v2,

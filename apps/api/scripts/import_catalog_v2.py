@@ -12,7 +12,7 @@ from pydantic import ValidationError
 
 from app.core.config import PROJECT_ROOT, load_env_file
 from app.core.database_url import contains_placeholder_database_url
-from app.ingestion.catalog import CatalogValidationError
+from app.catalog.contract import CatalogValidationError
 from app.ingestion.catalog_v2 import load_catalog_v2
 from app.ingestion.catalog_v2_writer import (
     SyntheticSourceError,

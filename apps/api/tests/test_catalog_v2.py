@@ -10,8 +10,9 @@ import pytest
 from pydantic import ValidationError
 
 from app.db.migrations import MIGRATIONS_PATH, run_migrations
-from app.ingestion.catalog import CatalogValidationError, load_catalog
-from app.ingestion.catalog_v2 import CatalogV2, METRIC_UNITS, load_catalog_v2
+from app.catalog.contract import METRIC_UNITS, CatalogValidationError
+from app.ingestion.catalog import load_catalog
+from app.ingestion.catalog_v2 import CatalogV2, load_catalog_v2
 
 
 ROOT = Path(__file__).resolve().parents[3]

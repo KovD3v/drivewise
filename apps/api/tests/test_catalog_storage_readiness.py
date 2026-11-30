@@ -12,7 +12,7 @@ from uuid import UUID
 
 import pytest
 
-from app.ingestion.catalog import CatalogValidationError
+from app.catalog.contract import CatalogValidationError
 from app.ingestion.catalog_v2 import CatalogV2
 from app.ingestion.catalog_v2_writer import publish_catalog_v2, stage_catalog_v2
 from app.repositories.advisor import AdvisorRepository

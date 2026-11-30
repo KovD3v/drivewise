@@ -14,13 +14,13 @@ from psycopg.rows import dict_row
 from app.core.config import PROJECT_ROOT, load_env_file
 from app.core.database_url import contains_placeholder_database_url
 from app.repositories.advisor import AdvisorRepository
-from app.schemas.advisor import AdvisorBodyStyle, AdvisorFuelType
+from app.catalog.contract import BodyStyle, FuelType
 from app.services.advisor.pricing import price_basis, priced_terms
 
 
-# Advisor's own definitions, so a fuel or body style it adds is reported here too.
-BODY_STYLES = tuple(sorted(get_args(AdvisorBodyStyle)))
-FUEL_TYPES = tuple(sorted(get_args(AdvisorFuelType)))
+# The contract's definitions, so a fuel or body style added there is reported too.
+BODY_STYLES = tuple(sorted(get_args(BodyStyle)))
+FUEL_TYPES = tuple(sorted(get_args(FuelType)))
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:

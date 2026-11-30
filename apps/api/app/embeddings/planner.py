@@ -1,19 +1,14 @@
 from dataclasses import dataclass
 from math import ceil
+from typing import get_args
 from uuid import UUID
+
+from app.catalog.contract import DocumentType
 
 
 DEFAULT_EMBEDDING_BATCH_LIMIT = 20
 MAX_EMBEDDING_BATCH_LIMIT = 100
-DOCUMENT_TYPES = frozenset(
-    {
-        "vehicle_profile",
-        "listing_snapshot",
-        "review_excerpt",
-        "spec_sheet",
-        "seed_note",
-    }
-)
+DOCUMENT_TYPES = frozenset(get_args(DocumentType))
 DEFAULT_PREVIEW_CHARACTERS = 120
 
 

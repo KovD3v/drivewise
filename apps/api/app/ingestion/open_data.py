@@ -15,7 +15,8 @@ from pathlib import Path
 from urllib.parse import quote, urlencode, urlsplit
 from uuid import NAMESPACE_URL, uuid5
 
-from app.ingestion.catalog_v2 import METRIC_UNITS, CatalogV2, SourceSnapshot
+from app.catalog.contract import METRIC_UNITS, SUPPORTED_MARKET
+from app.ingestion.catalog_v2 import CatalogV2, SourceSnapshot
 
 VERSION = "open-data-v1"
 EEA_YEAR = 2024
@@ -228,7 +229,7 @@ def _eea_url(source: dict) -> str:
 
 def _eea_filter() -> list[dict]:
     return [
-        {"term": {"MS": "IT"}},
+        {"term": {"MS": SUPPORTED_MARKET}},
         {"term": {"year": EEA_YEAR}},
         {"term": {"Status": EEA_STATUS}},
     ]
@@ -1160,7 +1161,7 @@ class _Bundle:
         Different values across registrations of one version are an interval."""
         low, high = _number(low), _number(high)
         raw = _plain(low) if low == high else f"{_plain(low)}..{_plain(high)}"
-        context = {"market": "IT", **(context or {})}
+        context = {"market": SUPPORTED_MARKET, **(context or {})}
         observation_id = _uuid(
             "observation",
             variant_key,
@@ -1557,7 +1558,7 @@ def build_cars(
                 "phase_key": None,
                 "body_style": None,
                 "model_year": None,
-                "market": "IT",
+                "market": SUPPORTED_MARKET,
                 "evidence_snapshot_ids": [eea_snapshot],
             }
         )
@@ -1943,7 +1944,7 @@ def build_two_wheelers(
                 "phase_key": None,
                 "body_style": None,
                 "model_year": None,
-                "market": "IT",
+                "market": SUPPORTED_MARKET,
                 "evidence_snapshot_ids": [versions_snapshot],
             }
         )
@@ -2157,7 +2158,7 @@ def gap_register(
         "version": VERSION,
         "data_retrieved_at": max(e["retrieved_at"] for e in run.manifest.values()),
         "scope": {
-            "market": "IT",
+            "market": SUPPORTED_MARKET,
             "eea_year": EEA_YEAR,
             "car_families": len(cars["families"]),
             "car_variants": sum(len(f["variants"]) for f in cars["families"]),

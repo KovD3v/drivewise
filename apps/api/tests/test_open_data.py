@@ -12,7 +12,7 @@ import pytest
 from test_catalog_v2_publication import conn, publish  # noqa: F401
 
 from app.ingestion import open_data
-from app.ingestion.catalog import CatalogValidationError
+from app.catalog.contract import CatalogValidationError
 from app.ingestion.catalog_v2 import CatalogV2
 from app.ingestion.catalog_v2_writer import (
     publish_catalog_v2,
