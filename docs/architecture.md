@@ -63,10 +63,11 @@ POST /advisor/recommendations
 
 `ENABLE_INTERNAL_ROUTES` defaults to on when `APP_ENV` is `local` or `test` and
 to off in every other environment; an explicit `true` or `false` overrides the
-default. When it is off, the listings, documents and search routers are not
-mounted, the docs and OpenAPI URLs are disabled, and `POST /vehicles/resolve`
-and `POST /advisor/recommendations` return `404` through the
-`require_internal_routes` dependency. `bun run gen:api-types` imports the app
+default. When it is off, the docs and OpenAPI URLs are disabled and every
+internal route returns `404` through the `require_internal_routes` dependency,
+which runs before request validation and before a database connection is taken.
+The listings, documents and search routers carry it on the router; resolve and
+recommendations carry it on the route. `bun run gen:api-types` imports the app
 with the default `APP_ENV=local`, so the generated web types still include the
 internal routes.
 

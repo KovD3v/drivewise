@@ -17,8 +17,8 @@ from app.ingestion.catalog_v2 import CatalogV2
 from app.ingestion.catalog_v2_writer import (
     publish_catalog_v2,
     stage_catalog_v2,
-    verify_artifacts,
 )
+from app.ingestion.files import verify_artifacts
 
 NAMES = {
     "families": [

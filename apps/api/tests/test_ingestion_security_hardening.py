@@ -17,8 +17,8 @@ from app.ingestion.catalog_v2_writer import (
     publish_catalog_v2,
     stage_catalog_v2,
     synthetic_ranking_snapshots,
-    verify_artifacts,
 )
+from app.ingestion.files import verify_artifacts
 from tests.test_catalog_v2_publication import bundle, conn, publish  # noqa: F401
 
 ROOT = Path(__file__).resolve().parents[3]

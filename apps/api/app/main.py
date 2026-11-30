@@ -144,10 +144,9 @@ def create_app(settings: Settings) -> FastAPI:
     application.include_router(vehicles.router)
     application.include_router(advisor.router)
     application.include_router(guided_decisions.router)
-    if internal:
-        application.include_router(listings.router)
-        application.include_router(documents.router)
-        application.include_router(search.router)
+    application.include_router(listings.router)
+    application.include_router(documents.router)
+    application.include_router(search.router)
 
     application.add_api_route("/health", health, methods=["GET"])
     application.add_api_route(

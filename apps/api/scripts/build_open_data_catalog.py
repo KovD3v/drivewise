@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import os
 import sys
 import time
 import urllib.error
@@ -14,6 +13,7 @@ from pydantic import ValidationError
 
 from app.core.config import PROJECT_ROOT
 from app.ingestion import open_data
+from app.ingestion.files import write_atomic
 
 DATA = PROJECT_ROOT / "data" / "open-data"
 USER_AGENT = "open-data-catalog-builder/1 (python-urllib)"
@@ -91,17 +91,6 @@ def http_get(url: str, *, attempts: int = 4, pause: float = 1.0) -> bytes:
             raise failure
         time.sleep(2**attempt)
     raise AssertionError("unreachable")
-
-
-def _write(path: Path, text: str) -> None:
-    """Replace the file whole: readers see the old file or the new one, never half."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    try:
-        temporary.write_text(text)
-        os.replace(temporary, path)
-    finally:
-        temporary.unlink(missing_ok=True)
 
 
 def _previous_bundles(previous: Path, artifact_root: Path) -> dict:
@@ -221,7 +210,7 @@ def main(argv=None) -> int:
             texts[directory / "open-data-gaps.json"] = _json(register)
             texts[directory / "open-data-gaps.md"] = markdown
         for path, text in texts.items():
-            _write(path, text)
+            write_atomic(path, text.encode())
         for name, bundle in ((CARS, cars), (TWO_WHEELERS, bikes)):
             if bundle is None:
                 # A bundle from an earlier build of this folder no longer matches it.

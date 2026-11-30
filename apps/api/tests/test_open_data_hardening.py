@@ -200,14 +200,14 @@ def test_an_artifact_stored_without_its_manifest_entry_reads_as_missing(
     request = open_data.Request("rdw/x.json", "https://opendata.rdw.nl/x")
     stored.store(request, b"[1]", NOW)
     manifest = stored.manifest_path.read_text()
-    real = open_data._replace
+    real = open_data.write_atomic
 
     def crash_on_manifest(path, data):
         if path == stored.manifest_path:
             raise OSError("power cut")
         real(path, data)
 
-    monkeypatch.setattr(open_data, "_replace", crash_on_manifest)
+    monkeypatch.setattr(open_data, "write_atomic", crash_on_manifest)
     second = open_data.Request("rdw/y.json", "https://opendata.rdw.nl/y")
     with pytest.raises(OSError):
         stored.store(second, b"[2]", NOW)

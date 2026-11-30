@@ -3,14 +3,18 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from app.api.dependencies import get_listings_repository
+from app.api.dependencies import get_listings_repository, require_internal_routes
 from app.catalog.contract import OfferCondition
 from app.repositories.filters import ListingFilters
 from app.repositories.listings import ListingsRepository
 from app.schemas.listings import ListingWithVehicle
 
 
-router = APIRouter(prefix="/listings", tags=["listings"])
+router = APIRouter(
+    prefix="/listings",
+    tags=["listings"],
+    dependencies=[Depends(require_internal_routes)],
+)
 
 
 @router.get("", response_model=list[ListingWithVehicle])

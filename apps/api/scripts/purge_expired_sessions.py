@@ -14,17 +14,15 @@ owner column: every session is anonymous.
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import psycopg
-from psycopg.rows import dict_row
 
-from app.core.config import PROJECT_ROOT, load_env_file
-from app.core.database_url import contains_placeholder_database_url
+from app.core.config import PROJECT_ROOT
+from app.core.database_url import connect, script_database_url
 
 
 DEFAULT_RETENTION_DAYS = 30
@@ -126,25 +124,18 @@ def main(
     now: datetime | None = None,
 ) -> int:
     args = parse_args(argv)
-    load_env_file(env_path)
-    database_url = os.getenv("DATABASE_URL", "").strip()
-    if not database_url:
-        print(
-            "DATABASE_URL is not set. The retention purge requires a configured "
-            "PostgreSQL database.",
-            file=sys.stderr,
-        )
-        return 1
-    if contains_placeholder_database_url(database_url):
-        print(
-            "DATABASE_URL still contains placeholders. Replace them before "
-            "running the retention purge.",
-            file=sys.stderr,
-        )
+    database_url = script_database_url(
+        env_path,
+        missing="DATABASE_URL is not set. The retention purge requires a "
+        "configured PostgreSQL database.",
+        placeholder="DATABASE_URL still contains placeholders. Replace them before "
+        "running the retention purge.",
+    )
+    if database_url is None:
         return 1
 
     try:
-        with psycopg.connect(database_url, row_factory=dict_row) as conn:
+        with connect(database_url) as conn:
             if not args.execute:
                 conn.execute("SET TRANSACTION READ ONLY")
             report = purge_expired_sessions(

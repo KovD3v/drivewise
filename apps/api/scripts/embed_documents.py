@@ -1,13 +1,11 @@
 import argparse
-import os
 import sys
 from pathlib import Path
 
 import psycopg
-from psycopg.rows import dict_row
 
-from app.core.config import PROJECT_ROOT, load_env_file
-from app.core.database_url import contains_placeholder_database_url
+from app.core.config import PROJECT_ROOT
+from app.core.database_url import connect, script_database_url
 from app.embeddings.pipeline import (
     EmbeddingExecutionResult,
     embed_document_batch,
@@ -41,26 +39,17 @@ def main(argv: list[str] | None = None, env_path: Path = PROJECT_ROOT / ".env") 
         print(str(error), file=sys.stderr)
         return 1
 
-    load_env_file(env_path, allowed_keys=DATABASE_ENV_KEYS)
-    database_url = os.getenv("DATABASE_URL", "").strip()
-    if not database_url:
-        print(
-            "DATABASE_URL is not set. Create .env from .env.example and set "
-            "DATABASE_URL, or export DATABASE_URL in your shell.",
-            file=sys.stderr,
-        )
-        return 1
-
-    if contains_placeholder_database_url(database_url):
-        print(
-            "DATABASE_URL still contains placeholders. Replace .env values with "
-            "your Neon connection string before embedding documents.",
-            file=sys.stderr,
-        )
+    database_url = script_database_url(
+        env_path,
+        placeholder="DATABASE_URL still contains placeholders. Replace .env values "
+        "with your Neon connection string before embedding documents.",
+        allowed_keys=DATABASE_ENV_KEYS,
+    )
+    if database_url is None:
         return 1
 
     try:
-        with psycopg.connect(database_url, row_factory=dict_row) as conn:
+        with connect(database_url) as conn:
             result = embed_document_batch(
                 conn,
                 provider=provider,

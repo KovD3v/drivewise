@@ -31,9 +31,8 @@ class Settings:
     # Path prefix the API is served under when it shares a domain with the
     # frontend (for example "/api"). Requests without the prefix still match.
     api_root_path: str = ""
-    # Docs, OpenAPI and the listings/documents/search/resolve/recommendations
-    # routes. Off by default outside local and test; ENABLE_INTERNAL_ROUTES
-    # overrides it either way.
+    # Docs, OpenAPI and every route behind require_internal_routes. Off by
+    # default outside local and test; ENABLE_INTERNAL_ROUTES overrides it.
     enable_internal_routes: bool = True
 
 

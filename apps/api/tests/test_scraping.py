@@ -16,7 +16,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.ingestion.catalog_v2 import CatalogV2
-from app.ingestion.catalog_v2_writer import verify_artifacts
+from app.ingestion.files import verify_artifacts
 from app.ingestion.scraping import Collector, RunPaused, digest, proposal_observation
 from app.ingestion.scraping_contract import (
     CONVERSIONS,

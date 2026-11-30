@@ -6,7 +6,6 @@ import json
 import math
 import os
 import re
-import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import NAMESPACE_URL, uuid4, uuid5
@@ -19,7 +18,7 @@ from app.ingestion.catalog_v2 import (
     SourceSnapshot,
     SpecObservation,
 )
-from app.ingestion.catalog_v2_writer import verify_artifacts
+from app.ingestion.files import read_artifact, verify_artifacts, write_atomic
 from app.ingestion.scraping_contract import (
     Browse,
     Discover,
@@ -117,23 +116,7 @@ def digest(value) -> str:
 
 
 def write_json(path: Path, value) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    # An exclusively created temporary file: a planted .tmp symlink is never followed.
-    with tempfile.NamedTemporaryFile(
-        dir=path.parent, prefix=f".{path.name}.", suffix=".tmp", delete=False
-    ) as temporary:
-        try:
-            temporary.write(encoded(value))
-            temporary.flush()
-            os.fsync(temporary.fileno())
-        except BaseException:
-            os.unlink(temporary.name)
-            raise
-    try:
-        os.replace(temporary.name, path)
-    except BaseException:
-        os.unlink(temporary.name)
-        raise
+    write_atomic(path, encoded(value))
 
 
 # A whole value or range: never part of a longer number or of a range.
@@ -606,12 +589,7 @@ class Collector:
 
     def capture_data(self, snapshot: dict) -> dict:
         parsed = SourceSnapshot.model_validate(snapshot)
-        path = (self.root / parsed.artifact_path).resolve(strict=True)
-        if not path.is_relative_to(self.root.resolve()):
-            raise ValueError("artifact escaped run directory")
-        raw = path.read_bytes()
-        if hashlib.sha256(raw).hexdigest() != parsed.content_sha256:
-            raise ValueError("capture hash mismatch")
+        raw = read_artifact(self.root, parsed)
         return self.browser.capture_data(json.loads(raw), str(parsed.url))
 
     def capture_text(self, snapshot: dict) -> str:

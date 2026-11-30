@@ -1,10 +1,11 @@
-import re
 from datetime import datetime
 from typing import Any
 
+from app.embeddings.providers import DEFAULT_FAKE_EMBEDDING_MODEL, FakeEmbeddingProvider
+from app.repositories.documents import DocumentsRepository
+from app.schemas.search import DocumentSearchRequest
 
-SEARCH_MODE_TEXT_ONLY = "text_only"
-SEARCH_MODE_VECTOR_FAKE = "vector_fake"
+
 TITLE_EXACT_WEIGHT = 8.0
 CONTENT_EXACT_WEIGHT = 4.0
 TITLE_TOKEN_WEIGHT = 2.0
@@ -12,23 +13,43 @@ CONTENT_TOKEN_WEIGHT = 1.0
 MAX_RECENCY_BOOST = 0.25
 SINGLE_DOCUMENT_RECENCY_BOOST = 0.05
 SNIPPET_CHARACTERS = 180
-TOKEN_PATTERN = re.compile(r"[a-zA-Z0-9]+")
-MAX_QUERY_TOKENS = 16
+# Text candidates are fetched beyond the page size because the score reorders them.
+TEXT_CANDIDATE_FACTOR = 5
+MAX_TEXT_CANDIDATES = 250
+
+
+def search_documents(
+    request: DocumentSearchRequest, repository: DocumentsRepository
+) -> dict[str, Any]:
+    if request.mode == "vector_fake":
+        query_embedding = FakeEmbeddingProvider().embed_texts(
+            [request.query],
+            DEFAULT_FAKE_EMBEDDING_MODEL,
+        )[0]
+        candidates = repository.search_document_vector_candidates(
+            query_embedding=query_embedding,
+            document_type=request.document_type,
+            limit=request.limit,
+        )
+        return search_documents_vector_fake(request, candidates)
+
+    candidates = repository.search_document_candidates(
+        query=request.query,
+        tokens=request.tokens,
+        document_type=request.document_type,
+        limit=min(request.limit * TEXT_CANDIDATE_FACTOR, MAX_TEXT_CANDIDATES),
+    )
+    return search_documents_text_only(request, candidates)
 
 
 def search_documents_text_only(
-    *,
-    query: str,
-    candidates: list[dict[str, Any]],
-    include_content: bool,
-    limit: int,
+    request: DocumentSearchRequest, candidates: list[dict[str, Any]]
 ) -> dict[str, Any]:
-    normalized_query = normalize_search_query(query)
-    tokens = tokenize_search_query(normalized_query)
+    tokens = request.tokens
     scored_candidates = []
 
     for candidate in candidates:
-        base_score = score_document_candidate(candidate, normalized_query, tokens)
+        base_score = score_document_candidate(candidate, request.query, tokens)
         if base_score <= 0:
             continue
         scored_candidates.append((candidate, base_score))
@@ -40,9 +61,9 @@ def search_documents_text_only(
         _build_item(
             candidate,
             score=base_score + _recency_boost(candidate, recency_bounds),
-            query=normalized_query,
+            query=request.query,
             tokens=tokens,
-            include_content=include_content,
+            include_content=request.include_content,
         )
         for candidate, base_score in scored_candidates
     ]
@@ -55,55 +76,31 @@ def search_documents_text_only(
     )
 
     return {
-        "query": normalized_query,
-        "mode": SEARCH_MODE_TEXT_ONLY,
-        "items": items[:limit],
+        "query": request.query,
+        "mode": request.mode,
+        "items": items[: request.limit],
     }
 
 
 def search_documents_vector_fake(
-    *,
-    query: str,
-    candidates: list[dict[str, Any]],
-    include_content: bool,
-    limit: int,
+    request: DocumentSearchRequest, candidates: list[dict[str, Any]]
 ) -> dict[str, Any]:
-    normalized_query = normalize_search_query(query)
-    tokens = tokenize_search_query(normalized_query)
     items = [
         _build_item(
             candidate,
             score=float(candidate["score"]),
-            query=normalized_query,
-            tokens=tokens,
-            include_content=include_content,
+            query=request.query,
+            tokens=request.tokens,
+            include_content=request.include_content,
         )
         for candidate in candidates
     ]
 
     return {
-        "query": normalized_query,
-        "mode": SEARCH_MODE_VECTOR_FAKE,
-        "items": items[:limit],
+        "query": request.query,
+        "mode": request.mode,
+        "items": items[: request.limit],
     }
-
-
-def normalize_search_query(query: str) -> str:
-    return " ".join(query.strip().split())
-
-
-def tokenize_search_query(query: str) -> tuple[str, ...]:
-    tokens = []
-    seen = set()
-    for match in TOKEN_PATTERN.finditer(query.lower()):
-        token = match.group(0)
-        if token in seen:
-            continue
-        seen.add(token)
-        tokens.append(token)
-        if len(tokens) == MAX_QUERY_TOKENS:
-            break
-    return tuple(tokens)
 
 
 def score_document_candidate(

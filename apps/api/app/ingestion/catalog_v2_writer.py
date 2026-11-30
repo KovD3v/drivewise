@@ -2,9 +2,7 @@
 
 import hashlib
 import json
-import os
-import stat
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
@@ -13,55 +11,7 @@ from psycopg.types.json import Jsonb
 
 from app.catalog.contract import CatalogValidationError
 from app.ingestion.catalog_v2 import CatalogV2
-
-# Never follow a symlink, never block on a FIFO or device, never leak the fd.
-_OPEN_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0)
-
-
-def _open_beneath(root_fd: int, relative: str) -> int:
-    """Open a regular file below root_fd, walking each component without symlinks.
-
-    O_NOFOLLOW guards only the last component, so every directory is opened
-    relative to its parent's descriptor: a swapped-in symlink fails closed.
-    """
-    parts = PurePosixPath(relative).parts
-    if not parts or any(part in {"", ".", ".."} for part in parts):
-        raise ValueError("unsafe artifact path")
-    current = root_fd
-    try:
-        for part in parts[:-1]:
-            child = os.open(part, _OPEN_FLAGS | os.O_DIRECTORY, dir_fd=current)
-            if current != root_fd:
-                os.close(current)
-            current = child
-        fd = os.open(parts[-1], _OPEN_FLAGS, dir_fd=current)
-    finally:
-        if current != root_fd:
-            os.close(current)
-    if not stat.S_ISREG(os.fstat(fd).st_mode):
-        os.close(fd)
-        raise ValueError("artifact is not a regular file")
-    return fd
-
-
-def verify_artifacts(payload: CatalogV2, artifact_root: Path) -> None:
-    root = artifact_root.resolve(strict=True)
-    root_fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_CLOEXEC", 0))
-    try:
-        for snapshot in payload.snapshots:
-            try:
-                fd = _open_beneath(root_fd, snapshot.artifact_path)
-                with os.fdopen(fd, "rb") as stream:
-                    digest = hashlib.file_digest(stream, "sha256").hexdigest()
-                if digest != snapshot.content_sha256:
-                    raise ValueError
-            except (OSError, ValueError) as error:
-                raise CatalogValidationError(
-                    f"Missing, unsafe or hash-mismatched artifact for snapshot {snapshot.id}."
-                ) from error
-    finally:
-        os.close(root_fd)
-
+from app.ingestion.files import verify_artifacts
 
 # Reserved names (RFC 2606, RFC 6761) never host real evidence.
 _RESERVED_SUFFIXES = (".test", ".example", ".invalid", ".localhost")

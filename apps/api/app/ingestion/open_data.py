@@ -4,7 +4,6 @@ deterministic, so the same run directory always yields the same bundle."""
 
 import hashlib
 import json
-import os
 import re
 import unicodedata
 from collections.abc import Callable, Iterator
@@ -17,6 +16,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from app.catalog.contract import METRIC_UNITS, SUPPORTED_MARKET
 from app.ingestion.catalog_v2 import CatalogV2, SourceSnapshot
+from app.ingestion.files import write_atomic
 
 VERSION = "open-data-v1"
 EEA_YEAR = 2024
@@ -704,8 +704,7 @@ class Run:
                 f"{request.artifact_path} is evidence of a bundle in {self.root}; "
                 "fetch into a new run folder."
             )
-        path.parent.mkdir(parents=True, exist_ok=True)
-        _replace(path, data)
+        write_atomic(path, data)
         self.manifest[request.artifact_path] = {
             "url": request.url,
             "retrieved_at": retrieved_at.astimezone(UTC).isoformat(timespec="seconds"),
@@ -713,27 +712,11 @@ class Run:
         }
         # The artifact lands first: a crash in between leaves it unrecorded, so the
         # next fetch stores it again instead of trusting a half-written file.
-        _replace(
+        write_atomic(
             self.manifest_path,
             (json.dumps(self.manifest, indent=1, sort_keys=True) + "\n").encode(),
         )
         self._verified.add((request.artifact_path, sha256))
-
-
-def _replace(path: Path, data: bytes) -> None:
-    """Write a file whole or not at all: a temporary sibling, then an atomic rename.
-
-    The temporary name never ends in .json, so no bundle glob can read it."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    try:
-        with open(temporary, "wb") as handle:
-            handle.write(data)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, path)
-    finally:
-        temporary.unlink(missing_ok=True)
 
 
 def resolve_families(
