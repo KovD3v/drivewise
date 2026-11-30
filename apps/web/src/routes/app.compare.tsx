@@ -5,6 +5,7 @@ import { PriceLine } from "@/components/vehicle/PriceLine";
 import { ListPricePanel, SourceCredits } from "@/components/vehicle/source-facts";
 import { categoryLabel } from "@/lib/category-labels";
 import { compareRows } from "@/lib/compare-rows";
+import { searchString, vehicleLink } from "@/lib/decision-search";
 import { vehicleName, vehicleTypeLabels } from "@/lib/vehicle-format";
 import { fromApiVehicle, getVehicleDetail, getVehiclesByType, type Vehicle } from "@/services/vehicleService";
 import { isUuid } from "@/lib/uuid";
@@ -29,10 +30,10 @@ async function loadCompared(id: string, specId: string | undefined): Promise<Com
 
 export const Route = createFileRoute("/app/compare")({
   validateSearch: (search: Record<string, unknown>): CompareSearch => ({
-    vehicle: typeof search["vehicle"] === "string" ? search["vehicle"] : undefined,
-    spec: typeof search["spec"] === "string" ? search["spec"] : undefined,
-    with: typeof search["with"] === "string" ? search["with"] : undefined,
-    withSpec: typeof search["withSpec"] === "string" ? search["withSpec"] : undefined,
+    vehicle: searchString(search["vehicle"]),
+    spec: searchString(search["spec"]),
+    with: searchString(search["with"]),
+    withSpec: searchString(search["withSpec"]),
   }),
   loaderDeps: ({ search }) => ({ vehicle: search.vehicle, spec: search.spec, with: search.with, withSpec: search.withSpec }),
   loader: async ({ deps }) => {
@@ -147,7 +148,7 @@ function CompareColumn({ vehicle: v, specId }: { vehicle: Vehicle; specId: strin
       <Card>
         <p className="text-[0.7rem] tracking-[0.2em] text-muted-foreground uppercase">{categoryLabel(v.category)}</p>
         <h2 className="font-heading mt-2 text-[1.35rem] font-bold tracking-[-0.02em]">
-          <Link to="/app/vehicle/$id" params={{ id: v.id }} search={{ spec: specId }} className="underline-offset-4 hover:underline">
+          <Link {...vehicleLink(v.id, { spec: specId })} className="underline-offset-4 hover:underline">
             {vehicleName(v)}
           </Link>
         </h2>

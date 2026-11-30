@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CONTACT_SOURCE_KEY, safeContactSource } from "@/lib/contact-intelligence";
 import { loadState } from "@/lib/decision-state";
+import { vehicleIdFromPath } from "@/lib/decision-search";
 import { listSavedAnalyses } from "@/lib/saved-analyses";
 import { getVehicleById } from "@/services/vehicleService";
 import { vehicleTypeLabels } from "@/lib/vehicle-format";
@@ -22,9 +23,10 @@ export function useContactContext(from: string, analysisId: string) {
     setContext({ source, analysis: null, technical });
     void (async () => {
       let analysis: AnalysisAttachment | null = null;
-      if (analysisId || source.startsWith("/app/vehicle/")) {
+      const vehicleId = vehicleIdFromPath(source);
+      if (analysisId || vehicleId !== undefined) {
         const saved = await listSavedAnalyses();
-        const row = analysisId ? saved.find((item) => item.id === analysisId) : saved.find((item) => item.vehicleId === source.split("/")[3]);
+        const row = analysisId ? saved.find((item) => item.id === analysisId) : saved.find((item) => item.vehicleId === vehicleId);
         if (row) analysis = { vehicleId: row.vehicleId, vehicleName: `${row.brand} ${row.model}`, score: row.score, confidence: row.confidence };
       } else if (source === "/app/start" || source === "/app/report") {
         const state = loadState();

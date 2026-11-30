@@ -3,6 +3,7 @@ import { Header } from "@/components/landing/Header";
 import { Footer } from "@/components/landing/Footer";
 import { ContactForm } from "@/components/legal/ContactForm";
 import { safeContactSource } from "@/lib/contact-intelligence";
+import { isUuid } from "@/lib/uuid";
 
 const title = "Contatti | DriveWise";
 const description =
@@ -11,7 +12,7 @@ const description =
 export const Route = createFileRoute("/contact")({
   validateSearch: (search: Record<string, unknown>): { from?: string; analysis?: string } => {
     const from = safeContactSource(search['from']);
-    const analysis = typeof search['analysis'] === "string" && /^[0-9a-f-]{36}$/i.test(search['analysis']) ? search['analysis'] : "";
+    const analysis = isUuid(search['analysis']) ? search['analysis'] : "";
     return { ...(from ? { from } : {}), ...(analysis ? { analysis } : {}) };
   },
   head: () => ({

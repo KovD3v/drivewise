@@ -6,6 +6,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { createGuidedDecision, addGuidedDecisionTurn, fetchGuidedDecision, isApiErrorCode, type BodyStyle, type ConditionPreference, type FuelType, type GuidedDecisionResponse, type Parking, type PrimaryUse, type Priority } from '@/api/drivewise';
 import { guidedConfidence, guidedProfile, guidedRanking, toPreview } from '@/lib/decision-engine';
 import { clearState, saveState } from '@/lib/decision-state';
+import { reportLink } from '@/lib/decision-search';
 import { vehicleTypeLabels } from '@/lib/vehicle-format';
 import { AppHeader } from './AppHeader';
 import { DecisionBar } from './DecisionBar';
@@ -158,7 +159,7 @@ export function GuidedCarFlow({ initialQuery }: { initialQuery: string }) {
             </div>}
             {error && <div role="alert" className="rounded-2xl border border-destructive/30 bg-card p-5"><p>{error}</p>{retryable && <button disabled={busy} onClick={() => void submit(retryable.message)} className="mt-3 underline">Riprova</button>}</div>}
             {response?.previewRanking.status === 'insufficient_inventory' && <p role="status" className="text-sm text-muted-foreground">Nessuna offerta verificata corrisponde al profilo. Puoi modificare budget o utilizzo.</p>}
-            {ranking.length > 0 && <button disabled={busy} onClick={() => { if (response) { persist(response); void navigate({ to: '/app/report', search: { s: response.decisionId } }); } }} className="h-12 rounded-full bg-primary px-7 text-[0.95rem] font-medium text-primary-foreground">Mostrami il Decision Report</button>}
+            {ranking.length > 0 && <button disabled={busy} onClick={() => { if (response) { persist(response); void navigate(reportLink(response.decisionId)); } }} className="h-12 rounded-full bg-primary px-7 text-[0.95rem] font-medium text-primary-foreground">Mostrami il Decision Report</button>}
             {response && !capped && <DecisionBar placeholder="Aggiungi o correggi un'esigenza" disabled={busy} onSubmit={v => void submit(v)} />}
           </div>
         </div>

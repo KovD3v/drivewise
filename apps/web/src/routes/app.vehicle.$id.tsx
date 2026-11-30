@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Check, ChevronDown, Minus } from "lucide-react";
@@ -10,10 +10,9 @@ import { DynamicSections } from "@/components/vehicle/DynamicSections";
 import { GarageFit } from "@/components/vehicle/GarageFit";
 import { AppHeader } from "@/components/app/AppHeader";
 import { contextualSuggestions, datasetAnswer } from "@/lib/vehicle-ask";
-import { loadDecisionReport, loadGuidedDecisionReport, type RankingGroup, type ScoredVehicle } from "@/lib/decision-engine";
-import type { GarageCompatibility, VehicleCondition } from "@/api/drivewise";
-import type { DecisionProfile } from "@/lib/decision-profile";
-import { loadState } from "@/lib/decision-state";
+import { EMPTY_DECISION_REPORT } from "@/lib/decision-engine";
+import { validateVehicleSearch, vehicleLink } from "@/lib/decision-search";
+import { useDecisionReport } from "@/lib/use-decision-report";
 import { buildReportSections } from "@/lib/report-sections";
 import { factLabels, fuelLabel, mm2cm, vehicleName, vehicleTypeLabels } from "@/lib/vehicle-format";
 import { fromApiVehicle, getVehicleDetail, type Vehicle } from "@/services/vehicleService";
@@ -22,18 +21,8 @@ import { ListPricePanel, SourceCredits } from "@/components/vehicle/source-facts
 import { PriceLine } from "@/components/vehicle/PriceLine";
 import { isUuid } from "@/lib/uuid";
 
-/**
- * `spec` names the version to show; `s` the guided decision that scored it; `condition` the
- * Advisor group (new or used) the link came from, when the decision ranks both.
- */
-type VehicleSearch = { spec?: string; s?: string; condition?: VehicleCondition };
-
 export const Route = createFileRoute("/app/vehicle/$id")({
-  validateSearch: (search: Record<string, unknown>): VehicleSearch => ({
-    spec: typeof search["spec"] === "string" ? search["spec"] : undefined,
-    s: typeof search["s"] === "string" ? search["s"] : undefined,
-    condition: search["condition"] === "new" || search["condition"] === "used" ? search["condition"] : undefined,
-  }),
+  validateSearch: validateVehicleSearch,
   loader: async ({ params }) => {
     // A malformed id can never name a vehicle: answer 404 instead of letting the API reject it as an error.
     if (!isUuid(params.id)) throw notFound();
@@ -132,33 +121,11 @@ function VehiclePage() {
   const { vehicle: loaded, detail } = Route.useLoaderData();
   const reduce = useReducedMotion();
   const { spec, s: decisionId, condition } = Route.useSearch();
-  const [profile, setProfile] = useState<DecisionProfile | null>(null);
-  const [ranked, setRanked] = useState<ScoredVehicle[]>([]);
-  const [groups, setGroups] = useState<RankingGroup[]>([]);
-  const [garageChecks, setGarageChecks] = useState<GarageCompatibility[]>([]);
-
-  useEffect(() => {
-    let alive = true;
-    setProfile(null);
-    setRanked([]);
-    setGroups([]);
-    setGarageChecks([]);
-    if (decisionId && loaded.vehicle_type === "car") {
-      // The link names the decision: read it from the API, so the score shows in any browser.
-      void loadGuidedDecisionReport(decisionId)
-        .then((report) => { if (alive) { setProfile(report.profile); setRanked(report.ranking); setGroups(report.groups); setGarageChecks(report.garageCompatibility); } })
-        .catch(() => { /* no score without the decision; the catalogue facts still show */ });
-    } else {
-      const state = loadState();
-      if (state?.profile.vehicleType === loaded.vehicle_type) {
-        setProfile(state.profile);
-        void loadDecisionReport(state.profile)
-          .then((report) => { if (alive) { setRanked(report.ranking); setGroups(report.groups); setGarageChecks(report.garageCompatibility); } })
-          .catch(() => { if (alive) setRanked([]); });
-      }
-    }
-    return () => { alive = false; };
-  }, [decisionId, loaded.vehicle_type]);
+  // Guided decisions only score cars. Without the decision (none named, none saved for this type,
+  // or the API failed) the page still shows the catalogue facts, just without a score.
+  const decision = useDecisionReport(loaded.vehicle_type === "car" ? decisionId : undefined, loaded.vehicle_type);
+  const { profile } = decision;
+  const { ranking: ranked, groups, garageCompatibility: garageChecks } = decision.status === "ready" ? decision.report : EMPTY_DECISION_REPORT;
 
   // The condition and version the link names first: the same car can rank new and used, or as another version.
   const candidates = groups.find(group => group.condition === condition)?.items ?? ranked;
@@ -281,9 +248,7 @@ function VehiclePage() {
             <p className="relative mt-10 border-t border-border/70 pt-8 text-sm text-muted-foreground">
               Il punteggio della tua Scelta Guidata riguarda un'altra versione di questo veicolo.{" "}
               <Link
-                to="/app/vehicle/$id"
-                params={{ id: v.id }}
-                search={{ spec: rankedHere.specId, s: decisionId ?? profile?.decisionId, condition }}
+                {...vehicleLink(v.id, { spec: rankedHere.specId, s: decisionId ?? profile?.decisionId, condition })}
                 className="text-foreground underline underline-offset-4"
               >
                 Vedi la versione valutata
@@ -347,9 +312,7 @@ function VehiclePage() {
               {alternatives.map((a) => (
                 <li key={a.vehicle.id}>
                   <Link
-                    to="/app/vehicle/$id"
-                    params={{ id: a.vehicle.id }}
-                    search={{ spec: a.specId, s: decisionId ?? profile?.decisionId }}
+                    {...vehicleLink(a.vehicle.id, { spec: a.specId, s: decisionId ?? profile?.decisionId })}
                     className="block h-full rounded-2xl border border-border/70 bg-card p-4 transition-colors hover:border-primary/40"
                   >
                     <p className="truncate text-[0.9rem] font-medium">{vehicleName(a.vehicle)}</p>

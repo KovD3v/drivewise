@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion, useReducedMotion } from "framer-motion";
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, Minus } from "lucide-react";
@@ -10,10 +10,12 @@ import { VSection } from "@/components/vehicle/primitives";
 import { PriceLine } from "@/components/vehicle/PriceLine";
 import { ListPricePanel, SourceCredits } from "@/components/vehicle/source-facts";
 import type { VehicleCondition } from "@/api/drivewise";
-import { loadDecisionReport, loadGuidedDecisionReport, topRankingGroup, type RankingGroup, type ScoredVehicle } from "@/lib/decision-engine";
+import { topRankingGroup, type RankingGroup, type ScoredVehicle } from "@/lib/decision-engine";
 import { primaryUseLabels, priorityLabels, type DecisionProfile } from "@/lib/decision-profile";
 import { vehicleTypeLabels } from "@/lib/vehicle-format";
-import { clearState, loadState } from "@/lib/decision-state";
+import { clearState } from "@/lib/decision-state";
+import { validateDecisionSearch, vehicleLink } from "@/lib/decision-search";
+import { useDecisionReport } from "@/lib/use-decision-report";
 import { describeAdvisorGaps } from "@/lib/advisor-gaps";
 import { safeHttpsUrl } from "@/lib/safe-url";
 import { EASE } from "@/lib/motion";
@@ -27,9 +29,7 @@ const description =
   "Il tuo Riepilogo della scelta DriveWise: punteggio, motivazioni, compromessi e alternative calcolati sul tuo profilo.";
 
 export const Route = createFileRoute("/app/report")({
-  validateSearch: (search: Record<string, unknown>) => ({
-    s: typeof search['s'] === "string" ? (search['s'] as string) : undefined,
-  }),
+  validateSearch: validateDecisionSearch,
   head: () => ({
     meta: [
       { title },
@@ -79,56 +79,9 @@ function ReportMissing() {
 
 function ReportPage() {
   const { s } = Route.useSearch();
-  const [profile, setProfile] = useState<DecisionProfile | null>(null);
-  const [confidence, setConfidence] = useState<number | null>(null);
-  const [error, setError] = useState("");
-  // The Advisor's condition groups (new, used), each in its own rank order.
-  const [ranking, setRanking] = useState<RankingGroup[] | null>(null);
+  const decision = useDecisionReport(s);
 
-  useEffect(() => {
-    let alive = true;
-    // A new decision id starts from a clean slate: no result or error of the previous one lingers.
-    setError("");
-    setRanking(null);
-    setConfidence(null);
-    setProfile(null);
-    const fail = (e: unknown) => {
-      if (!alive) return;
-      setError(e instanceof Error ? e.message : "Report non disponibile.");
-      setRanking([]);
-    };
-
-    if (s) {
-      // The URL names the decision: the Guided Decision API alone describes it, so a shared or
-      // reopened link works in any browser, with or without local state.
-      void loadGuidedDecisionReport(s).then((report) => {
-        if (!alive) return;
-        setProfile(report.profile);
-        setConfidence(report.confidence);
-        setRanking(report.groups);
-      }).catch(fail);
-    } else {
-      // Without ?s= the last decision saved in this browser is the only fallback.
-      const state = loadState();
-      if (!state) {
-        setRanking([]);
-      } else {
-        setProfile(state.profile);
-        // Ranking and confidence come from the Guided Decision API, never from local storage.
-        void loadDecisionReport(state.profile).then((report) => {
-          if (!alive) return;
-          setConfidence(report.confidence);
-          setRanking(report.groups);
-        }).catch(fail);
-      }
-    }
-
-    return () => {
-      alive = false;
-    };
-  }, [s]);
-
-  if (ranking === null) {
+  if (decision.status === "loading") {
     return (
       <div className="min-h-screen bg-background">
         <AppHeader label="Riepilogo della scelta" maxWidth="max-w-[70rem]" />
@@ -139,6 +92,10 @@ function ReportPage() {
     );
   }
 
+  const { profile } = decision;
+  const error = decision.status === "failed" ? decision.error : "";
+  const ranking = decision.status === "ready" ? decision.report.groups : [];
+  const confidence = decision.status === "ready" ? decision.report.confidence : null;
   if (error || (profile && ranking.length === 0)) return <div className="min-h-screen bg-background"><AppHeader label="Decision Report" /><main className="mx-auto max-w-2xl px-8 py-24"><h1 className="font-heading text-3xl">Report non disponibile</h1><p role="alert" className="mt-5">{error || 'Nessun veicolo del catalogo corrisponde al profilo.'}</p><Link to="/app/start" className="mt-6 inline-block underline">Rivedi la Scelta Guidata</Link></main></div>;
   // A ranking only exists for a guided car decision, which always carries the API confidence.
   if (!profile || confidence === null) return <ReportMissing />;
@@ -359,9 +316,7 @@ function ReportRanking({
               className="h-auto min-h-14 w-full gap-3 whitespace-normal rounded-full px-6 py-3 text-[0.95rem] font-semibold leading-snug"
             >
               <Link
-                to="/app/vehicle/$id"
-                params={{ id: winner.vehicle.id }}
-                search={{ spec: winner.specId, s: sessionId, condition }}
+                {...vehicleLink(winner.vehicle.id, { spec: winner.specId, s: sessionId, condition })}
               >
                 <span className="min-w-0 text-center">Apri la scheda {winner.vehicle.model}</span>
                 <ArrowRight className="size-4 shrink-0" aria-hidden />
@@ -395,9 +350,7 @@ function ReportRanking({
               {alternatives.map((a) => (
                 <li key={a.vehicle.id} className="w-full min-w-0">
                   <Link
-                    to="/app/vehicle/$id"
-                    params={{ id: a.vehicle.id }}
-                    search={{ spec: a.specId, s: sessionId, condition }}
+                    {...vehicleLink(a.vehicle.id, { spec: a.specId, s: sessionId, condition })}
                     className="flex w-full min-h-11 min-w-0 items-center justify-between gap-4 rounded-2xl border border-border/70 bg-card px-4 py-3.5 text-sm transition-colors hover:border-primary/40"
                   >
                     <span className="min-w-0 flex-1">

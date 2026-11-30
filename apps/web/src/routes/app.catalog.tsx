@@ -4,6 +4,7 @@ import { AppHeader } from "@/components/app/AppHeader";
 import { VSection } from "@/components/vehicle/primitives";
 import { categoryLabel } from "@/lib/category-labels";
 import { fuelLabel, vehicleName, vehicleTypeLabels } from "@/lib/vehicle-format";
+import { vehicleLink } from "@/lib/decision-search";
 import { getVehiclesByType } from "@/services/vehicleService";
 import type { VehicleType } from "@/api/drivewise";
 
@@ -77,8 +78,7 @@ function CatalogPage() {
               {vehicles.map((v) => (
                 <li key={v.id}>
                   <Link
-                    to="/app/vehicle/$id"
-                    params={{ id: v.id }}
+                    {...vehicleLink(v.id)}
                     className="flex h-full min-h-11 items-center justify-between gap-4 rounded-2xl border border-border/70 bg-card p-4 transition-colors hover:border-primary/40"
                   >
                     <span className="min-w-0">

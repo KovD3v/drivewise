@@ -96,6 +96,8 @@ export type DecisionReport = {
   garageCompatibility: GarageCompatibility[];
 };
 
+export const EMPTY_DECISION_REPORT: DecisionReport = { ranking: [], groups: [], confidence: null, garageCompatibility: [] };
+
 function reportFrom(response: GuidedDecisionResponse) {
   return { ranking: guidedRanking(response), groups: guidedRankingGroups(response), confidence: guidedConfidence(response), garageCompatibility: response.garageCompatibility };
 }
@@ -108,7 +110,7 @@ export async function loadGuidedDecisionReport(decisionId: string): Promise<Deci
 
 /** Ranking and confidence of a stored guided decision; non-car profiles have neither. */
 export async function loadDecisionReport(profile: DecisionProfile): Promise<DecisionReport> {
-  if (profile.vehicleType !== 'car' || !profile.decisionId) return { ranking: [], groups: [], confidence: null, garageCompatibility: [] };
+  if (profile.vehicleType !== 'car' || !profile.decisionId) return EMPTY_DECISION_REPORT;
   return reportFrom(await fetchGuidedDecision(profile.decisionId));
 }
 

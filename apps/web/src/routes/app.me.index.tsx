@@ -10,6 +10,7 @@ import { NotificationSettings } from "@/components/me/NotificationSettings";
 import { featureIcon } from "@/components/me/icons";
 import { METRICS } from "@/lib/mydrivewise";
 import { listSavedAnalyses, type SavedAnalysis } from "@/lib/saved-analyses";
+import { vehicleLink } from "@/lib/decision-search";
 import {
   completeOnboarding,
   getMyProfile,
@@ -215,9 +216,7 @@ function MyDriveWise() {
                   transition={{ duration: 0.5, ease: EASE, delay: 0.1 + i * 0.05 }}
                 >
                   <Link
-                    to="/app/vehicle/$id"
-                    params={{ id: a.vehicleId }}
-                    search={{ s: a.sessionId }}
+                    {...vehicleLink(a.vehicleId, { s: a.sessionId })}
                     className="flex items-center gap-4 rounded-2xl border border-border/70 bg-card/70 px-4 py-4 backdrop-blur transition-colors hover:border-primary/40"
                   >
                     <span className="font-heading shrink-0 text-2xl font-extrabold tabular-nums text-primary">
