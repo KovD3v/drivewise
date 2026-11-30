@@ -12,6 +12,7 @@ from app.catalog.contract import (
     FuelType,
     OfferCondition,
 )
+from app.repositories.catalog_read import spec_columns, spec_from_row
 from app.repositories.filters import CAR_ONLY_SQL
 from app.repositories.list_price import (
     LIST_PRICE_COLUMNS,
@@ -34,7 +35,7 @@ _FUEL_TYPES_SQL = _sql_values(FuelType)
 _BODY_STYLES_SQL = _sql_values(BodyStyle)
 _OFFER_CONDITIONS_SQL = _sql_values(OfferCondition)
 
-_CANDIDATE_SPEC_COLUMNS = """
+_CANDIDATE_SPEC_COLUMNS = f"""
             SELECT
               v.id AS vehicle_id,
               v.canonical_key,
@@ -47,34 +48,7 @@ _CANDIDATE_SPEC_COLUMNS = """
               v.fuel_type AS vehicle_fuel_type,
               v.market,
               v.base_price_eur,
-              s.id AS spec_id,
-              s.variant_key,
-              s.catalog_version AS spec_catalog_version,
-              s.powertrain_type,
-              s.fuel,
-              s.engine_code,
-              s.valid_from,
-              s.valid_to,
-              s.external_references,
-              s.is_default,
-              s.trim,
-              s.body_style AS spec_body_style,
-              s.fuel_type AS spec_fuel_type,
-              s.list_price_eur,
-              s.drivetrain,
-              s.transmission,
-              s.engine,
-              s.horsepower,
-              s.battery_kwh,
-              s.energy_consumption_kwh_100km,
-              s.consumption_l_100km,
-              s.consumption_l_100km_basis,
-              s.energy_consumption_kwh_100km_basis,
-              s.wltp_range_km,
-              s.co2_g_km,
-              s.euro_emission_standard,
-              s.seats,
-              s.cargo_volume_liters,
+              s.id AS spec_id,{spec_columns("s")},
               s.generation_name,
               s.restyling_label,
               s.category,
@@ -690,7 +664,7 @@ class AdvisorRepository:
     def list_model_analysis_candidates(self) -> list[dict[str, Any]]:
         evaluation_time = datetime.now(timezone.utc)
         rows = self.conn.execute(
-            """
+            f"""
             SELECT
               v.id AS vehicle_id,
               v.canonical_key,
@@ -703,34 +677,7 @@ class AdvisorRepository:
               s.fuel_type AS vehicle_fuel_type,
               v.market,
               NULL::numeric AS base_price_eur,
-              s.id AS spec_id,
-              s.variant_key,
-              s.catalog_version AS spec_catalog_version,
-              s.powertrain_type,
-              s.fuel,
-              s.engine_code,
-              s.valid_from,
-              s.valid_to,
-              s.external_references,
-              s.is_default,
-              s.trim,
-              s.body_style AS spec_body_style,
-              s.fuel_type AS spec_fuel_type,
-              s.list_price_eur,
-              s.drivetrain,
-              s.transmission,
-              s.engine,
-              s.horsepower,
-              s.battery_kwh,
-              s.energy_consumption_kwh_100km,
-              s.consumption_l_100km,
-              s.consumption_l_100km_basis,
-              s.energy_consumption_kwh_100km_basis,
-              s.wltp_range_km,
-              s.co2_g_km,
-              s.euro_emission_standard,
-              s.seats,
-              s.cargo_volume_liters,
+              s.id AS spec_id,{spec_columns("s")},
 """
             + LIST_PRICE_COLUMNS
             + """              l.id AS listing_id,
@@ -945,39 +892,8 @@ def _candidate_from_row(row: dict[str, Any]) -> dict[str, Any]:
         )
     }
     spec = {
-        "id": row["spec_id"],
-        "variant_key": row["variant_key"],
-        "catalog_version": row.get("spec_catalog_version", 1),
-        "powertrain_type": row.get("powertrain_type"),
-        "fuel": row.get("fuel"),
-        "engine_code": row.get("engine_code"),
-        "valid_from": row.get("valid_from"),
-        "valid_to": row.get("valid_to"),
-        "external_references": row.get("external_references") or [],
-        "is_default": row["is_default"],
-        "trim": row["trim"],
-        "body_style": row["spec_body_style"],
-        "fuel_type": row["spec_fuel_type"],
-        "list_price_eur": row["list_price_eur"],
-        "drivetrain": row["drivetrain"],
-        "transmission": row["transmission"],
+        **spec_from_row(row),
         "transmission_type": _trusted_metric(row, "transmission_type", row.get("transmission_type")),
-        "engine": row["engine"],
-        "horsepower": row["horsepower"],
-        "battery_kwh": row["battery_kwh"],
-        "energy_consumption_kwh_100km": row[
-            "energy_consumption_kwh_100km"
-        ],
-        "consumption_l_100km": row["consumption_l_100km"],
-        "consumption_l_100km_basis": row.get("consumption_l_100km_basis"),
-        "energy_consumption_kwh_100km_basis": row.get(
-            "energy_consumption_kwh_100km_basis"
-        ),
-        "wltp_range_km": row["wltp_range_km"],
-        "co2_g_km": row["co2_g_km"],
-        "euro_emission_standard": row["euro_emission_standard"],
-        "seats": row["seats"],
-        "cargo_volume_liters": row["cargo_volume_liters"],
         "length_mm": trusted_dimensions["length_mm"],
         "width_mm": trusted_dimensions["width_mm"],
         "height_mm": trusted_dimensions["height_mm"],
@@ -1074,40 +990,10 @@ def _model_analysis_spec(row: dict[str, Any]) -> dict[str, Any]:
     reviewed_price = row.get("list_price_decision_id") is not None
     citable_price = reviewed_price and is_https_url(row.get("list_price_source_url"))
     return {
-        "id": row["spec_id"],
-        "variant_key": row["variant_key"],
-        "catalog_version": row.get("spec_catalog_version", 1),
-        "powertrain_type": row.get("powertrain_type"),
-        "fuel": row.get("fuel"),
-        "engine_code": row.get("engine_code"),
-        "valid_from": row.get("valid_from"),
-        "valid_to": row.get("valid_to"),
-        "external_references": row.get("external_references") or [],
-        "is_default": row["is_default"],
-        "trim": row["trim"],
-        "body_style": row["spec_body_style"],
-        "fuel_type": row["spec_fuel_type"],
+        **spec_from_row(row),
         "list_price_eur": (
             None if reviewed_price and not citable_price else row["list_price_eur"]
         ),
-        "drivetrain": row["drivetrain"],
-        "transmission": row["transmission"],
-        "engine": row["engine"],
-        "horsepower": row["horsepower"],
-        "battery_kwh": row["battery_kwh"],
-        "energy_consumption_kwh_100km": row[
-            "energy_consumption_kwh_100km"
-        ],
-        "consumption_l_100km": row["consumption_l_100km"],
-        "consumption_l_100km_basis": row.get("consumption_l_100km_basis"),
-        "energy_consumption_kwh_100km_basis": row.get(
-            "energy_consumption_kwh_100km_basis"
-        ),
-        "wltp_range_km": row["wltp_range_km"],
-        "co2_g_km": row["co2_g_km"],
-        "euro_emission_standard": row["euro_emission_standard"],
-        "seats": row["seats"],
-        "cargo_volume_liters": row["cargo_volume_liters"],
         "list_price": list_price_block(row) if citable_price else None,
     }
 

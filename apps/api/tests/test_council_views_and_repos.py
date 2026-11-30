@@ -14,10 +14,11 @@ from psycopg.rows import dict_row
 from app.db import migrations
 from app.db.migrations import MIGRATIONS_PATH, run_migrations
 from app.repositories.advisor import AdvisorRepository
+from app.repositories.catalog_read import contains_pattern
 from app.repositories.documents import DocumentsRepository
 from app.repositories.filters import DocumentFilters, ListingFilters, VehicleFilters
 from app.repositories.listings import ListingsRepository
-from app.repositories.vehicles import VehiclesRepository, contains_pattern
+from app.repositories.vehicles import VehiclesRepository
 from app.schemas.listings import ListingWithVehicle
 from app.schemas.vehicles import VehicleDetail
 from test_catalog_v2_publication import (

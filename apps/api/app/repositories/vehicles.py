@@ -1,6 +1,12 @@
 from typing import Any
 from uuid import UUID
 
+from app.repositories.catalog_read import (
+    LIKE_ESCAPE,
+    contains_pattern,
+    spec_columns,
+    vehicle_summary_columns,
+)
 from app.repositories.filters import EFFECTIVE_VEHICLE_TYPE_SQL, VehicleFilters
 from app.repositories.list_price import (
     LIST_PRICE_COLUMNS,
@@ -19,25 +25,40 @@ PROFILE_PROVENANCE_FIELDS = (
 )
 
 
-# User text is matched literally: a "%" or "_" it contains is not a wildcard.
-LIKE_ESCAPE = "ESCAPE '\\'"
+def _sourced_columns(owner: str) -> str:
+    """The PROFILE_PROVENANCE_FIELDS of the row aliased `owner`, whose source is
+    joined as `source`."""
+    return f"""{owner}.source_id,
+              source.source_key,
+              source.name AS source_name,
+              {owner}.source_url,
+              source.license AS source_license,
+              {owner}.observed_at"""
 
 
-def contains_pattern(text: str) -> str:
-    """An ILIKE pattern matching `text` anywhere, used with LIKE_ESCAPE."""
-    escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    return f"%{escaped}%"
+# VehicleProvenance of a v1 vehicle_provenance or vehicle_spec_provenance row.
+_PROVENANCE_COLUMNS = f"""{_sourced_columns("provenance")},
+              provenance.record_observed_at,
+              provenance.content_hash,
+              provenance.is_current,
+              COALESCE(
+                provenance.metadata->'supported_metrics',
+                '[]'::jsonb
+              ) AS supported_metrics"""
+# VehicleProvenance of a v2 source snapshot, all but supported_metrics.
+_SNAPSHOT_PROVENANCE_COLUMNS = """snapshot.source_id,
+              source.source_key,
+              source.name AS source_name,
+              snapshot.source_url,
+              source.license AS source_license,
+              snapshot.retrieved_at AS observed_at,
+              snapshot.retrieved_at AS record_observed_at,
+              snapshot.content_sha256 AS content_hash,
+              true AS is_current"""
 
 
 def _profile_provenance(row: dict[str, Any]) -> dict[str, Any]:
     return {field: row[field] for field in PROFILE_PROVENANCE_FIELDS}
-
-
-def _group_by_spec_id(rows: list[dict[str, Any]]) -> dict[UUID, list[dict[str, Any]]]:
-    grouped: dict[UUID, list[dict[str, Any]]] = {}
-    for row in rows:
-        grouped.setdefault(row["spec_id"], []).append(row)
-    return grouped
 
 
 TWO_WHEEL_TYPES = {"motorcycle", "scooter"}
@@ -108,17 +129,7 @@ class VehiclesRepository:
 
         query = f"""
             SELECT
-              v.id,
-              v.canonical_key,
-              v.model_family_key,
-              v.make,
-              v.model,
-              v.model_year,
-              v.vehicle_type, v.generation_key, v.phase_key, v.catalog_version,
-              COALESCE(default_spec.body_style, v.body_style) AS body_style,
-              COALESCE(default_spec.fuel_type, v.fuel_type) AS fuel_type,
-              v.market,
-              COALESCE(default_spec.list_price_eur, v.base_price_eur) AS base_price_eur
+              v.id,{vehicle_summary_columns("default_spec")}
             FROM vehicles v
             LEFT JOIN catalog_read_specs default_spec
               ON default_spec.vehicle_id = v.id AND default_spec.is_default
@@ -132,19 +143,9 @@ class VehiclesRepository:
 
     def get_vehicle(self, vehicle_id: UUID) -> dict[str, Any] | None:
         vehicle = self.conn.execute(
-            """
+            f"""
             SELECT
-              v.id,
-              v.canonical_key,
-              v.model_family_key,
-              v.make,
-              v.model,
-              v.model_year,
-              v.vehicle_type, v.generation_key, v.phase_key, v.catalog_version,
-              COALESCE(s.body_style, v.body_style) AS body_style,
-              COALESCE(s.fuel_type, v.fuel_type) AS fuel_type,
-              v.market,
-              COALESCE(s.list_price_eur, v.base_price_eur) AS base_price_eur
+              v.id,{vehicle_summary_columns("s")}
             FROM vehicles v
             LEFT JOIN catalog_read_specs s
               ON s.vehicle_id = v.id AND s.is_default
@@ -231,134 +232,58 @@ class VehiclesRepository:
                 two_wheel_by_spec.setdefault(row["spec_id"], {})[
                     TWO_WHEEL_METRICS[row["metric"]]
                 ] = row["value_min"]
-        maintenance_by_spec = _group_by_spec_id(
-            list(
-                self.conn.execute(
-                    """
-                    SELECT
-                      child.spec_id,
-                      child.id,
-                      child.operation_code,
-                      child.title,
-                      child.interval_km,
-                      child.interval_months,
-                      child.notes,
-                      child.source_id,
-                      source.source_key,
-                      source.name AS source_name,
-                      child.source_url,
-                      source.license AS source_license,
-                      child.observed_at
-                    FROM vehicle_maintenance_items child
-                    JOIN sources source ON source.id = child.source_id
-                    WHERE child.spec_id = ANY(%s)
-                    ORDER BY child.spec_id, child.created_at, child.id
-                    """,
-                    (spec_ids,),
-                ).fetchall()
-            )
+        maintenance_by_spec = self._spec_children(
+            "vehicle_maintenance_items",
+            (
+                "operation_code",
+                "title",
+                "interval_km",
+                "interval_months",
+                "notes",
+            ),
+            spec_ids,
         )
-        safety_ratings_by_spec = _group_by_spec_id(
-            list(
-                self.conn.execute(
-                    """
-                    SELECT
-                      child.spec_id,
-                      child.id,
-                      child.assessment_system,
-                      child.assessment_year,
-                      child.overall_stars,
-                      child.adult_occupant_percent,
-                      child.child_occupant_percent,
-                      child.vulnerable_road_users_percent,
-                      child.safety_assist_percent,
-                      child.source_id,
-                      source.source_key,
-                      source.name AS source_name,
-                      child.source_url,
-                      source.license AS source_license,
-                      child.observed_at
-                    FROM vehicle_safety_ratings child
-                    JOIN sources source ON source.id = child.source_id
-                    WHERE child.spec_id = ANY(%s)
-                    ORDER BY child.spec_id, child.created_at, child.id
-                    """,
-                    (spec_ids,),
-                ).fetchall()
-            )
+        safety_ratings_by_spec = self._spec_children(
+            "vehicle_safety_ratings",
+            (
+                "assessment_system",
+                "assessment_year",
+                "overall_stars",
+                "adult_occupant_percent",
+                "child_occupant_percent",
+                "vulnerable_road_users_percent",
+                "safety_assist_percent",
+            ),
+            spec_ids,
         )
-        features_by_spec = _group_by_spec_id(
-            list(
-                self.conn.execute(
-                    """
-                    SELECT
-                      child.spec_id,
-                      child.id,
-                      child.feature_key,
-                      child.category,
-                      child.name,
-                      child.availability,
-                      child.notes,
-                      child.source_id,
-                      source.source_key,
-                      source.name AS source_name,
-                      child.source_url,
-                      source.license AS source_license,
-                      child.observed_at
-                    FROM vehicle_features child
-                    JOIN sources source ON source.id = child.source_id
-                    WHERE child.spec_id = ANY(%s)
-                    ORDER BY child.spec_id, child.created_at, child.id
-                    """,
-                    (spec_ids,),
-                ).fetchall()
-            )
+        features_by_spec = self._spec_children(
+            "vehicle_features",
+            (
+                "feature_key",
+                "category",
+                "name",
+                "availability",
+                "notes",
+            ),
+            spec_ids,
         )
-        media_by_spec = _group_by_spec_id(
-            list(
-                self.conn.execute(
-                    """
-                    SELECT
-                      child.spec_id,
-                      child.id,
-                      child.asset_key,
-                      child.asset_type,
-                      child.title,
-                      child.url,
-                      child.mime_type,
-                      child.locale,
-                      child.source_id,
-                      source.source_key,
-                      source.name AS source_name,
-                      child.source_url,
-                      source.license AS source_license,
-                      child.observed_at
-                    FROM vehicle_media_assets child
-                    JOIN sources source ON source.id = child.source_id
-                    WHERE child.spec_id = ANY(%s)
-                    ORDER BY child.spec_id, child.created_at, child.id
-                    """,
-                    (spec_ids,),
-                ).fetchall()
-            )
+        media_by_spec = self._spec_children(
+            "vehicle_media_assets",
+            (
+                "asset_key",
+                "asset_type",
+                "title",
+                "url",
+                "mime_type",
+                "locale",
+            ),
+            spec_ids,
         )
 
         vehicle_provenance = self.conn.execute(
-            """
+            f"""
             SELECT
-              provenance.source_id,
-              source.source_key,
-              source.name AS source_name,
-              provenance.source_url,
-              source.license AS source_license,
-              provenance.observed_at,
-              provenance.record_observed_at,
-              provenance.content_hash,
-              provenance.is_current,
-              COALESCE(
-                provenance.metadata->'supported_metrics',
-                '[]'::jsonb
-              ) AS supported_metrics
+              {_PROVENANCE_COLUMNS}
             FROM vehicle_provenance provenance
             JOIN sources source ON source.id = provenance.source_id
             WHERE provenance.vehicle_id = %s
@@ -369,17 +294,9 @@ class VehiclesRepository:
         # A v2 vehicle is credited with the snapshots that establish its identity
         # (make, model, body style); v2 publication writes no vehicle_provenance.
         vehicle_provenance = [*vehicle_provenance, *self.conn.execute(
-            """
+            f"""
             SELECT
-              snapshot.source_id,
-              source.source_key,
-              source.name AS source_name,
-              snapshot.source_url,
-              source.license AS source_license,
-              snapshot.retrieved_at AS observed_at,
-              snapshot.retrieved_at AS record_observed_at,
-              snapshot.content_sha256 AS content_hash,
-              true AS is_current,
+              {_SNAPSHOT_PROVENANCE_COLUMNS},
               '[]'::jsonb AS supported_metrics
             FROM vehicles vehicle
             CROSS JOIN unnest(vehicle.identity_evidence) AS evidence(snapshot_id)
@@ -392,22 +309,10 @@ class VehiclesRepository:
         ).fetchall()]
 
         spec_provenance_rows = self.conn.execute(
-            """
+            f"""
             SELECT
               provenance.spec_id,
-              provenance.source_id,
-              source.source_key,
-              source.name AS source_name,
-              provenance.source_url,
-              source.license AS source_license,
-              provenance.observed_at,
-              provenance.record_observed_at,
-              provenance.content_hash,
-              provenance.is_current,
-              COALESCE(
-                provenance.metadata->'supported_metrics',
-                '[]'::jsonb
-              ) AS supported_metrics
+              {_PROVENANCE_COLUMNS}
             FROM vehicle_spec_provenance provenance
             JOIN catalog_read_specs spec ON spec.id = provenance.spec_id
             JOIN sources source ON source.id = provenance.source_id
@@ -420,7 +325,7 @@ class VehiclesRepository:
         # with the snapshots behind its published facts and its identity, so every
         # value shown can name its source, licence and document.
         spec_provenance_rows = [*spec_provenance_rows, *self.conn.execute(
-            """
+            f"""
             WITH evidence AS (
               SELECT fact.spec_id, observation.snapshot_id, fact.legacy_metric AS metric
               FROM catalog_scalar_facts fact
@@ -444,15 +349,7 @@ class VehiclesRepository:
             )
             SELECT
               evidence.spec_id,
-              snapshot.source_id,
-              source.source_key,
-              source.name AS source_name,
-              snapshot.source_url,
-              source.license AS source_license,
-              snapshot.retrieved_at AS observed_at,
-              snapshot.retrieved_at AS record_observed_at,
-              snapshot.content_sha256 AS content_hash,
-              true AS is_current,
+              {_SNAPSHOT_PROVENANCE_COLUMNS},
               jsonb_agg(DISTINCT evidence.metric) AS supported_metrics
             FROM evidence
             JOIN vehicle_specs spec
@@ -661,6 +558,29 @@ class VehiclesRepository:
             "provenance": list(vehicle_provenance),
         }
 
+    def _spec_children(
+        self, table: str, columns: tuple[str, ...], spec_ids: list[UUID]
+    ) -> dict[UUID, list[dict[str, Any]]]:
+        """Rows of a v1 child table of the given specs, each with its provenance."""
+        selected = "".join(f"\n              child.{column}," for column in columns)
+        rows = self.conn.execute(
+            f"""
+            SELECT
+              child.spec_id,
+              child.id,{selected}
+              {_sourced_columns("child")}
+            FROM {table} child
+            JOIN sources source ON source.id = child.source_id
+            WHERE child.spec_id = ANY(%s)
+            ORDER BY child.spec_id, child.created_at, child.id
+            """,
+            (spec_ids,),
+        ).fetchall()
+        grouped: dict[UUID, list[dict[str, Any]]] = {}
+        for row in rows:
+            grouped.setdefault(row["spec_id"], []).append(row)
+        return grouped
+
     def vehicle_exists(self, vehicle_id: UUID) -> bool:
         return (
             self.conn.execute(
@@ -686,47 +606,10 @@ class VehiclesRepository:
     def list_resolve_candidates(self, market: str) -> list[dict[str, Any]]:
         return list(
             self.conn.execute(
-                """
+                f"""
                 SELECT
-                  v.id,
-                  v.canonical_key,
-                  v.model_family_key,
-                  v.make,
-                  v.model,
-                  v.model_year,
-                  v.vehicle_type, v.generation_key, v.phase_key, v.catalog_version,
-                  COALESCE(s.body_style, v.body_style) AS body_style,
-                  COALESCE(s.fuel_type, v.fuel_type) AS fuel_type,
-                  v.market,
-                  COALESCE(s.list_price_eur, v.base_price_eur) AS base_price_eur,
-                  s.id AS spec_id,
-                  s.variant_key,
-                  s.catalog_version AS spec_catalog_version,
-                  s.powertrain_type,
-                  s.fuel,
-                  s.engine_code,
-                  s.valid_from,
-                  s.valid_to,
-                  s.external_references,
-                  s.is_default,
-                  s.trim,
-                  s.body_style AS spec_body_style,
-                  s.fuel_type AS spec_fuel_type,
-                  s.list_price_eur,
-                  s.drivetrain,
-                  s.transmission,
-                  s.engine,
-                  s.horsepower,
-                  s.battery_kwh,
-                  s.energy_consumption_kwh_100km,
-                  s.consumption_l_100km,
-                  s.consumption_l_100km_basis,
-                  s.energy_consumption_kwh_100km_basis,
-                  s.wltp_range_km,
-                  s.co2_g_km,
-                  s.euro_emission_standard,
-                  s.seats,
-                  s.cargo_volume_liters
+                  v.id,{vehicle_summary_columns("s")},
+                  s.id AS spec_id,{spec_columns("s")}
                 FROM vehicles v
                 LEFT JOIN catalog_read_specs s ON s.vehicle_id = v.id
                 WHERE v.market = %s

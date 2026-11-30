@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from math import ceil
+from math import ceil, isfinite
 from typing import get_args
 from uuid import UUID
 
@@ -124,3 +124,10 @@ def _short_preview(content: str, preview_characters: int) -> str:
     if len(content) <= preview_characters:
         return content
     return f"{content[:preview_characters].rstrip()}..."
+
+
+def format_pgvector(embedding: list[float]) -> str:
+    if not all(isfinite(value) for value in embedding):
+        raise EmbeddingPlanError("embedding values must be finite")
+
+    return "[" + ",".join(repr(float(value)) for value in embedding) + "]"

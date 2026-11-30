@@ -1,6 +1,7 @@
 from uuid import UUID
 
-from app.embeddings.pipeline import embed_document_batch, format_pgvector
+from app.embeddings.pipeline import embed_document_batch
+from app.embeddings.planner import format_pgvector
 from app.embeddings.providers import EMBEDDING_DIMENSION, FakeEmbeddingProvider
 
 

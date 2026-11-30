@@ -1,10 +1,27 @@
 from typing import Any
 from uuid import UUID
 
-from app.embeddings.pipeline import format_pgvector
+from app.embeddings.planner import format_pgvector
 from app.embeddings.providers import EMBEDDING_DIMENSION
+from app.repositories.catalog_read import LIKE_ESCAPE, contains_pattern
 from app.repositories.filters import DocumentFilters
-from app.repositories.vehicles import LIKE_ESCAPE, contains_pattern
+
+# The DocumentRead fields, in its order.
+_DOCUMENT_FIELDS = (
+    "id",
+    "source_id",
+    "vehicle_id",
+    "listing_id",
+    "document_type",
+    "title",
+    "content",
+    "metadata",
+    "created_at",
+)
+
+
+def _document_columns(prefix: str = "") -> str:
+    return ",\n              ".join(prefix + field for field in _DOCUMENT_FIELDS)
 
 
 class DocumentsRepository:
@@ -40,15 +57,7 @@ class DocumentsRepository:
 
         query = f"""
             SELECT
-              id,
-              source_id,
-              vehicle_id,
-              listing_id,
-              document_type,
-              title,
-              content,
-              metadata,
-              created_at
+              {_document_columns()}
             FROM documents
             {where_sql}
             ORDER BY created_at DESC
@@ -61,17 +70,9 @@ class DocumentsRepository:
 
     def get_document(self, document_id: UUID) -> dict[str, Any] | None:
         return self.conn.execute(
-            """
+            f"""
             SELECT
-              id,
-              source_id,
-              vehicle_id,
-              listing_id,
-              document_type,
-              title,
-              content,
-              metadata,
-              created_at
+              {_document_columns()}
             FROM documents
             WHERE id = %s
             """,
@@ -106,15 +107,7 @@ class DocumentsRepository:
 
         sql = f"""
             SELECT
-              id,
-              source_id,
-              vehicle_id,
-              listing_id,
-              document_type,
-              title,
-              content,
-              metadata,
-              created_at
+              {_document_columns()}
             FROM documents
             {where_sql}
             ORDER BY created_at DESC
@@ -150,15 +143,7 @@ class DocumentsRepository:
               SELECT %s::vector AS value
             )
             SELECT
-              d.id,
-              d.source_id,
-              d.vehicle_id,
-              d.listing_id,
-              d.document_type,
-              d.title,
-              d.content,
-              d.metadata,
-              d.created_at,
+              {_document_columns("d.")},
               (1 - (d.embedding <=> q.value))::double precision AS score
             FROM documents d
             CROSS JOIN query_embedding q

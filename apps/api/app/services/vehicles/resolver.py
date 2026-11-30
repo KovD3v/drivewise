@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from typing import Any
 import unicodedata
 
+from app.repositories.catalog_read import spec_from_row
 from app.schemas.vehicles import (
     VehicleResolveMatch,
     VehicleResolveRequest,
@@ -127,7 +128,11 @@ def _score_candidate(
         score += 0.12
         matched_fields.append("model_year")
 
-    spec = _row_to_spec(row)
+    spec = (
+        None
+        if row.get("spec_id") is None
+        else VehicleSpec.model_validate(spec_from_row(row))
+    )
     if spec is None:
         warnings.append("no_spec_match")
     else:
@@ -223,44 +228,3 @@ def _matches_model_year(
         return False
     model_year = str(row["model_year"])
     return request.model_year == row["model_year"] or model_year in query_tokens
-
-
-def _row_to_spec(row: dict[str, Any]) -> VehicleSpec | None:
-    if row.get("spec_id") is None:
-        return None
-    return VehicleSpec.model_validate(
-        {
-            "id": row["spec_id"],
-            "variant_key": row.get("variant_key"),
-            "catalog_version": row.get("spec_catalog_version", 1),
-            "powertrain_type": row.get("powertrain_type"),
-            "fuel": row.get("fuel"),
-            "engine_code": row.get("engine_code"),
-            "valid_from": row.get("valid_from"),
-            "valid_to": row.get("valid_to"),
-            "external_references": row.get("external_references") or [],
-            "is_default": row.get("is_default", False),
-            "trim": row["trim"],
-            "body_style": row.get("spec_body_style", row.get("body_style")),
-            "fuel_type": row.get("spec_fuel_type", row.get("fuel_type")),
-            "list_price_eur": row.get("list_price_eur"),
-            "drivetrain": row["drivetrain"],
-            "transmission": row["transmission"],
-            "engine": row["engine"],
-            "horsepower": row["horsepower"],
-            "battery_kwh": row["battery_kwh"],
-            "energy_consumption_kwh_100km": row.get(
-                "energy_consumption_kwh_100km"
-            ),
-            "energy_consumption_kwh_100km_basis": row.get(
-                "energy_consumption_kwh_100km_basis"
-            ),
-            "consumption_l_100km": row["consumption_l_100km"],
-            "consumption_l_100km_basis": row.get("consumption_l_100km_basis"),
-            "wltp_range_km": row["wltp_range_km"],
-            "co2_g_km": row["co2_g_km"],
-            "euro_emission_standard": row["euro_emission_standard"],
-            "seats": row["seats"],
-            "cargo_volume_liters": row["cargo_volume_liters"],
-        }
-    )

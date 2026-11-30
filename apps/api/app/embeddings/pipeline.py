@@ -6,8 +6,8 @@ from app.embeddings.planner import (
     DEFAULT_EMBEDDING_BATCH_LIMIT,
     EmbeddingBatchPlan,
     EmbeddingDocumentCandidate,
-    EmbeddingPlanError,
     estimate_embedding_input,
+    format_pgvector,
     plan_embedding_batch,
     validate_document_type,
     validate_embedding_limit,
@@ -166,13 +166,6 @@ def update_document_embedding(
         """,
         (format_pgvector(embedding), model, document_id),
     )
-
-
-def format_pgvector(embedding: list[float]) -> str:
-    if not all(isfinite(value) for value in embedding):
-        raise EmbeddingPlanError("embedding values must be finite")
-
-    return "[" + ",".join(repr(float(value)) for value in embedding) + "]"
 
 
 def _validate_provider_vectors(
