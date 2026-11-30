@@ -8,6 +8,7 @@ from app.services.advisor.energy_prices import (
     ELECTRICITY_PRICE_EUR_PER_KWH,
     ENERGY_ASSUMPTION_VERSION,
     LIQUID_ENERGY_PRICES_EUR_PER_LITER,
+    energy_rate,
 )
 from app.services.advisor.maintenance import MAINTENANCE_ASSUMPTION, estimate_annual_maintenance
 from app.services.advisor.pricing import PriceBasis, price_basis, priced_terms
@@ -44,22 +45,14 @@ def estimate_tco(
         missing.extend(["insurance", "depreciation"])
 
     fuel_type = spec.get("fuel_type")
-    consumption = (
-        spec.get("energy_consumption_kwh_100km")
-        if fuel_type == "electric"
-        else spec.get("consumption_l_100km")
-    )
-    rate = (
-        ELECTRICITY_PRICE_EUR_PER_KWH
-        if fuel_type == "electric"
-        else LIQUID_ENERGY_PRICES_EUR_PER_LITER.get(fuel_type)
-    )
-    if consumption is None or rate is None or request.annual_km is None:
+    rate = energy_rate(fuel_type)
+    consumption = spec.get(rate.consumption_key) if rate is not None else None
+    if consumption is None or request.annual_km is None:
         missing.append("consumption")
     else:
         annual["energy"] = _money(
             Decimal(str(consumption))
-            * Decimal(str(rate))
+            * Decimal(str(rate.price))
             * Decimal(str(request.annual_km))
             / Decimal("100")
         )

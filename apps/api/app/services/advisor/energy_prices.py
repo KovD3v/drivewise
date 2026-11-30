@@ -13,6 +13,7 @@ and `ENERGY_ASSUMPTION_VERSION` together.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date
 
 ENERGY_ASSUMPTION_VERSION = "it-energy-2026-07-16-v1"
@@ -41,6 +42,41 @@ LIQUID_ENERGY_PRICES_EUR_PER_LITER: dict[str, float] = {
     "petrol_lpg": 0.77695,
 }
 ELECTRICITY_PRICE_EUR_PER_KWH = 0.29593
+
+
+
+@dataclass(frozen=True)
+class EnergyRate:
+    """The price a fuel type pays, the spec consumption it multiplies, and its source."""
+
+    price: float
+    metric: str
+    consumption_key: str
+    source_name: str
+    source_url: str
+
+
+def energy_rate(fuel_type: str | None) -> EnergyRate | None:
+    """The rate for a fuel type; None for a fuel with no sourced price."""
+    if fuel_type == "electric":
+        return EnergyRate(
+            ELECTRICITY_PRICE_EUR_PER_KWH,
+            "electricity_price_eur_kwh",
+            "energy_consumption_kwh_100km",
+            ARERA_SOURCE_NAME,
+            ARERA_SOURCE_URL,
+        )
+    price = LIQUID_ENERGY_PRICES_EUR_PER_LITER.get(str(fuel_type))
+    if price is None:
+        return None
+    return EnergyRate(
+        price,
+        "fuel_price_eur_liter",
+        "consumption_l_100km",
+        MIMIT_SOURCE_NAME,
+        MIMIT_SOURCE_URL,
+    )
+
 
 # Flat liquid-fuel rate for call sites that do not distinguish between
 # petrol/diesel/LPG (e.g. Model Analysis V1's single-rate cost estimate).

@@ -9,14 +9,13 @@ import pytest
 from pydantic import ValidationError
 
 from app.schemas.advisor import AdvisorRecommendationRequest
-from app.services.advisor.scoring import (
+from app.services.advisor.energy_prices import (
     ARERA_SOURCE_NAME,
     ELECTRICITY_PRICE_EUR_PER_KWH,
     ENERGY_ASSUMPTION_VERSION,
     LIQUID_ENERGY_PRICES_EUR_PER_LITER,
-    build_assumptions,
-    score_recommendations,
 )
+from app.services.advisor.scoring import build_assumptions, score_recommendations
 
 
 AS_OF = datetime(2026, 7, 16, 12, tzinfo=timezone.utc)

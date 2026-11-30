@@ -49,14 +49,9 @@ from app.services.advisor.safety import SAFETY_VERSION, assess_safety
 from app.services.advisor.tco import TCO_VERSION, estimate_tco
 from app.services.advisor.vehicle_dna import DNA_VERSION, assess_vehicle_dna
 from app.services.advisor.energy_prices import (
-    ARERA_SOURCE_NAME,
-    ARERA_SOURCE_URL,
-    ELECTRICITY_PRICE_EUR_PER_KWH,
     ENERGY_ASSUMPTION_VERSION,
     ENERGY_PRICES_OBSERVED_AT,
-    LIQUID_ENERGY_PRICES_EUR_PER_LITER,
-    MIMIT_SOURCE_NAME,
-    MIMIT_SOURCE_URL,
+    energy_rate,
 )
 
 
@@ -337,12 +332,10 @@ def _score_candidate(
     )
     ev_range = numeric_value(spec_data.get("wltp_range_km"))
 
-    energy_rate, energy_rate_metric = _energy_rate(fuel_type)
-    energy_consumption = (
-        electric_consumption if fuel_type == "electric" else consumption
-    )
+    rate = energy_rate(fuel_type)
+    energy_consumption = numeric_value(spec_data.get(rate.consumption_key))
     cost_100km = (
-        energy_consumption * energy_rate if energy_consumption is not None else None
+        energy_consumption * rate.price if energy_consumption is not None else None
     )
     annual_energy_cost = (
         cost_100km * request.annual_km / 100
@@ -468,8 +461,8 @@ def _score_candidate(
             None if annual_energy_cost is None else round(annual_energy_cost, 2)
         ),
         "energy_assumption_version": ENERGY_ASSUMPTION_VERSION,
-        "energy_rate": round(energy_rate, 5),
-        "energy_rate_metric": energy_rate_metric,
+        "energy_rate": round(rate.price, 5),
+        "energy_rate_metric": rate.metric,
         "normalized_weights": {
             component: round(weight, 6) for component, weight in weights.items()
         },
@@ -935,12 +928,6 @@ def _ascending_linear_score(value: float, low: float, high: float) -> float:
     return (value - low) / (high - low) * 100
 
 
-def _energy_rate(fuel_type: str) -> tuple[float, str]:
-    if fuel_type == "electric":
-        return ELECTRICITY_PRICE_EUR_PER_KWH, "electricity_price_eur_kwh"
-    return LIQUID_ENERGY_PRICES_EUR_PER_LITER[fuel_type], "fuel_price_eur_liter"
-
-
 def _build_factors(
     *,
     request: AdvisorRecommendationRequest,
@@ -1099,14 +1086,11 @@ def _build_provenance(
         seen.add(key)
         entries.append(entry)
 
+    rate = energy_rate(fuel_type)
     energy_entry = AdvisorMetricProvenance(
-        metric=(
-            "electricity_price_eur_kwh"
-            if fuel_type == "electric"
-            else "fuel_price_eur_liter"
-        ),
-        source_name=(ARERA_SOURCE_NAME if fuel_type == "electric" else MIMIT_SOURCE_NAME),
-        source_url=(ARERA_SOURCE_URL if fuel_type == "electric" else MIMIT_SOURCE_URL),
+        metric=rate.metric,
+        source_name=rate.source_name,
+        source_url=rate.source_url,
         observed_at=ENERGY_PRICES_OBSERVED_AT,
     )
     observed_at = energy_entry.observed_at.isoformat()

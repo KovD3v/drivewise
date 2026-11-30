@@ -13,8 +13,8 @@ from app.services.advisor.decision import (
     positive_number,
 )
 from app.services.advisor.energy_prices import (
-    ELECTRICITY_PRICE_EUR_PER_KWH,
     LIQUID_ENERGY_PRICES_EUR_PER_LITER,
+    energy_rate,
 )
 from app.services.advisor.policy import HYBRID_FUEL_TYPES
 
@@ -91,11 +91,7 @@ def powertrain_fit(
     ):
         score -= 4
 
-    energy_rate = (
-        ELECTRICITY_PRICE_EUR_PER_KWH
-        if fuel_type == "electric"
-        else LIQUID_ENERGY_PRICES_EUR_PER_LITER[str(fuel_type)]
-    )
+    rate = energy_rate(fuel_type)
     return ModuleAssessment(
         status="available",
         version=POWERTRAIN_FIT_VERSION,
@@ -104,7 +100,7 @@ def powertrain_fit(
             "fuel_type": fuel_type,
             "annual_km": km,
             "usage": sorted(usage),
-            "energy_rate": energy_rate,
+            "energy_rate": rate.price,
             "ev_highway_range_threshold_km": EV_HIGHWAY_RANGE_THRESHOLD_KM,
         },
         assumptions=(
