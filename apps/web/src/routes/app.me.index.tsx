@@ -140,7 +140,6 @@ function MyDriveWise() {
     };
   }, [ready, user]);
 
-  // I contatori includono le analisi realmente salvate dall'utente.
   const metrics = METRICS.map((m) =>
     m.label === "Analisi effettuate" || m.label === "Decisioni effettuate"
       ? { ...m, value: m.value + saved.length }

@@ -16,7 +16,6 @@ export function LegalBadge({ children }: { children: ReactNode }) {
   );
 }
 
-/** Indice sticky: evidenzia la sezione visibile su schermi larghi. */
 function TableOfContents({ sections }: { sections: LegalSection[] }) {
   const [active, setActive] = useState(sections[0]?.id ?? "");
 

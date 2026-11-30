@@ -21,16 +21,12 @@ function safe(area: () => Storage) {
     set(key: string, value: string) {
       try {
         area().setItem(key, value);
-      } catch {
-        /* the value is simply not remembered */
-      }
+      } catch {}
     },
     remove(key: string) {
       try {
         area().removeItem(key);
-      } catch {
-        /* nothing to remove */
-      }
+      } catch {}
     },
   };
 }

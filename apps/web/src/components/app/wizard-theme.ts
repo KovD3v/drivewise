@@ -8,7 +8,6 @@ export type StepTheme = {
   eyebrow: string;
   icon: LucideIcon;
   tint: Tint;
-  /** Motivo grafico di sfondo, discreto. */
   motif: "grid" | "rings" | "bars";
   hint: string;
 };
@@ -52,7 +51,6 @@ export const tintClasses: Record<Tint, { ring: string; soft: string; text: strin
   },
 };
 
-/** Frasi di progressione: cambiano in base al completamento del profilo. */
 export function progressNarrative(completion: number, remainingCount = 1): string {
   if (remainingCount === 0) return "Profilo decisionale completo: procedo con l'analisi.";
   completion = Math.min(99, completion);

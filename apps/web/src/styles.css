@@ -450,8 +450,8 @@
 }
 
 /* ---------------------------------------------------------------
-   Movimento ridotto: spegne anche gli effetti elaborati (radar,
-   elica, particelle, burst dei punteggi), non solo le transizioni.
+   Movimento ridotto: spegne anche gli effetti elaborati (particelle,
+   burst dei punteggi), non solo le transizioni.
    --------------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
   [class*="dw-"],
@@ -489,10 +489,7 @@
     animation: dw-vs-glow 3.2s ease-in-out infinite;
   }
 }
-/* ===== Effetti di rifinitura DriveWise (da aggiungere al CSS globale) ===== */
-
-/* ---- 4 · fasce con raccordi morbidi ----
-   Usa .dw-band al posto dello sfondo pieno delle sezioni colorate (es. bg-muted / verde chiaro):
+/* Usa .dw-band al posto dello sfondo pieno delle sezioni colorate (es. bg-muted / verde chiaro):
    il colore sfuma in alto e in basso invece di avere un taglio netto. */
 .dw-band {
   --band: oklch(96.5% 0.014 165); /* verde menta chiarissimo del sito; sostituibile con il token del tema */
@@ -508,7 +505,6 @@
 /* variante per le sezioni bianche (bg-card): bianco che sfuma nel fondo della pagina */
 .dw-band-card { --band: var(--card, #fff); }
 
-/* ---- 4 · aurora pastello ---- */
 /* la <section> che la contiene deve avere `relative isolate`: l'aurora resta dietro a tutto il contenuto */
 .dw-aurora { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: -1;
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent);
@@ -531,7 +527,6 @@
   100% { transform: translate3d(-3vmax, 5vmax, 0) scale(0.96); }
 }
 
-/* ---- 5 · card vive ---- */
 .dw-tilt {
   position: relative;
   transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
@@ -556,7 +551,6 @@
 .btn-shine:hover::after { animation-duration: 1.4s; }
 @keyframes dw-shine { 0%, 72% { left: -60%; } 100% { left: 130%; } }
 
-/* ---- 6 · titoli rivelati ---- */
 .dw-reveal-w { display: inline-block; overflow: hidden; vertical-align: bottom; padding-bottom: 0.08em; margin-bottom: -0.08em; }
 .dw-reveal-w > span { display: inline-block; transform: none; opacity: 1; }
 .dw-scroll-reveal { opacity: 1; }
@@ -581,7 +575,6 @@ html:not(.js-reveal) .dw-scroll-reveal, .dw-reveal-instant { opacity: 1 !importa
 .dw-offscreen *, .dw-offscreen *::before, .dw-offscreen *::after { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) { .dw-motion-btn { display: none; } }
 
-/* ---- riduci movimento ---- */
 @media (prefers-reduced-motion: reduce) {
   .dw-aurora span, .btn-shine::after { animation: none !important; }
   .btn-shine::after { display: none; }

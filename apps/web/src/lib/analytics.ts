@@ -7,7 +7,6 @@ export type AnalyticsEvent =
 
 export function track(event: AnalyticsEvent, payload?: Record<string, unknown>) {
   if (typeof window === "undefined") return;
-  // Intentionally a no-op placeholder: wire a provider here later.
   (window as unknown as { dataLayer?: unknown[] }).dataLayer?.push({ event, ...payload });
   if (import.meta.env.DEV) console.debug("[analytics]", event, payload ?? {});
 }

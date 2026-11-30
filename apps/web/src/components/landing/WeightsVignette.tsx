@@ -358,7 +358,6 @@ export function WeightsVignette({
     <div ref={ref} className={`wv ${className}`}>
       <style>{CSS}</style>
       <div className="wv-stage">
-        {/* 1 · profili */}
         <div className="wv-col wv-profiles">
           <div className="wv-label">1 · Chi sei</div>
           <div className="wv-plist" role="group" aria-label="Profili di esempio">
@@ -391,7 +390,6 @@ export function WeightsVignette({
           </p>
         </div>
 
-        {/* 2 · domande che diventano criteri */}
         <div className={`wv-col wv-weights ${phase === "weigh" ? "is-weigh" : "is-ask"}`}>
           <div className="wv-label wv-lrow">
             <span key={phase} className="wv-ltext">
@@ -483,7 +481,6 @@ export function WeightsVignette({
           </div>
         </div>
 
-        {/* 3 · classifica */}
         <div className="wv-col wv-rank">
           <div className="wv-label">3 · La classifica per te</div>
           <div className="wv-rlist" data-cur="top">
@@ -546,7 +543,6 @@ export function WeightsVignette({
           </svg>
         </span>
 
-        {/* frase finale */}
         <div className="wv-foot">
           <span>
             Stessi dati. Priorità diverse. <b>Scelta diversa.</b>
@@ -583,7 +579,6 @@ const CSS = `
 .wv-label{ font:600 .82cqw/1 ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); margin-bottom:1.4cqw; }
 .wv-col{ min-width:0; display:flex; flex-direction:column; }
 
-/* profili */
 .wv-plist{ display:grid; gap:1cqw; }
 .wv-profile{ all:unset; cursor:pointer; position:relative; overflow:hidden; display:grid; grid-template-columns:auto 1fr; column-gap:.9cqw; row-gap:.5cqw; align-items:center;
   padding:1.1cqw 1.2cqw; border-radius:1.3cqw; background:rgba(255,255,255,.45); box-shadow:inset 0 0 0 1px rgba(31,42,68,.06);
@@ -656,7 +651,6 @@ const CSS = `
 .wv-bar i{ display:block; height:100%; border-radius:99px; transition:width .9s cubic-bezier(.2,.8,.2,1) calc(.35s + var(--i) * 55ms), background .9s; }
 .wv-w{ font-style:normal; font-size:.74cqw; color:var(--muted); text-align:right; }
 
-/* classifica */
 .wv-rlist{ position:relative; height:calc(3 * 7.6cqw + 2 * 1cqw); }
 .wv-rcard{ position:absolute; left:0; right:0; top:0; height:7.6cqw; display:grid; grid-template-columns:auto 7.4cqw 1fr auto; align-items:center; column-gap:.9cqw;
   padding:0 1.2cqw; border-radius:1.3cqw; background:#fff; box-shadow:0 .8cqw 2cqw -1.2cqw rgba(31,42,68,.22), inset 0 0 0 1px rgba(31,42,68,.05);
@@ -673,7 +667,6 @@ const CSS = `
 .wv-rcard strong{ font-family:var(--font-heading,inherit); font-weight:800; font-size:2cqw; counter-reset:n var(--wv-n); transition:--wv-n .9s ease-out .7s; }
 .wv-rcard strong::after{ content:counter(n); }
 
-/* piede */
 .wv-foot{ grid-column:1 / -1; display:flex; justify-content:space-between; align-items:center; gap:2cqw; margin:0 -3cqw; padding:1.5cqw 3cqw;
   border-top:1px solid rgba(31,42,68,.06); background:rgba(255,255,255,.55); }
 .wv-foot span{ font-size:1.25cqw; color:var(--muted); }

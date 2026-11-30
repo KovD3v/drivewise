@@ -1,4 +1,3 @@
-/** Persistenza locale della sessione di Scelta Guidata. */
 import type { DecisionProfile } from "./decision-profile";
 import { safeLocal } from "./safe-storage";
 

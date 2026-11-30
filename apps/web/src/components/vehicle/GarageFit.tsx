@@ -43,7 +43,6 @@ function PreviewBadge() {
   );
 }
 
-/** Numero che conta da 0 al valore, quando entra in viewport. */
 function CountNumber({ value, delay = 0 }: { value: number; delay?: number }) {
   const reduce = useReducedMotion();
   const ref = useRef<HTMLSpanElement>(null);

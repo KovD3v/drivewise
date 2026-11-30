@@ -238,7 +238,6 @@ const CSS = `
 .lv-month strong{ font-family:var(--font-heading,inherit); font-weight:800; font-size:3.4cqw; line-height:1; counter-reset:m var(--lv-m); --lv-m:36; animation:lv-month 16s linear infinite both; }
 .lv-month strong::after{ content:counter(m); }
 
-/* card */
 .lv-card{ position:absolute; top:21%; left:calc(var(--x) - 8.6%); width:17.2%; min-height:30%; padding:1.2cqw 1.2cqw 1.3cqw; border-radius:1.4cqw; background:#fff;
   box-shadow:0 1cqw 2.6cqw -1.2cqw rgba(31,42,68,.22), 0 0 0 1px rgba(31,42,68,.05);
   display:flex; flex-direction:column; gap:.7cqw;
@@ -260,7 +259,6 @@ const CSS = `
 .lv-peach{ --tone:var(--peach); --tone-ink:var(--peach-ink); } .lv-lavender{ --tone:var(--lavender); --tone-ink:var(--lavender-ink); }
 .lv-butter{ --tone:var(--butter); --tone-ink:var(--butter-ink); }
 
-/* strada */
 .lv-road{ position:absolute; left:3%; right:3%; top:78%; height:7%; border-radius:99px; background:rgba(255,255,255,.75); box-shadow:inset 0 0 0 1px rgba(31,42,68,.06); }
 .lv-lane{ position:absolute; left:2%; right:2%; top:50%; border-top:2px dashed rgba(31,42,68,.14); }
 .lv-fill{ position:absolute; left:0; top:0; bottom:0; border-radius:99px; background:linear-gradient(90deg, rgba(207,241,230,.9), rgba(230,224,255,.9)); animation:lv-fill 16s cubic-bezier(.45,0,.2,1) infinite both; }

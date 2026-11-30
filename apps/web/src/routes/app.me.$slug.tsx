@@ -102,7 +102,6 @@ function FeatureDetail() {
             </motion.div>
           </div>
 
-          {/* Mockup astratto coerente col brand */}
           <motion.div
             initial={reduce ? false : { opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}

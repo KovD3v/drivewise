@@ -8,7 +8,6 @@ import { EASE } from "@/lib/motion";
 import { homeFaqs as faqs } from "@/lib/home-faqs";
 import { HOME_SECTION } from "@/components/site/home-sections";
 
-/** Progressive "typing" of an answer, character by character. */
 function Typewriter({ text, enabled }: { text: string; enabled: boolean }) {
   const [count, setCount] = useState(enabled ? 0 : text.length);
 

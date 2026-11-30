@@ -7,10 +7,10 @@ import { cn } from "@/lib/utils";
 type SectionMark = { top: number; label: string; ratio: number };
 
 /**
- * Wayfinding di lettura condiviso da tutto il portale:
- * 1. binario verticale con progresso e punti per ogni sezione (desktop);
- * 2. "sliver" in fondo alla viewport che lascia intravedere il contenuto successivo;
- * 3. indicatore discreto che compare solo dopo un paio di secondi di inattività.
+ * Wayfinding di lettura delle pagine legali:
+ * - binario verticale con progresso e punti per ogni sezione (desktop);
+ * - "sliver" in fondo alla viewport che lascia intravedere il contenuto successivo;
+ * - indicatore discreto che compare solo dopo un paio di secondi di inattività.
  *
  * Tutti gli agganci sono basati sul montaggio reale del componente e su
  * misurazioni del DOM: funzionano sia in hard load sia in navigazione SPA.
@@ -86,7 +86,6 @@ export function ScrollWayfinding() {
 
   return (
     <>
-      {/* 1 — binario di lettura */}
       {marks.length > 1 && (
         <div className="pointer-events-none fixed top-1/2 right-5 z-40 hidden -translate-y-1/2 lg:block">
           <div className="pointer-events-auto relative flex h-[42vh] w-6 justify-center">
@@ -121,7 +120,6 @@ export function ScrollWayfinding() {
         </div>
       )}
 
-      {/* 2 — sliver: accenno del contenuto che continua */}
       <div
         aria-hidden
         className={cn(
@@ -130,7 +128,6 @@ export function ScrollWayfinding() {
         )}
       />
 
-      {/* 3 — promemoria discreto dopo qualche secondo di inattività */}
       <AnimatePresence>
         {idle && !atEnd && (
           <motion.div

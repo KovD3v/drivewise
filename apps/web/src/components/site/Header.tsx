@@ -83,7 +83,6 @@ export function Header({ homeNavigation = false }: { homeNavigation?: boolean })
             ))}
           </nav>
 
-          {/* azioni: profilo (secondaria) + Inizia (principale), separate dai link */}
           <div className="flex items-center gap-2.5 border-l border-border/70 pl-6">
             <AppTransitionLink
               to="/app/me"

@@ -7,11 +7,9 @@ import { Fragment, useEffect, useRef, type ReactNode, type PointerEvent } from "
  * - <SectionAurora />  macchie pastello sfocate in lento movimento, da mettere come primo figlio di una <section className="relative isolate …">.
  * - <TiltCard>         card che si inclina appena verso il mouse con un alone di luce (solo dispositivi con mouse).
  * - <RevealText />     titolo che entra parola per parola la prima volta che è visibile.
- * Le classi globali (.dw-band, .btn-shine) e i keyframes sono in effects.css.
  * Tutto si disattiva con prefers-reduced-motion.
  */
 
-/* ---------------- 4 · aurora ---------------- */
 export function SectionAurora({ variant = "mint" }: { variant?: "mint" | "lavender" | "peach" }) {
   return (
     <div className={`dw-aurora dw-aurora-${variant}`} aria-hidden>
@@ -22,7 +20,6 @@ export function SectionAurora({ variant = "mint" }: { variant?: "mint" | "lavend
   );
 }
 
-/* ---------------- 5 · card vive ---------------- */
 export function TiltCard({ children, className = "", max = 5 }: { children: ReactNode; className?: string; max?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const enabled = useRef(false);
@@ -63,7 +60,6 @@ export function TiltCard({ children, className = "", max = 5 }: { children: Reac
   );
 }
 
-/* ---------------- 6 · titoli rivelati ---------------- */
 export function RevealText({ text, className = "" }: { text: string; className?: string }) {
   const { ref } = useScrollReveal<HTMLSpanElement>();
 

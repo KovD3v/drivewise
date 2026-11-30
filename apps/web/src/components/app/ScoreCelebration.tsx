@@ -13,7 +13,6 @@ type Particle = {
   color: string;
 };
 
-/** Intensità dell'effetto in base al punteggio. */
 function intensityFor(score: number) {
   if (score >= 85) return { particles: 38, spread: 175, glow: 1 } as const;
   if (score >= 60) return { particles: 20, spread: 130, glow: 0.55 } as const;

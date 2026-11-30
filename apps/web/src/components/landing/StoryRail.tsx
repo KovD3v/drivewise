@@ -6,7 +6,6 @@ import { HOME_SECTION } from "@/components/site/home-sections";
  * Indice della storia, fisso sul lato destro (solo da 1024 px in su).
  * Un punto per capitolo; il capitolo corrente è evidenziato e la linea si riempie fino a lì.
  * Le etichette compaiono al passaggio del mouse o con la tastiera; il clic porta al capitolo.
- * Sostituisce l'indicatore a pallini già presente sul lato destro della home.
  */
 
 const CHAPTERS = [

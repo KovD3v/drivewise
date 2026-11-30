@@ -3,7 +3,6 @@ import { EASE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { stepThemes, tintClasses, type StepTheme, type StepThemeId, type Tint } from "./wizard-theme";
 
-/** Motivo di sfondo discreto, diverso per tema della domanda. */
 function Motif({ kind, tint }: { kind: StepTheme["motif"]; tint: Tint }) {
   const stroke = tint === "accent" ? "var(--accent)" : "var(--primary)";
   return (
