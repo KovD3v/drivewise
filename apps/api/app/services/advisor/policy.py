@@ -68,6 +68,18 @@ ExclusionReason = Literal[
 ]
 _EXCLUSION_RANK = {reason: rank for rank, reason in enumerate(get_args(ExclusionReason))}
 
+# Spec metrics a candidate must state and cite from a permitted source. Every car
+# needs the base ones. An electric car adds its energy metrics, a plug-in hybrid
+# none, any other fuel its liquid consumption; each maps to its missing-value code.
+BASE_SPEC_METRICS = ("body_style", "fuel_type", "seats", "cargo_volume_liters")
+ELECTRIC_METRICS: dict[str, ExclusionReason] = {
+    "energy_consumption_kwh_100km": "missing_ev_consumption",
+    "wltp_range_km": "missing_ev_range",
+}
+LIQUID_METRICS: dict[str, ExclusionReason] = {
+    "consumption_l_100km": "missing_liquid_consumption",
+}
+
 
 def ordered_exclusion_counts(counts: dict[str, int]) -> dict[str, int]:
     """Non-zero counts in `ExclusionReason` order; unknown codes last, alphabetically."""

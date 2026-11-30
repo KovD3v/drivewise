@@ -604,8 +604,8 @@ def test_candidate_query_recognizes_phev_without_removing_source_gates():
     AdvisorRepository(conn).list_candidates(as_of=AS_OF)
     sql = conn.calls[0][0]
     assert "'plug_in_hybrid_petrol'" in sql
-    metrics_gate = sql[sql.index("AND (\n                (\n                  lower(s.fuel_type)") :]
-    assert "OR lower(s.fuel_type) = 'plug_in_hybrid_petrol'" in metrics_gate
+    # A plug-in hybrid is exempt from the liquid-consumption value and provenance cases.
+    assert "s.fuel_type NOT IN ('electric', 'plug_in_hybrid_petrol')" in sql
     assert "unsupported_phev" not in sql
     assert "ranking_permission = 'permitted'" in sql
     assert "import_run.status = 'completed'" in sql

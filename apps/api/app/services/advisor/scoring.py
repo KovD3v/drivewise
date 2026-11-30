@@ -33,8 +33,11 @@ from app.services.advisor.issues import ISSUES_VERSION, known_issue_penalty
 from app.services.advisor import messages_it
 from app.services.advisor.powertrain import POWERTRAIN_FIT_VERSION, powertrain_fit
 from app.services.advisor.policy import (
+    BASE_SPEC_METRICS,
     BUDGET_TOLERANCE,
+    ELECTRIC_METRICS,
     FRESHNESS_DAYS,
+    LIQUID_METRICS,
     SCORING_VERSION,
     ExclusionReason,
     condition_group,
@@ -377,16 +380,14 @@ def _exclusion_reason(
         return "missing_cargo"
 
     if fuel_type == "electric":
-        if _positive_number(spec.get("energy_consumption_kwh_100km")) is None:
-            return "missing_ev_consumption"
-        ev_range = _positive_number(spec.get("wltp_range_km"))
-        if ev_range is None:
-            return "missing_ev_range"
-    elif (
-        fuel_type != "plug_in_hybrid_petrol"
-        and _positive_number(spec.get("consumption_l_100km")) is None
-    ):
-        return "missing_liquid_consumption"
+        energy_metrics = ELECTRIC_METRICS
+    elif fuel_type == "plug_in_hybrid_petrol":
+        energy_metrics = {}
+    else:
+        energy_metrics = LIQUID_METRICS
+    for metric, reason in energy_metrics.items():
+        if _positive_number(spec.get(metric)) is None:
+            return reason
 
     if not _has_spec_provenance(candidate, spec):
         return "missing_spec_provenance"
@@ -469,28 +470,18 @@ def _has_spec_provenance(
     candidate: dict[str, Any],
     spec: dict[str, Any],
 ) -> bool:
-    required_metrics = {
-        "body_style",
-        "fuel_type",
-        "seats",
-        "cargo_volume_liters",
-    }
+    required_metrics = set(BASE_SPEC_METRICS)
     if spec.get("fuel_type") == "electric":
-        required_metrics.update(
-            {"energy_consumption_kwh_100km", "wltp_range_km"}
-        )
+        required_metrics.update(ELECTRIC_METRICS)
     elif spec.get("fuel_type") == "plug_in_hybrid_petrol":
+        # A plug-in hybrid cites whichever energy metrics it states.
         required_metrics.update(
             metric
-            for metric in (
-                "consumption_l_100km",
-                "energy_consumption_kwh_100km",
-                "wltp_range_km",
-            )
+            for metric in (*LIQUID_METRICS, *ELECTRIC_METRICS)
             if spec.get(metric) is not None
         )
     else:
-        required_metrics.add("consumption_l_100km")
+        required_metrics.update(LIQUID_METRICS)
     if price_basis(candidate) == "list_price":
         required_metrics.add("list_price_eur")
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from collections.abc import Iterable
 from typing import Any, get_args
 from uuid import UUID, uuid4
 
@@ -20,8 +21,15 @@ from app.repositories.list_price import (
     list_price_block,
 )
 from app.schemas.advisor import AdvisorRecommendationGroup
-from app.services.advisor.policy import FRESHNESS_DAYS, SCORING_VERSION, is_https_url
-
+from app.services.advisor.policy import (
+    BASE_SPEC_METRICS,
+    ELECTRIC_METRICS,
+    FRESHNESS_DAYS,
+    LIQUID_METRICS,
+    SCORING_VERSION,
+    ExclusionReason,
+    is_https_url,
+)
 
 
 def _sql_values(literal: Any) -> str:
@@ -35,7 +43,11 @@ _FUEL_TYPES_SQL = _sql_values(FuelType)
 _BODY_STYLES_SQL = _sql_values(BodyStyle)
 _OFFER_CONDITIONS_SQL = _sql_values(OfferCondition)
 
-_CANDIDATE_SPEC_COLUMNS = f"""
+
+def _vehicle_spec_columns(identity: str, base_price: str) -> str:
+    """Vehicle `v` and spec `s` columns, with the vehicle body style and fuel type
+    read from alias `identity` and the vehicle price from the `base_price` SQL."""
+    return f"""
             SELECT
               v.id AS vehicle_id,
               v.canonical_key,
@@ -44,19 +56,21 @@ _CANDIDATE_SPEC_COLUMNS = f"""
               v.model,
               v.model_year,
               v.catalog_version, v.vehicle_type, v.generation_key, v.phase_key,
-              v.body_style AS vehicle_body_style,
-              v.fuel_type AS vehicle_fuel_type,
+              {identity}.body_style AS vehicle_body_style,
+              {identity}.fuel_type AS vehicle_fuel_type,
               v.market,
-              v.base_price_eur,
+              {base_price} AS base_price_eur,
               s.id AS spec_id,{spec_columns("s")},
-              s.generation_name,
+"""
+
+
+_CANDIDATE_SPEC_COLUMNS = _vehicle_spec_columns("v", "v.base_price_eur") + """              s.generation_name,
               s.restyling_label,
               s.category,
               s.length_mm,
               s.width_mm,
               s.height_mm,
               s.curb_weight_kg,
-              s.engine_code,
               s.power_kw,
               s.transmission_type,
               s.acceleration_0_100_s,
@@ -64,7 +78,7 @@ _CANDIDATE_SPEC_COLUMNS = f"""
               s.braking_100_0_m,
 """
 
-_CANDIDATE_LISTING_COLUMNS = """              l.id AS listing_id,
+_OFFER_COLUMNS = """              l.id AS listing_id,
               l.source_id,
               l.listing_ref,
               l.title,
@@ -77,7 +91,9 @@ _CANDIDATE_LISTING_COLUMNS = """              l.id AS listing_id,
               l.last_seen_at,
               l.valid_until,
               l.is_active,
-              listing_source.name AS listing_source_name,
+"""
+
+_CANDIDATE_LISTING_COLUMNS = _OFFER_COLUMNS + """              listing_source.name AS listing_source_name,
               listing_source.license AS listing_source_license,
               listing_source.ranking_permission AS listing_source_ranking_permission,
               import_run.status AS import_status,
@@ -223,23 +239,47 @@ _CANDIDATE_CHILDREN = """              COALESCE(
               ) AS technology_comfort_features
 """
 
-# One request-independent definition of an eligible offer. The offer query applies it
-# to its own row; the list-price query asks that no such offer exists for the spec.
-_ELIGIBLE_OFFER_GATES = """              AND upper(listing_source.market) = """ + _SUPPORTED_MARKET_SQL + """
-              AND listing_source.ranking_permission = 'permitted'
-              AND l.is_active IS TRUE
-              AND l.last_seen_at >= %s
-              AND (l.valid_until IS NULL OR l.valid_until >= %s)
-              AND nullif(trim(l.source_url), '') IS NOT NULL
-              AND nullif(trim(listing_source.name), '') IS NOT NULL
-              AND nullif(trim(listing_source.license), '') IS NOT NULL
-              AND l.price_eur IS NOT NULL
-              AND l.condition IN (""" + _OFFER_CONDITIONS_SQL + """)
-              AND (
-                l.condition = 'new'
-                OR l.mileage IS NOT NULL
-              )
+# One request-independent definition of an eligible offer: each gate under the code
+# `count_excluded_candidates` reports when it is the first to fail. The offer query
+# applies every gate, the list-price query asks that no offer for the spec passes
+# them, and Model Analysis applies the offer terms. A gate and its negation would
+# disagree on NULL, but the columns a gate does not test for NULL (source market and
+# ranking_permission, last_seen_at, condition) are NOT NULL.
+_OFFER_GATES: dict[ExclusionReason, str] = {
+    "non_it_market": f"upper(listing_source.market) = {_SUPPORTED_MARKET_SQL}",
+    "source_not_permitted": "listing_source.ranking_permission = 'permitted'",
+    "inactive_offer": "l.is_active IS TRUE",
+    "stale_offer": "l.last_seen_at >= %s",
+    "expired_offer": "(l.valid_until IS NULL OR l.valid_until >= %s)",
+    "unreviewed_source": (
+        "nullif(trim(l.source_url), '') IS NOT NULL"
+        " AND nullif(trim(listing_source.name), '') IS NOT NULL"
+        " AND nullif(trim(listing_source.license), '') IS NOT NULL"
+    ),
+    "missing_price": "l.price_eur IS NOT NULL",
+    "invalid_condition": f"l.condition IN ({_OFFER_CONDITIONS_SQL})",
+    "missing_mileage": "(l.condition = 'new' OR l.mileage IS NOT NULL)",
+}
+_OFFER_TERMS = (
+    "stale_offer",
+    "expired_offer",
+    "missing_price",
+    "invalid_condition",
+    "missing_mileage",
+)
+
+
+def _all_of(gates: Iterable[str]) -> str:
+    return "".join(f"              AND {gate}\n" for gate in gates)
+
+
+def _offer_fails(reason: ExclusionReason) -> str:
+    return f"""                WHEN NOT ({_OFFER_GATES[reason]})
+                  THEN '{reason}'
 """
+
+
+_ELIGIBLE_OFFER_GATES = _all_of(_OFFER_GATES.values())
 
 _NO_ELIGIBLE_OFFER = """              AND NOT EXISTS (
                 SELECT 1
@@ -254,207 +294,108 @@ _NO_ELIGIBLE_OFFER = """              AND NOT EXISTS (
 """ + _ELIGIBLE_OFFER_GATES + """              )
 """
 
+
+def _cites(metric: str) -> str:
+    """Spec `s` has a current provenance row, from a permitted source, that supports
+    the metric named by the SQL text expression `metric`."""
+    return f"""EXISTS (
+                    SELECT 1
+                    FROM catalog_read_provenance AS cited
+                    JOIN sources AS cited_source
+                      ON cited_source.id = cited.source_id
+                    WHERE cited.spec_id = s.id
+                      AND cited.is_current
+                      AND cited_source.ranking_permission = 'permitted'
+                      AND COALESCE(
+                        cited.metadata->'supported_metrics',
+                        cited.metadata->'metrics',
+                        '[]'::jsonb
+                      ) ? {metric}
+                  )"""
+
+
+def _cites_all(metrics: Iterable[str]) -> str:
+    return " AND ".join(_cites(f"'{metric}'") for metric in metrics)
+
+
+_BASE_METRIC_ROWS = ", ".join(f"('{metric}')" for metric in BASE_SPEC_METRICS)
+# Every case below runs after the fuel type is known to be a supported one.
+_ELECTRIC_SQL = "s.fuel_type = 'electric'"
+_LIQUID_SQL = "s.fuel_type NOT IN ('electric', 'plug_in_hybrid_petrol')"
+
+
+def _missing_values(fuel_sql: str, metrics: dict[str, ExclusionReason]) -> str:
+    return "".join(
+        f"""                WHEN {fuel_sql}
+                  AND s.{metric} IS NULL
+                  THEN '{reason}'
+"""
+        for metric, reason in metrics.items()
+    )
+
+
 # Spec exclusion reasons shared by offers and list-price variants, in scoring order.
-_SPEC_EXCLUSION_CASES = """                WHEN nullif(trim(s.body_style), '') IS NULL
+_SPEC_EXCLUSION_CASES = f"""                WHEN nullif(trim(s.body_style), '') IS NULL
                   THEN 'missing_body_style'
                 WHEN nullif(trim(s.fuel_type), '') IS NULL
                   THEN 'missing_fuel_type'
-                WHEN s.fuel_type NOT IN (""" + _FUEL_TYPES_SQL + """)
+                WHEN s.fuel_type NOT IN ({_FUEL_TYPES_SQL})
                   THEN 'unsupported_fuel_type'
-                WHEN s.body_style NOT IN (""" + _BODY_STYLES_SQL + """)
+                WHEN s.body_style NOT IN ({_BODY_STYLES_SQL})
                   THEN 'unsupported_body_style'
                 WHEN s.seats IS NULL
                   THEN 'missing_seats'
                 WHEN s.cargo_volume_liters IS NULL
                   THEN 'missing_cargo'
-                WHEN lower(s.fuel_type) = 'electric'
-                  AND s.energy_consumption_kwh_100km IS NULL
-                  THEN 'missing_ev_consumption'
-                WHEN lower(s.fuel_type) = 'electric'
-                  AND s.wltp_range_km IS NULL
-                  THEN 'missing_ev_range'
-                WHEN lower(s.fuel_type) <> 'electric'
-                  AND lower(s.fuel_type) <> 'plug_in_hybrid_petrol'
-                  AND s.consumption_l_100km IS NULL
-                  THEN 'missing_liquid_consumption'
-                WHEN EXISTS (
+{_missing_values(_ELECTRIC_SQL, ELECTRIC_METRICS)}{_missing_values(_LIQUID_SQL, LIQUID_METRICS)}                WHEN EXISTS (
                   SELECT 1
                   FROM (
-                    VALUES
-                      ('body_style'),
-                      ('fuel_type'),
-                      ('seats'),
-                      ('cargo_volume_liters')
+                    VALUES {_BASE_METRIC_ROWS}
                   ) AS required_metric(metric)
-                  WHERE NOT EXISTS (
-                    SELECT 1
-                    FROM catalog_read_provenance AS required_provenance
-                    JOIN sources AS required_provenance_source
-                      ON required_provenance_source.id = required_provenance.source_id
-                    WHERE required_provenance.spec_id = s.id
-                      AND required_provenance.is_current
-                      AND required_provenance_source.ranking_permission = 'permitted'
-                      AND COALESCE(
-                        required_provenance.metadata->'supported_metrics',
-                        required_provenance.metadata->'metrics',
-                        '[]'::jsonb
-                      ) ? required_metric.metric
-                  )
-                ) OR (
-                  s.fuel_type = 'electric'
-                  AND (
-                    NOT EXISTS (
-                      SELECT 1
-                      FROM catalog_read_provenance AS energy_provenance
-                      JOIN sources AS energy_provenance_source
-                        ON energy_provenance_source.id = energy_provenance.source_id
-                      WHERE energy_provenance.spec_id = s.id
-                        AND energy_provenance.is_current
-                        AND energy_provenance_source.ranking_permission = 'permitted'
-                        AND COALESCE(
-                          energy_provenance.metadata->'supported_metrics',
-                          energy_provenance.metadata->'metrics',
-                          '[]'::jsonb
-                        ) ? 'energy_consumption_kwh_100km'
-                    )
-                    OR NOT EXISTS (
-                      SELECT 1
-                      FROM catalog_read_provenance AS range_provenance
-                      JOIN sources AS range_provenance_source
-                        ON range_provenance_source.id = range_provenance.source_id
-                      WHERE range_provenance.spec_id = s.id
-                        AND range_provenance.is_current
-                        AND range_provenance_source.ranking_permission = 'permitted'
-                        AND COALESCE(
-                          range_provenance.metadata->'supported_metrics',
-                          range_provenance.metadata->'metrics',
-                          '[]'::jsonb
-                        ) ? 'wltp_range_km'
-                    )
-                  )
-                ) OR (
-                  s.fuel_type <> 'electric'
-                  AND s.fuel_type <> 'plug_in_hybrid_petrol'
-                  AND NOT EXISTS (
-                    SELECT 1
-                    FROM catalog_read_provenance AS liquid_provenance
-                    JOIN sources AS liquid_provenance_source
-                      ON liquid_provenance_source.id = liquid_provenance.source_id
-                    WHERE liquid_provenance.spec_id = s.id
-                      AND liquid_provenance.is_current
-                      AND liquid_provenance_source.ranking_permission = 'permitted'
-                      AND COALESCE(
-                        liquid_provenance.metadata->'supported_metrics',
-                        liquid_provenance.metadata->'metrics',
-                        '[]'::jsonb
-                      ) ? 'consumption_l_100km'
-                  )
+                  WHERE NOT {_cites("required_metric.metric")}
                 )
+                  OR ({_ELECTRIC_SQL} AND NOT ({_cites_all(ELECTRIC_METRICS)}))
+                  OR ({_LIQUID_SQL} AND NOT ({_cites_all(LIQUID_METRICS)}))
                   THEN 'missing_spec_provenance'
 """
 
-# Spec gates shared by offer and list-price candidates: permitted provenance first,
-# then the values the car module scores.
-_SPEC_PROVENANCE_GATES = """              AND nullif(trim(v.model_family_key), '') IS NOT NULL
-              AND NOT EXISTS (
-                SELECT 1
-                FROM (
-                  VALUES
-                    ('body_style'),
-                    ('fuel_type'),
-                    ('seats'),
-                    ('cargo_volume_liters')
-                ) AS required_metric(metric)
-                WHERE NOT EXISTS (
-                  SELECT 1
-                  FROM catalog_read_provenance AS required_provenance
-                  JOIN sources AS required_provenance_source
-                    ON required_provenance_source.id = required_provenance.source_id
-                  WHERE required_provenance.spec_id = s.id
-                    AND required_provenance.is_current
-                    AND required_provenance_source.ranking_permission = 'permitted'
-                    AND COALESCE(
-                      required_provenance.metadata->'supported_metrics',
-                      required_provenance.metadata->'metrics',
-                      '[]'::jsonb
-                    ) ? required_metric.metric
-                )
-              )
-              AND (
-                (
-                  s.fuel_type = 'electric'
-                  AND EXISTS (
-                    SELECT 1
-                    FROM catalog_read_provenance AS energy_provenance
-                    JOIN sources AS energy_provenance_source
-                      ON energy_provenance_source.id = energy_provenance.source_id
-                    WHERE energy_provenance.spec_id = s.id
-                      AND energy_provenance.is_current
-                      AND energy_provenance_source.ranking_permission = 'permitted'
-                      AND COALESCE(
-                        energy_provenance.metadata->'supported_metrics',
-                        energy_provenance.metadata->'metrics',
-                        '[]'::jsonb
-                      ) ? 'energy_consumption_kwh_100km'
-                  )
-                  AND EXISTS (
-                    SELECT 1
-                    FROM catalog_read_provenance AS range_provenance
-                    JOIN sources AS range_provenance_source
-                      ON range_provenance_source.id = range_provenance.source_id
-                    WHERE range_provenance.spec_id = s.id
-                      AND range_provenance.is_current
-                      AND range_provenance_source.ranking_permission = 'permitted'
-                      AND COALESCE(
-                        range_provenance.metadata->'supported_metrics',
-                        range_provenance.metadata->'metrics',
-                        '[]'::jsonb
-                      ) ? 'wltp_range_km'
-                  )
-                )
-                OR s.fuel_type = 'plug_in_hybrid_petrol'
-                OR (
-                  s.fuel_type <> 'electric'
-                  AND s.fuel_type <> 'plug_in_hybrid_petrol'
-                  AND EXISTS (
-                    SELECT 1
-                    FROM catalog_read_provenance AS liquid_provenance
-                    JOIN sources AS liquid_provenance_source
-                      ON liquid_provenance_source.id = liquid_provenance.source_id
-                    WHERE liquid_provenance.spec_id = s.id
-                      AND liquid_provenance.is_current
-                      AND liquid_provenance_source.ranking_permission = 'permitted'
-                      AND COALESCE(
-                        liquid_provenance.metadata->'supported_metrics',
-                        liquid_provenance.metadata->'metrics',
-                        '[]'::jsonb
-                      ) ? 'consumption_l_100km'
-                  )
-                )
-              )
+# A spec is a candidate when it has its identity keys and no exclusion case fires.
+_SPEC_GATES = f"""              AND nullif(trim(v.model_family_key), '') IS NOT NULL
+              AND nullif(trim(s.variant_key), '') IS NOT NULL
+              AND (CASE
+{_SPEC_EXCLUSION_CASES}              END) IS NULL
 """
 
-_SPEC_VALUE_GATES = """              AND nullif(trim(s.variant_key), '') IS NOT NULL
-              AND nullif(trim(s.body_style), '') IS NOT NULL
-              AND nullif(trim(s.fuel_type), '') IS NOT NULL
-              AND s.fuel_type IN (""" + _FUEL_TYPES_SQL + """)
-              AND s.body_style IN (""" + _BODY_STYLES_SQL + """)
-              AND s.seats IS NOT NULL
-              AND s.cargo_volume_liters IS NOT NULL
-              AND (
-                (
-                  lower(s.fuel_type) = 'electric'
-                  AND s.energy_consumption_kwh_100km IS NOT NULL
-                  AND s.wltp_range_km IS NOT NULL
-                )
-                OR lower(s.fuel_type) = 'plug_in_hybrid_petrol'
-                OR (
-                  lower(s.fuel_type) <> 'electric'
-                  AND lower(s.fuel_type) <> 'plug_in_hybrid_petrol'
-                  AND s.consumption_l_100km IS NOT NULL
-                )
-              )
-"""
+
+# The item fields stored in score_breakdown, as the API returns them.
+_STORED_ITEM_FIELDS = {
+    "decision_status",
+    "decision_score",
+    "decision_confidence",
+    "structural_fit",
+    "preference_fit",
+    "pillar_scores",
+    "penalties",
+    "missing_factors",
+    "warnings",
+    "module_versions",
+    "assumptions",
+    "strengths",
+    "score_composition",
+    "component_scores",
+    "positive_factors",
+    "tradeoffs",
+    "evidence",
+    "price_basis",
+    "list_price",
+    "provenance",
+}
+_CONFIDENCE_COMPONENTS = (
+    "profile_completeness",
+    "evidence_completeness",
+    "ranking_stability",
+    "ranking_comparison",
+)
 
 
 class AdvisorRepository:
@@ -501,8 +442,7 @@ class AdvisorRepository:
             + CAR_ONLY_SQL
             + "\n"
             + _ELIGIBLE_OFFER_GATES
-            + _SPEC_PROVENANCE_GATES
-            + _SPEC_VALUE_GATES
+            + _SPEC_GATES
             + """            UNION ALL
 """
             + _CANDIDATE_SPEC_COLUMNS
@@ -531,8 +471,7 @@ class AdvisorRepository:
               AND list_price.decision_id IS NOT NULL
               AND list_price.source_url LIKE """ + _HTTPS_URL_PATTERN_SQL + """
 """
-            + _SPEC_PROVENANCE_GATES
-            + _SPEC_VALUE_GATES
+            + _SPEC_GATES
             + """            ORDER BY
               candidate_branch,
               sort_condition,
@@ -565,19 +504,14 @@ class AdvisorRepository:
                 WHEN NOT """ + CAR_ONLY_SQL + """
                   THEN 'unsupported_vehicle_type'
                 WHEN upper(v.market) <> """ + _SUPPORTED_MARKET_SQL + """
-                  OR upper(listing_source.market) <> """ + _SUPPORTED_MARKET_SQL + """
+                  OR NOT (""" + _OFFER_GATES["non_it_market"] + """)
                   THEN 'non_it_market'
-                WHEN listing_source.ranking_permission <> 'permitted'
-                  THEN 'source_not_permitted'
-                WHEN l.is_active IS NOT TRUE
-                  THEN 'inactive_offer'
-                WHEN l.last_seen_at IS NULL OR l.last_seen_at < %s
-                  THEN 'stale_offer'
-                WHEN l.valid_until IS NOT NULL AND l.valid_until < %s
-                  THEN 'expired_offer'
-                WHEN nullif(trim(l.source_url), '') IS NULL
-                  OR nullif(trim(listing_source.name), '') IS NULL
-                  OR nullif(trim(listing_source.license), '') IS NULL
+"""
+            + _offer_fails("source_not_permitted")
+            + _offer_fails("inactive_offer")
+            + _offer_fails("stale_offer")
+            + _offer_fails("expired_offer")
+            + """                WHEN NOT (""" + _OFFER_GATES["unreviewed_source"] + """)
                   OR import_run.status IS DISTINCT FROM 'completed'
                   THEN 'unreviewed_source'
                 WHEN l.spec_id IS NULL OR s.id IS NULL
@@ -586,13 +520,12 @@ class AdvisorRepository:
                   THEN 'unresolved_spec'
                 WHEN nullif(trim(v.model_family_key), '') IS NULL
                   THEN 'missing_model_family_key'
-                WHEN l.price_eur IS NULL
-                  THEN 'missing_price'
-                WHEN l.condition NOT IN (""" + _OFFER_CONDITIONS_SQL + """)
-                  THEN 'invalid_condition'
-                WHEN l.condition IN ('used', 'certified') AND l.mileage IS NULL
-                  THEN 'missing_mileage'
-""" + _SPEC_EXCLUSION_CASES + """                ELSE NULL
+"""
+            + _offer_fails("missing_price")
+            + _offer_fails("invalid_condition")
+            + _offer_fails("missing_mileage")
+            + _SPEC_EXCLUSION_CASES
+            + """                ELSE NULL
               END AS reason
               FROM listings AS l
               JOIN vehicles AS v
@@ -664,35 +597,10 @@ class AdvisorRepository:
     def list_model_analysis_candidates(self) -> list[dict[str, Any]]:
         evaluation_time = datetime.now(timezone.utc)
         rows = self.conn.execute(
-            f"""
-            SELECT
-              v.id AS vehicle_id,
-              v.canonical_key,
-              v.model_family_key,
-              v.make,
-              v.model,
-              v.model_year,
-              v.catalog_version, v.vehicle_type, v.generation_key, v.phase_key,
-              s.body_style AS vehicle_body_style,
-              s.fuel_type AS vehicle_fuel_type,
-              v.market,
-              NULL::numeric AS base_price_eur,
-              s.id AS spec_id,{spec_columns("s")},
-"""
-            + LIST_PRICE_COLUMNS
-            + """              l.id AS listing_id,
-              l.source_id,
-              l.listing_ref,
-              l.title,
-              l.price_eur,
-              l.mileage,
-              l.condition,
-              l.location_region,
-              l.source_url,
-              l.listed_at,
-              l.last_seen_at,
-              l.valid_until,
-              l.is_active
+            _vehicle_spec_columns("s", "NULL::numeric")
+            + _OFFER_COLUMNS
+            + LIST_PRICE_COLUMNS.rstrip(",\n")
+            + """
             FROM vehicles AS v
             LEFT JOIN catalog_analysis_specs AS s
               ON s.vehicle_id = v.id
@@ -701,15 +609,9 @@ class AdvisorRepository:
             + """            LEFT JOIN catalog_usable_listings AS l
               ON l.vehicle_id = v.id
              AND l.spec_id = s.id
-             AND l.last_seen_at >= %s
-             AND (l.valid_until IS NULL OR l.valid_until >= %s)
-             AND l.price_eur IS NOT NULL
-             -- The Advisor offer rule: a used offer counts only with its mileage.
-             AND (
-               l.condition = 'new'
-               OR (l.condition IN ('used', 'certified') AND l.mileage IS NOT NULL)
-             )
-            WHERE """ + CAR_ONLY_SQL + """
+"""
+            + _all_of(_OFFER_GATES[reason] for reason in _OFFER_TERMS)
+            + """            WHERE """ + CAR_ONLY_SQL + """
             ORDER BY
               v.make,
               v.model,
@@ -730,7 +632,7 @@ class AdvisorRepository:
             candidate = grouped.setdefault(
                 vehicle_id,
                 {
-                    "vehicle": _model_analysis_vehicle(row),
+                    "vehicle": _vehicle_from_row(row),
                     "specs": [],
                     "listings": [],
                 },
@@ -741,7 +643,7 @@ class AdvisorRepository:
                 seen_specs.add(spec_id)
             listing_id = row["listing_id"]
             if listing_id is not None and listing_id not in seen_listings:
-                candidate["listings"].append(_model_analysis_listing(row))
+                candidate["listings"].append(_offer_from_row(row))
                 seen_listings.add(listing_id)
         return list(grouped.values())
 
@@ -788,44 +690,12 @@ class AdvisorRepository:
         for condition_group, rank, item in ranked:
             breakdown = {
                 "condition_group": condition_group,
-                "decision_status": item.decision_status,
-                "decision_score": item.decision_score,
-                "decision_confidence": item.decision_confidence,
+                **item.model_dump(mode="json", include=_STORED_ITEM_FIELDS),
                 "confidence_components": {
-                    key: item.evidence.get(key)
-                    for key in (
-                        "profile_completeness",
-                        "evidence_completeness",
-                        "ranking_stability",
-                        "ranking_comparison",
-                    )
+                    key: item.evidence[key]
+                    for key in _CONFIDENCE_COMPONENTS
                     if key in item.evidence
                 },
-                "structural_fit": item.structural_fit,
-                "preference_fit": item.preference_fit,
-                "pillar_scores": item.pillar_scores,
-                "penalties": item.penalties,
-                "missing_factors": item.missing_factors,
-                "warnings": item.warnings,
-                "module_versions": item.module_versions,
-                "assumptions": item.assumptions,
-                "strengths": item.strengths,
-                "score_composition": item.score_composition,
-                "component_scores": item.component_scores,
-                "positive_factors": [
-                    factor.model_dump(mode="json") for factor in item.positive_factors
-                ],
-                "tradeoffs": [
-                    factor.model_dump(mode="json") for factor in item.tradeoffs
-                ],
-                "evidence": item.evidence,
-                "price_basis": item.price_basis,
-                "list_price": (
-                    item.list_price.model_dump(mode="json") if item.list_price else None
-                ),
-                "provenance": [
-                    entry.model_dump(mode="json") for entry in item.provenance
-                ],
             }
             if "normalized_weights" in item.evidence:
                 breakdown["legacy_compatibility"] = {
@@ -900,25 +770,9 @@ def _candidate_from_row(row: dict[str, Any]) -> dict[str, Any]:
         "curb_weight_kg": trusted_dimensions["curb_weight_kg"],
         "power_kw": trusted_dimensions["power_kw"],
     }
-    offer = {
-        "id": row["listing_id"],
-        "vehicle_id": row["vehicle_id"],
-        "spec_id": row["spec_id"],
-        "source_id": row["source_id"],
-        "listing_ref": row["listing_ref"],
-        "title": row["title"],
-        "price_eur": row["price_eur"],
-        "mileage": row["mileage"],
-        "condition": row["condition"],
-        "location_region": row["location_region"],
-        "source_url": row["source_url"],
-        "listed_at": row["listed_at"],
-        "last_seen_at": row["last_seen_at"],
-        "valid_until": row["valid_until"],
-        "is_active": row["is_active"],
-    }
+    offer = _offer_from_row(row)
     candidate = {
-        "vehicle": _model_analysis_vehicle(row),
+        "vehicle": _vehicle_from_row(row),
         "spec": spec,
         "offer": offer,
         "source": {
@@ -965,7 +819,7 @@ def _candidate_from_row(row: dict[str, Any]) -> dict[str, Any]:
     return candidate
 
 
-def _model_analysis_vehicle(row: dict[str, Any]) -> dict[str, Any]:
+def _vehicle_from_row(row: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": row["vehicle_id"],
         "canonical_key": row["canonical_key"],
@@ -998,7 +852,7 @@ def _model_analysis_spec(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _model_analysis_listing(row: dict[str, Any]) -> dict[str, Any]:
+def _offer_from_row(row: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": row["listing_id"],
         "vehicle_id": row["vehicle_id"],
@@ -1018,31 +872,9 @@ def _model_analysis_listing(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-_LISTING_ROW_KEYS = (
-    "listing_id",
-    "source_id",
-    "listing_ref",
-    "title",
-    "price_eur",
-    "mileage",
-    "condition",
-    "location_region",
-    "source_url",
-    "listed_at",
-    "last_seen_at",
-    "valid_until",
-    "is_active",
-    "listing_source_name",
-    "listing_source_license",
-    "listing_source_ranking_permission",
-    "import_status",
-)
-
-
 def _list_price_candidate_from_row(row: dict[str, Any]) -> dict[str, Any]:
     """A variant with no eligible offer, evaluated as new at its list price (ADR-013)."""
-    # The list-price query has no listing columns; the shared mapper sees them as empty.
-    candidate = _candidate_from_row({**dict.fromkeys(_LISTING_ROW_KEYS), **row})
+    candidate = _candidate_from_row(row)
     candidate.update(
         offer=None,
         source=None,
@@ -1091,32 +923,34 @@ def _offer_provenance(
     return provenance
 
 
+# Spec metrics a candidate credits to their source, in the order it lists them.
+_CITED_METRICS = (
+    *BASE_SPEC_METRICS,
+    *LIQUID_METRICS,
+    *ELECTRIC_METRICS,
+    "length_mm",
+    "width_mm",
+    "height_mm",
+    "curb_weight_kg",
+    "power_kw",
+    "transmission_type",
+)
+
+
+def _supported_metrics(source: dict[str, Any]) -> set[str]:
+    metadata = source.get("metadata") or {}
+    return set(metadata.get("supported_metrics") or metadata.get("metrics") or [])
+
+
 def _metric_provenance(
     row: dict[str, Any],
     spec: dict[str, Any],
 ) -> list[dict[str, Any]]:
     provenance: list[dict[str, Any]] = []
-    technical_metrics = (
-        "body_style",
-        "fuel_type",
-        "seats",
-        "cargo_volume_liters",
-        "consumption_l_100km",
-        "energy_consumption_kwh_100km",
-        "wltp_range_km",
-        "length_mm",
-        "width_mm",
-        "height_mm",
-        "curb_weight_kg",
-        "power_kw",
-        "transmission_type",
-    )
     for source in row["spec_provenance"] or []:
         metadata = source.get("metadata") or {}
-        supported_metrics = set(
-            metadata.get("supported_metrics") or metadata.get("metrics") or []
-        )
-        for metric in technical_metrics:
+        supported_metrics = _supported_metrics(source)
+        for metric in _CITED_METRICS:
             if metric not in supported_metrics or spec.get(metric) is None:
                 continue
             provenance.append(
@@ -1141,12 +975,7 @@ def _trusted_metric(
     if value is None:
         return None
     for source in row.get("spec_provenance") or []:
-        source_url = source.get("source_url")
-        metadata = source.get("metadata") or {}
-        supported_metrics = set(
-            metadata.get("supported_metrics") or metadata.get("metrics") or []
-        )
-        if metric in supported_metrics and is_https_url(source_url):
+        if metric in _supported_metrics(source) and is_https_url(source.get("source_url")):
             return value
     return None
 
