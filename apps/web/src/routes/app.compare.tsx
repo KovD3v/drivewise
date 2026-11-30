@@ -1,5 +1,6 @@
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
 import { AppHeader } from "@/components/app/AppHeader";
+import { MessagePage, messageActionClass } from "@/components/app/MessagePage";
 import { Card, KeyValue } from "@/components/vehicle/primitives";
 import { PriceLine } from "@/components/vehicle/PriceLine";
 import { ListPricePanel, SourceCredits } from "@/components/vehicle/source-facts";
@@ -9,6 +10,7 @@ import { searchString, vehicleLink } from "@/lib/decision-search";
 import { vehicleName, vehicleTypeLabels } from "@/lib/vehicle-format";
 import { fromApiVehicle, getVehicleDetail, getVehiclesByType, type Vehicle } from "@/services/vehicleService";
 import { isUuid } from "@/lib/uuid";
+import { pageHead } from "@/lib/page-head";
 
 const title = "Confronto veicoli — DriveWise";
 const description = "Due veicoli del catalogo DriveWise affiancati, con prezzo di listino, consumi e fonti.";
@@ -49,17 +51,7 @@ export const Route = createFileRoute("/app/compare")({
       options,
     };
   },
-  head: () => ({
-    meta: [
-      { title },
-      { name: "description", content: description },
-      { property: "og:title", content: title },
-      { property: "og:description", content: description },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "robots", content: "noindex" },
-    ],
-  }),
+  head: () => pageHead({ title, description, noindex: true }),
   component: ComparePage,
   errorComponent: ({ error }) => (
     <div role="alert" className="p-10 text-center text-sm text-muted-foreground">
@@ -79,21 +71,16 @@ function ComparePage() {
 
   if (!first)
     return (
-      <div className="min-h-screen bg-background">
-        <AppHeader label="Confronto" maxWidth="max-w-[70rem]" />
-        <main className="mx-auto w-full max-w-[46rem] px-6 py-24 text-center sm:px-8">
-          <h1 className="font-heading text-[2rem] font-extrabold tracking-[-0.03em]">Scegli un veicolo da confrontare.</h1>
-          <p className="mt-4 text-[0.95rem] text-muted-foreground">
-            Apri la scheda di un veicolo e scegli “Confronta”.
-          </p>
-          <Link
-            to="/app/start"
-            className="mt-8 inline-flex h-12 items-center rounded-full bg-primary px-7 text-[0.95rem] font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
-          >
-            Vai alla Scelta Guidata
-          </Link>
-        </main>
-      </div>
+      <MessagePage
+        label="Confronto"
+        headerMaxWidth="max-w-[70rem]"
+        title="Scegli un veicolo da confrontare."
+        body="Apri la scheda di un veicolo e scegli “Confronta”."
+      >
+        <Link to="/app/start" className={messageActionClass}>
+          Vai alla Scelta Guidata
+        </Link>
+      </MessagePage>
     );
 
   const shown = second ? [first, second] : [first];

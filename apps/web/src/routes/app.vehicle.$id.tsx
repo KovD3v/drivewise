@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Check, ChevronDown, Minus } from "lucide-react";
@@ -9,8 +9,9 @@ import { Card, KeyValue, VSection } from "@/components/vehicle/primitives";
 import { DynamicSections } from "@/components/vehicle/DynamicSections";
 import { GarageFit } from "@/components/vehicle/GarageFit";
 import { AppHeader } from "@/components/app/AppHeader";
+import { MessagePage, messageActionClass } from "@/components/app/MessagePage";
 import { contextualSuggestions, datasetAnswer } from "@/lib/vehicle-ask";
-import { EMPTY_DECISION_REPORT } from "@/lib/decision-engine";
+import { decisionStatusLabel, EMPTY_DECISION_REPORT } from "@/lib/decision-engine";
 import { validateVehicleSearch, vehicleLink } from "@/lib/decision-search";
 import { useDecisionReport } from "@/lib/use-decision-report";
 import { buildReportSections } from "@/lib/report-sections";
@@ -20,6 +21,7 @@ import { categoryLabel } from "@/lib/category-labels";
 import { ListPricePanel, SourceCredits } from "@/components/vehicle/source-facts";
 import { PriceLine } from "@/components/vehicle/PriceLine";
 import { isUuid } from "@/lib/uuid";
+import { pageHead } from "@/lib/page-head";
 
 export const Route = createFileRoute("/app/vehicle/$id")({
   validateSearch: validateVehicleSearch,
@@ -37,29 +39,11 @@ export const Route = createFileRoute("/app/vehicle/$id")({
         { name: "robots", content: "noindex" },
       ] };
     if (!loaderData)
-      return { meta: [
-        { title: "Veicolo non trovato | DriveWise" },
-        { name: "description", content: "Questo veicolo non è presente nel catalogo DriveWise." },
-        { property: "og:title", content: "Veicolo non trovato | DriveWise" },
-        { property: "og:description", content: "Questo veicolo non è presente nel catalogo DriveWise." },
-        { property: "og:type", content: "website" },
-        { name: "twitter:card", content: "summary_large_image" },
-        { name: "robots", content: "noindex" },
-      ] };
+      return pageHead({ title: "Veicolo non trovato | DriveWise", description: "Questo veicolo non è presente nel catalogo DriveWise.", noindex: true });
     const v = loaderData.vehicle;
     const title = `${v.brand} ${v.model} — è adatto a te? | DriveWise`;
     const description = `${v.brand} ${v.model}: i dati del catalogo DriveWise, con le loro fonti.`;
-    return {
-      meta: [
-        { title },
-        { name: "description", content: description },
-        { property: "og:title", content: title },
-        { property: "og:description", content: description },
-        { property: "og:type", content: "article" },
-        { name: "twitter:card", content: "summary_large_image" },
-        { name: "robots", content: "noindex" },
-      ],
-    };
+    return pageHead({ title, description, type: "article", noindex: true });
   },
   component: VehiclePage,
   notFoundComponent: VehicleNotFound,
@@ -70,50 +54,30 @@ export const Route = createFileRoute("/app/vehicle/$id")({
 function VehicleUnavailable() {
   const router = useRouter();
   return (
-    <VehicleMessage
+    <MessagePage
+      label="Dettaglio veicolo"
       title="Servizio temporaneamente non disponibile."
       body="Non riusciamo a leggere il catalogo DriveWise in questo momento. Riprova tra qualche istante."
-      action={
-        <button
-          type="button"
-          // A loader error needs the router to reload the route; invalidate also resets the error boundary.
-          onClick={() => void router.invalidate()}
-          className="mt-8 inline-flex h-12 items-center rounded-full bg-primary px-7 text-[0.95rem] font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
-        >
-          Riprova
-        </button>
-      }
-    />
+    >
+      <button
+        type="button"
+        // A loader error needs the router to reload the route; invalidate also resets the error boundary.
+        onClick={() => void router.invalidate()}
+        className={messageActionClass}
+      >
+        Riprova
+      </button>
+    </MessagePage>
   );
 }
 
 function VehicleNotFound() {
   return (
-    <VehicleMessage
-      title="Veicolo non trovato."
-      body="Questo veicolo non è presente nel catalogo DriveWise."
-      action={
-        <Link
-          to="/app/start"
-          className="mt-8 inline-flex h-12 items-center rounded-full bg-primary px-7 text-[0.95rem] font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
-        >
-          Torna alla Scelta Guidata
-        </Link>
-      }
-    />
-  );
-}
-
-function VehicleMessage({ title, body, action }: { title: string; body: string; action: ReactNode }) {
-  return (
-    <div className="min-h-screen bg-background">
-      <AppHeader label="Dettaglio veicolo" />
-      <main className="mx-auto w-full max-w-[46rem] px-6 py-24 text-center sm:px-8">
-        <h1 className="font-heading text-[2rem] font-extrabold tracking-[-0.03em]">{title}</h1>
-        <p className="mt-4 text-[0.95rem] text-muted-foreground">{body}</p>
-        {action}
-      </main>
-    </div>
+    <MessagePage label="Dettaglio veicolo" title="Veicolo non trovato." body="Questo veicolo non è presente nel catalogo DriveWise.">
+      <Link to="/app/start" className={messageActionClass}>
+        Torna alla Scelta Guidata
+      </Link>
+    </MessagePage>
   );
 }
 
@@ -193,7 +157,7 @@ function VehiclePage() {
                   {score}
                 </p>
                 <p className="mt-2 text-[0.7rem] tracking-[0.18em] text-muted-foreground uppercase">
-                  {scored.decisionStatus === 'insufficient_data' ? 'Valutazione provvisoria: dati insufficienti' : 'Compatibilità con il tuo profilo'}
+                  {decisionStatusLabel(scored.decisionStatus, 'Compatibilità con il tuo profilo')}
                 </p>
               </div>
             )}
@@ -316,7 +280,7 @@ function VehiclePage() {
                     className="block h-full rounded-2xl border border-border/70 bg-card p-4 transition-colors hover:border-primary/40"
                   >
                     <p className="truncate text-[0.9rem] font-medium">{vehicleName(a.vehicle)}</p>
-                    <p className="mt-1 text-[0.78rem] text-muted-foreground">{a.decisionStatus === 'insufficient_data' ? 'Valutazione provvisoria: dati insufficienti' : categoryLabel(a.vehicle.category)}</p>
+                    <p className="mt-1 text-[0.78rem] text-muted-foreground">{decisionStatusLabel(a.decisionStatus, categoryLabel(a.vehicle.category))}</p>
                     {scored && (
                       <p className="font-heading mt-3 text-[1.1rem] font-bold tabular-nums">{a.score}%</p>
                     )}

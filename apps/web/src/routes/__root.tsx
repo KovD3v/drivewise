@@ -11,7 +11,7 @@ import {
 import { useEffect } from 'react'
 import { PageTransition } from '@/components/transition/PageTransition'
 import { CONTACT_SOURCE_KEY } from '@/lib/contact-intelligence'
-import { AppHeader } from '@/components/app/AppHeader'
+import { MessagePage } from '@/components/app/MessagePage'
 import { DemoNotice } from '@/components/app/DemoNotice'
 
 import appStyles from '../styles.css?url'
@@ -59,29 +59,26 @@ function RootComponent() {
 
 export function NotFoundPage() {
   return (
-    <div className="min-h-screen bg-background">
-      <AppHeader label="Pagina non trovata" />
-      <main className="mx-auto w-full max-w-[46rem] px-6 py-24 text-center sm:px-8">
-        <h1 className="font-heading text-[2rem] font-extrabold tracking-[-0.03em]">Pagina non trovata</h1>
-        <p className="mt-4 text-[0.95rem] text-muted-foreground">
-          La pagina richiesta non esiste o è stata spostata.
-        </p>
-        <nav className="mt-8 flex flex-wrap justify-center gap-3" aria-label="Navigazione 404">
-          <Link
-            to="/"
-            className="inline-flex h-12 items-center rounded-full bg-primary px-7 text-[0.95rem] font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
-          >
-            Home
-          </Link>
-          <Link
-            to="/app/start"
-            className="inline-flex h-12 items-center rounded-full border border-border bg-card px-7 text-[0.95rem]"
-          >
-            Scelta Guidata
-          </Link>
-        </nav>
-      </main>
-    </div>
+    <MessagePage
+      label="Pagina non trovata"
+      title="Pagina non trovata"
+      body="La pagina richiesta non esiste o è stata spostata."
+    >
+      <nav className="mt-8 flex flex-wrap justify-center gap-3" aria-label="Navigazione 404">
+        <Link
+          to="/"
+          className="inline-flex h-12 items-center rounded-full bg-primary px-7 text-[0.95rem] font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
+        >
+          Home
+        </Link>
+        <Link
+          to="/app/start"
+          className="inline-flex h-12 items-center rounded-full border border-border bg-card px-7 text-[0.95rem]"
+        >
+          Scelta Guidata
+        </Link>
+      </nav>
+    </MessagePage>
   )
 }
 

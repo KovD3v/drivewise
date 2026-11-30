@@ -4,6 +4,7 @@ import { Footer } from "@/components/landing/Footer";
 import { ContactForm } from "@/components/legal/ContactForm";
 import { safeContactSource } from "@/lib/contact-intelligence";
 import { isUuid } from "@/lib/uuid";
+import { pageHead } from "@/lib/page-head";
 
 const title = "Contatti | DriveWise";
 const description =
@@ -15,16 +16,7 @@ export const Route = createFileRoute("/contact")({
     const analysis = isUuid(search['analysis']) ? search['analysis'] : "";
     return { ...(from ? { from } : {}), ...(analysis ? { analysis } : {}) };
   },
-  head: () => ({
-    meta: [
-      { title },
-      { name: "description", content: description },
-      { property: "og:title", content: title },
-      { property: "og:description", content: description },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
+  head: () => pageHead({ title, description }),
   component: ContactPage,
 });
 

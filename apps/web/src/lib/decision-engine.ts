@@ -36,6 +36,11 @@ function toScoredVehicle(response: GuidedDecisionResponse, item: RecommendationI
 
 const itemKey = (item: ScoredVehicle) => `${item.vehicle.id}:${item.specId}`;
 
+/** A provisional assessment says so in place of `completeLabel`. */
+export function decisionStatusLabel(status: DecisionStatus | undefined, completeLabel: string): string {
+  return status === 'insufficient_data' ? 'Valutazione provvisoria: dati insufficienti' : completeLabel;
+}
+
 /**
  * The API's rank order across groups: complete assessments first, then the higher score.
  * These are the first two terms of the Advisor's `_stable_rank_key`; a provisional 90 never beats a complete 70.

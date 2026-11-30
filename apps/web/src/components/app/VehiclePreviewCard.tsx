@@ -1,7 +1,7 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { EASE } from "@/lib/motion";
 import { useCountUp } from "@/lib/use-count-up";
-import type { PreviewVehicle } from "@/lib/decision-engine";
+import { decisionStatusLabel, type PreviewVehicle } from "@/lib/decision-engine";
 import { categoryLabel } from "@/lib/category-labels";
 
 export function VehiclePreviewCard({ vehicle, index }: { vehicle: PreviewVehicle; index: number }) {
@@ -37,7 +37,7 @@ export function VehiclePreviewCard({ vehicle, index }: { vehicle: PreviewVehicle
         />
       </div>
       <p className="mt-2 text-[0.7rem] tracking-[0.1em] text-muted-foreground uppercase">
-        {vehicle.decisionStatus === 'insufficient_data' ? 'Valutazione provvisoria: dati insufficienti' : 'Compatibilità'}
+        {decisionStatusLabel(vehicle.decisionStatus, 'Compatibilità')}
       </p>
       </div>
     </motion.li>

@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { AppHeader } from "@/components/app/AppHeader";
+import { MessagePage } from "@/components/app/MessagePage";
 import { VSection } from "@/components/vehicle/primitives";
 import { categoryLabel } from "@/lib/category-labels";
 import { fuelLabel, vehicleName, vehicleTypeLabels } from "@/lib/vehicle-format";
@@ -30,13 +31,12 @@ export const Route = createFileRoute("/app/catalog")({
 // TanStack splits each route slot into its own chunk; a slot function must not be referenced elsewhere.
 function CatalogUnavailable() {
   return (
-    <div className="min-h-screen bg-background">
-      <AppHeader label="Catalogo" />
-      <main className="mx-auto w-full max-w-[46rem] px-6 py-24 text-center sm:px-8">
-        <h1 className="font-heading text-[2rem] font-extrabold tracking-[-0.03em]">Catalogo non disponibile.</h1>
-        <p role="alert" className="mt-4 text-[0.95rem] text-muted-foreground">Il catalogo non risponde. Riprova tra poco.</p>
-      </main>
-    </div>
+    <MessagePage
+      label="Catalogo"
+      title="Catalogo non disponibile."
+      body="Il catalogo non risponde. Riprova tra poco."
+      bodyRole="alert"
+    />
   );
 }
 

@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion, useReducedMotion } from "framer-motion";
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, Minus } from "lucide-react";
 import { AppHeader } from "@/components/app/AppHeader";
+import { MessagePage, messageActionClass } from "@/components/app/MessagePage";
 import { ScoreCelebration } from "@/components/app/ScoreCelebration";
 import { SaveAnalysisPrompt } from "@/components/app/SaveAnalysisPrompt";
 import { DynamicSections } from "@/components/vehicle/DynamicSections";
@@ -10,7 +11,7 @@ import { VSection } from "@/components/vehicle/primitives";
 import { PriceLine } from "@/components/vehicle/PriceLine";
 import { ListPricePanel, SourceCredits } from "@/components/vehicle/source-facts";
 import type { VehicleCondition } from "@/api/drivewise";
-import { topRankingGroup, type RankingGroup, type ScoredVehicle } from "@/lib/decision-engine";
+import { decisionStatusLabel, topRankingGroup, type RankingGroup, type ScoredVehicle } from "@/lib/decision-engine";
 import { primaryUseLabels, priorityLabels, type DecisionProfile } from "@/lib/decision-profile";
 import { vehicleTypeLabels } from "@/lib/vehicle-format";
 import { clearState } from "@/lib/decision-state";
@@ -23,6 +24,7 @@ import { buildReportSections } from "@/lib/report-sections";
 import { useCountUp } from "@/lib/use-count-up";
 import { Button } from "@/components/ui/button";
 import { categoryLabel } from "@/lib/category-labels";
+import { pageHead } from "@/lib/page-head";
 
 const title = "Riepilogo della scelta | DriveWise";
 const description =
@@ -30,17 +32,7 @@ const description =
 
 export const Route = createFileRoute("/app/report")({
   validateSearch: validateDecisionSearch,
-  head: () => ({
-    meta: [
-      { title },
-      { name: "description", content: description },
-      { property: "og:title", content: title },
-      { property: "og:description", content: description },
-      { property: "og:type", content: "article" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "robots", content: "noindex" },
-    ],
-  }),
+  head: () => pageHead({ title, description, type: "article", noindex: true }),
   component: ReportPage,
   errorComponent: ReportUnavailable,
   notFoundComponent: ReportNotFound,
@@ -57,23 +49,16 @@ function ReportUnavailable() {
 
 function ReportMissing() {
   return (
-    <div className="min-h-screen bg-background">
-      <AppHeader label="Riepilogo della scelta" maxWidth="max-w-[70rem]" />
-      <main className="mx-auto w-full max-w-[46rem] px-6 py-24 text-center sm:px-8">
-        <h1 className="font-heading text-[2rem] font-extrabold tracking-[-0.03em]">
-          Nessun profilo decisionale attivo.
-        </h1>
-        <p className="mt-4 text-[0.95rem] text-muted-foreground">
-          Completa la Scelta Guidata: il report viene calcolato sulle tue risposte.
-        </p>
-        <Link
-          to="/app/start"
-          className="mt-8 inline-flex h-12 items-center rounded-full bg-primary px-7 text-[0.95rem] font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
-        >
-          Vai alla Scelta Guidata
-        </Link>
-      </main>
-    </div>
+    <MessagePage
+      label="Riepilogo della scelta"
+      headerMaxWidth="max-w-[70rem]"
+      title="Nessun profilo decisionale attivo."
+      body="Completa la Scelta Guidata: il report viene calcolato sulle tue risposte."
+    >
+      <Link to="/app/start" className={messageActionClass}>
+        Vai alla Scelta Guidata
+      </Link>
+    </MessagePage>
   );
 }
 
@@ -358,7 +343,7 @@ function ReportRanking({
                         {a.vehicle.brand} {a.vehicle.model}
                       </span>
                       <span className="mt-0.5 block truncate text-[0.8rem] text-muted-foreground">
-                        {a.decisionStatus === 'insufficient_data' ? 'Valutazione provvisoria: dati insufficienti' : a.why[0] ?? categoryLabel(a.vehicle.category)}
+                        {decisionStatusLabel(a.decisionStatus, a.why[0] ?? categoryLabel(a.vehicle.category))}
                       </span>
                     </span>
                     <span className="font-heading shrink-0 font-semibold tabular-nums">

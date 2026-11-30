@@ -8,6 +8,7 @@ import { FeaturePreview } from "@/components/me/FeaturePreview";
 import { AppTransitionLink } from "@/components/transition/AppTransitionLink";
 import { getFeature, existingFeatureRoutes } from "@/lib/mydrivewise";
 import { EASE } from "@/lib/motion";
+import { pageHead } from "@/lib/page-head";
 
 export const Route = createFileRoute("/app/me/$slug")({
   loader: ({ params }) => {
@@ -17,28 +18,11 @@ export const Route = createFileRoute("/app/me/$slug")({
   },
   head: ({ loaderData }) => {
     if (!loaderData) {
-      return { meta: [
-        { title: "Non disponibile — My DriveWise" },
-        { name: "description", content: "Questa funzione non è disponibile in My DriveWise." },
-        { property: "og:title", content: "Non disponibile — My DriveWise" },
-        { property: "og:description", content: "Questa funzione non è disponibile in My DriveWise." },
-        { property: "og:type", content: "website" },
-        { name: "twitter:card", content: "summary_large_image" },
-        { name: "robots", content: "noindex" },
-      ] };
+      return pageHead({ title: "Non disponibile — My DriveWise", description: "Questa funzione non è disponibile in My DriveWise.", noindex: true });
     }
     const { feature } = loaderData;
     const title = `${feature.title} — My DriveWise`;
-    return {
-      meta: [
-        { title },
-        { name: "description", content: feature.short },
-        { property: "og:title", content: title },
-        { property: "og:description", content: feature.short },
-        { property: "og:type", content: "website" },
-        { name: "twitter:card", content: "summary_large_image" },
-      ],
-    };
+    return pageHead({ title, description: feature.short });
   },
   component: FeatureDetail,
 });

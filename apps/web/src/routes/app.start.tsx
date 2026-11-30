@@ -14,6 +14,7 @@ import { clearState } from "@/lib/decision-state";
 import { EASE } from "@/lib/motion";
 import { vehicleTypeFromText } from "@/lib/wizard-input";
 import type { VehicleType } from "@/api/drivewise";
+import { pageHead } from "@/lib/page-head";
 
 const title = "DriveWise — Costruisci la tua decisione";
 const description =
@@ -22,17 +23,7 @@ const description =
 export const Route = createFileRoute("/app/start")({
   validateSearch: (search: Record<string, unknown>): { q?: string } =>
     typeof search["q"] === "string" ? { q: search["q"] } : {},
-  head: () => ({
-    meta: [
-      { title },
-      { name: "description", content: description },
-      { property: "og:title", content: title },
-      { property: "og:description", content: description },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "robots", content: "noindex" },
-    ],
-  }),
+  head: () => pageHead({ title, description, noindex: true }),
   component: AppStart,
 });
 
