@@ -71,7 +71,7 @@ test('the catalogue keeps only the requested type, dropping untyped legacy rows'
 test('saved analyses stay a local browser mock with no network', async () => {
   vi.stubGlobal('fetch', vi.fn());
   signInMock();
-  await saveAnalysis('demo-local', { vehicleId: sampleDetail.id, brand: 'Demo', model: 'Demo', score: 85, confidence: 50, tags: [], profile: { vehicleType: 'car' } });
+  await saveAnalysis('demo-local', { vehicleId: sampleDetail.id, brand: 'Demo', model: 'Demo', score: 85, confidence: 50, tags: [] });
   expect(await listSavedAnalyses('demo-local')).toHaveLength(1);
   expect(fetch).not.toHaveBeenCalled();
 });
@@ -110,7 +110,7 @@ test('a vehicle with several versions shows the facts of the version the Advisor
 
 test('saved analyses survive corrupted browser storage', async () => {
   signInMock();
-  await saveAnalysis('demo-local', { vehicleId: sampleDetail.id, brand: 'Demo', model: 'Demo', score: 85, confidence: 50, tags: [], profile: { vehicleType: 'car' } });
+  await saveAnalysis('demo-local', { vehicleId: sampleDetail.id, brand: 'Demo', model: 'Demo', score: 85, confidence: 50, tags: [] });
   const written = Object.keys(localStorage);
   for (const corrupt of ['{not json', '{"not":"an array"}']) {
     for (const key of written) localStorage.setItem(key, corrupt);

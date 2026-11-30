@@ -1,5 +1,4 @@
 import { safeLocal } from "@/lib/safe-storage";
-import type { DecisionProfile } from "@/lib/decision-profile";
 import { userStorageKey } from "./mock-account";
 
 export type AnalysisDraft = {
@@ -7,12 +6,9 @@ export type AnalysisDraft = {
   vehicleId: string;
   brand: string;
   model: string;
-  category?: string | undefined;
-  vehicleType?: string | undefined;
   score: number;
   confidence: number;
   tags: string[];
-  profile: DecisionProfile;
 };
 
 export type SavedAnalysis = AnalysisDraft & { id: string; createdAt: string };

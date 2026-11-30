@@ -159,12 +159,9 @@ function ReportContent({
           vehicleId: winner.vehicle.id,
           brand: winner.vehicle.brand,
           model: winner.vehicle.model,
-          category: winner.vehicle.category,
-          vehicleType: profile.vehicleType,
           score: winner.score,
           confidence,
           tags: chips.slice(0, 6),
-          profile,
         }}
       />
     </div>

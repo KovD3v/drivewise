@@ -3,7 +3,6 @@ import type { BodyStyle, PrimaryUse, Priority, VehicleType } from "@/api/drivewi
 
 export type DecisionProfile = {
   vehicleType: VehicleType;
-  decisionId?: string;
   category?: BodyStyle | undefined;
   budgetMax?: number | undefined;
   priorities?: Priority[] | undefined;

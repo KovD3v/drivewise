@@ -86,7 +86,7 @@ export function guidedConfidence(response: GuidedDecisionResponse): number {
 /** The decision profile a Guided Decision response describes. */
 export function guidedProfile(response: GuidedDecisionResponse): DecisionProfile {
   const facts = response.decisionProfile;
-  return { vehicleType: 'car', decisionId: response.decisionId,
+  return { vehicleType: 'car',
     budgetMax: typeof facts.budgetEur?.value === 'number' ? facts.budgetEur.value : undefined,
     category: typeof facts.category?.value === 'string' ? facts.category.value : undefined,
     usage: typeof facts.primaryUse?.value === 'string' ? [facts.primaryUse.value] : [],
