@@ -20,7 +20,7 @@ import {
 export type Credit = { name: string; url: string | null; license: string | null };
 
 /** Base price of a legacy catalogue row. Never a list price and never an offer. */
-type Pricing = { new_price_estimate: number | null; currency: string | null };
+type Pricing = { new_price_estimate: number | null };
 type Powertrain = { fuel?: string | null };
 
 type CarDimensions = {
@@ -123,7 +123,7 @@ export function fromApiVehicle(v: ApiVehicleInput, specId?: string): Vehicle {
     brand: v.make,
     model: v.model,
     category: v.body_style ?? UNKNOWN_CATEGORY,
-    pricing: { new_price_estimate: v.base_price_eur, currency: "EUR" },
+    pricing: { new_price_estimate: v.base_price_eur },
     list_price: spec?.list_price ?? null,
     // Catalog v2 keeps the fuel on the version; a legacy row keeps it on the vehicle.
     powertrain: { fuel: v.fuel_type ?? spec?.fuel_type ?? null },

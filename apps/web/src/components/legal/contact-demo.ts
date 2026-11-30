@@ -8,10 +8,7 @@ import { contactPayload, type ContactRequest } from "./contact-validation";
 
 type ContactReceipt = ReturnType<typeof contactPayload> & { code: string; responseDate: string };
 
-export async function submitContactDemo(
-  data: ContactRequest,
-): Promise<{ ok: true; receipt: ContactReceipt } | { ok: false; error: string }> {
-  const payload = contactPayload(data);
+export function submitContactDemo(data: ContactRequest): ContactReceipt {
   const code = `DEMO-${Math.random().toString(36).slice(2, 10).toUpperCase()}`;
-  return { ok: true, receipt: { code, responseDate: responseDate(data.reason, new Date()), ...payload } };
+  return { code, responseDate: responseDate(data.reason, new Date()), ...contactPayload(data) };
 }

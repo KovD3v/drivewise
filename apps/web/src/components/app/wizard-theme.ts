@@ -36,22 +36,18 @@ export const stepThemes: Record<StepThemeId, StepTheme> = {
   },
 };
 
-export const tintClasses: Record<Tint, { ring: string; soft: string; text: string; dot: string }> = {
+export const tintClasses: Record<Tint, { ring: string; soft: string }> = {
   primary: {
     ring: "border-primary/30",
     soft: "bg-primary/10",
-    text: "text-foreground",
-    dot: "bg-primary",
   },
   accent: {
     ring: "border-accent/25",
     soft: "bg-accent/10",
-    text: "text-foreground",
-    dot: "bg-accent",
   },
 };
 
-export function progressNarrative(completion: number, remainingCount = 1): string {
+export function progressNarrative(completion: number, remainingCount: number): string {
   if (remainingCount === 0) return "Profilo decisionale completo: procedo con l'analisi.";
   completion = Math.min(99, completion);
   if (completion < 25) return "Sto leggendo la tua richiesta e isolo i parametri utili…";

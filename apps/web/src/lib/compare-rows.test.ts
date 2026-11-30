@@ -32,8 +32,8 @@ test("a list price reads as a list price with its date, never as an offer", () =
 });
 
 test("without a list price the base price stays an indication", () => {
-  expect(priceText({ ...car, list_price: null, pricing: { new_price_estimate: 20000, currency: "EUR" } })).toBe("Prezzo indicativo del nuovo € 20.000");
-  expect(priceText({ ...car, list_price: null, pricing: { new_price_estimate: null, currency: "EUR" } })).toBeNull();
+  expect(priceText({ ...car, list_price: null, pricing: { new_price_estimate: 20000 } })).toBe("Prezzo indicativo del nuovo € 20.000");
+  expect(priceText({ ...car, list_price: null, pricing: { new_price_estimate: null } })).toBeNull();
 });
 
 test("credits carry the source link and licence", () => {

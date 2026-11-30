@@ -14,7 +14,6 @@ import type { VehicleCondition } from "@/api/drivewise";
 import { decisionStatusLabel, topRankingGroup, type RankingGroup, type ScoredVehicle } from "@/lib/decision-engine";
 import { primaryUseLabels, priorityLabels, type DecisionProfile } from "@/lib/decision-profile";
 import { vehicleTypeLabels } from "@/lib/vehicle-format";
-import { clearState } from "@/lib/decision-state";
 import { validateDecisionSearch, vehicleLink } from "@/lib/decision-search";
 import { useDecisionReport } from "@/lib/use-decision-report";
 import { describeAdvisorGaps } from "@/lib/advisor-gaps";
@@ -326,7 +325,7 @@ function ReportRanking({
               variant="outline"
               className="h-auto min-h-14 w-full gap-3 whitespace-normal rounded-full border-border/70 bg-card px-6 py-3 text-[0.95rem] font-semibold leading-snug"
             >
-              <Link to="/app/start" onClick={clearState}>
+              <Link to="/app/start">
                 <ArrowLeft className="size-4 shrink-0" aria-hidden />
                 <span className="min-w-0 text-center">Rifai la Scelta Guidata</span>
               </Link>

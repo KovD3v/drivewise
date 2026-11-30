@@ -31,7 +31,6 @@ export function ContactForm({ email, from = "", analysisId = "" }: { email: stri
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [resolved, setResolved] = useState(false);
   const [pending, setPending] = useState(false);
-  const [submitError, setSubmitError] = useState("");
   const [due, setDue] = useState("");
   const [validated, setValidated] = useState<Record<string, string>>({});
   const [departing, setDeparting] = useState(false);
@@ -69,7 +68,7 @@ export function ContactForm({ email, from = "", analysisId = "" }: { email: stri
   }
   const input = (key: ContactField, label: string, required = false, type = "text", help?: string) => <ContactInput key={key} name={key} label={label} required={required} type={type} value={values[key]} error={errors[key]} onChange={(value) => change(key, value)} onBlur={() => validateField(key)} {...(key === "name" || key === "email" ? { autoComplete: key } : {})} {...(help ? { help } : {})} />;
 
-  async function handleSubmit(event: FormEvent) {
+  function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (pending || !contactSubmissionAllowed(honeypot)) return;
     const parsed = contactRequestSchema.safeParse(requestData());
@@ -81,18 +80,12 @@ export function ContactForm({ email, from = "", analysisId = "" }: { email: stri
       first?.focus();
       return;
     }
-    setErrors({}); setSubmitError(""); setPending(true);
-    try {
-      const result = await submitContactDemo(parsed.data);
-      if (!result.ok) setSubmitError(result.error);
-      else {
-        setConfirmedCode(result.receipt.code);
-        setDeparting(true);
-        const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : CONTACT_STAMP_MS;
-        departureTimer.current = setTimeout(() => { setReceipt(result.receipt); setPending(false); }, delay);
-      }
-    } catch { setSubmitError("Non è stato possibile inviare la richiesta. Riprova più tardi."); }
-    finally { if (!departureTimer.current) setPending(false); }
+    setErrors({}); setPending(true);
+    const receipt = submitContactDemo(parsed.data);
+    setConfirmedCode(receipt.code);
+    setDeparting(true);
+    const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : CONTACT_STAMP_MS;
+    departureTimer.current = setTimeout(() => { setReceipt(receipt); setPending(false); }, delay);
   }
   function resolve() {
     setValues(emptyValues); setErrors({}); setHoneypot(""); setAttachAnalysis(false); setAttachTechnical(false); setResolved(true);
@@ -163,7 +156,6 @@ export function ContactForm({ email, from = "", analysisId = "" }: { email: stri
           <ContactSuggestions message={values.message} onResolved={resolve} />
         </div>
         {context.analysis && <div className="flex items-center justify-between gap-4 border-t border-border pt-4"><label htmlFor="contact-analysis" className="py-2 text-sm">Allega la mia analisi<span className="mt-1 block text-xs text-muted-foreground">{context.analysis.vehicleName}</span></label><Switch id="contact-analysis" checked={attachAnalysis} onCheckedChange={setAttachAnalysis} /></div>}
-        {submitError && <p role="alert" className="text-sm text-destructive">{submitError}</p>}
         <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
           <Button disabled={pending} type="submit" className={cn(ctaVariants({ variant: "primary", size: "md" }), "contact-submit")}>{pending ? "Invio in corso…" : "Invia messaggio"}<Send className="size-4" aria-hidden="true" /></Button>
           <div className="cj-mobile"><ContactTicket rows={rows} arrival={ticketArrival(reason, due)} sent={departing} code={confirmedCode} compact /></div>

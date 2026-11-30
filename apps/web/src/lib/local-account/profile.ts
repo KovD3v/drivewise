@@ -1,3 +1,4 @@
+import { safeLocal } from "@/lib/safe-storage";
 import { userStorageKey } from "./mock-account";
 
 export type Profile = {
@@ -9,8 +10,8 @@ export type Profile = {
 };
 
 export async function getMyProfile(userId: string): Promise<Profile> {
-  const raw = localStorage.getItem(userStorageKey('profile', userId));
-  return raw ? JSON.parse(raw) : { id: userId, displayName: null, privacyConsentAt: null, marketingEmailsOptIn: false, marketingConsentAt: null };
+  return safeLocal.getJson(userStorageKey('profile', userId), (value) => value as Profile | null)
+    ?? { id: userId, displayName: null, privacyConsentAt: null, marketingEmailsOptIn: false, marketingConsentAt: null };
 }
 async function update(userId: string, patch: Partial<Profile>): Promise<Profile> {
   const profile = { ...await getMyProfile(userId), ...patch };
@@ -22,13 +23,4 @@ export async function completeOnboarding(userId: string, displayName: string) {
 }
 export async function setMarketingOptIn(userId: string, optIn: boolean) {
   return update(userId, { marketingEmailsOptIn: optIn, marketingConsentAt: new Date().toISOString() });
-}
-/** Nome suggerito dal provider social (Google/Apple), se disponibile. */
-export function providerName(meta: Record<string, unknown> | undefined): string {
-  const candidates = ["full_name", "name", "given_name"];
-  for (const key of candidates) {
-    const value = meta?.[key];
-    if (typeof value === "string" && value.trim()) return value.trim();
-  }
-  return "";
 }

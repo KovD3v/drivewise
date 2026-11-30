@@ -14,7 +14,6 @@ import { vehicleLink } from "@/lib/decision-search";
 import {
   completeOnboarding,
   getMyProfile,
-  providerName,
   setMarketingOptIn,
   type Profile,
 } from "@/lib/local-account/profile";
@@ -110,13 +109,9 @@ function MyDriveWise() {
       return;
     }
     let alive = true;
-    void getMyProfile(user.id)
-      .then((p) => {
-        if (alive) setProfile(p);
-      })
-      .catch(() => {
-        /* il profilo si ricarica al prossimo accesso */
-      });
+    void getMyProfile(user.id).then((p) => {
+      if (alive) setProfile(p);
+    });
     return () => {
       alive = false;
     };
@@ -173,7 +168,7 @@ function MyDriveWise() {
       {profile && (
         <OnboardingDialog
           open={needsOnboarding}
-          initialName={profile.displayName ?? providerName(user?.user_metadata)}
+          initialName={profile.displayName ?? ""}
           onConfirm={confirmOnboarding}
         />
       )}
