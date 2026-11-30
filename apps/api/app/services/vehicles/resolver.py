@@ -136,17 +136,11 @@ def _score_candidate(
             score += 0.26 * trim_score
             matched_fields.append("trim")
 
-    candidate_fuel_type = (
-        spec.fuel_type if spec is not None and spec.fuel_type else row["fuel_type"]
-    )
-    if request.fuel_type and request.fuel_type == candidate_fuel_type:
+    if request.fuel_type and request.fuel_type == row["fuel_type"]:
         score += 0.08
         matched_fields.append("fuel_type")
 
-    candidate_body_style = (
-        spec.body_style if spec is not None and spec.body_style else row["body_style"]
-    )
-    if request.body_style and request.body_style == candidate_body_style:
+    if request.body_style and request.body_style == row["body_style"]:
         score += 0.04
         matched_fields.append("body_style")
 

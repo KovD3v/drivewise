@@ -8,7 +8,11 @@ from app.repositories.catalog_read import (
     spec_from_row,
     vehicle_summary_columns,
 )
-from app.repositories.filters import EFFECTIVE_VEHICLE_TYPE_SQL, VehicleFilters
+from app.repositories.filters import (
+    CAR_ONLY_SQL,
+    EFFECTIVE_VEHICLE_TYPE_SQL,
+    VehicleFilters,
+)
 from app.repositories.list_price import (
     LIST_PRICE_COLUMNS,
     LIST_PRICE_FACT_JOIN,
@@ -519,8 +523,11 @@ class VehiclesRepository:
             (vehicle_id,),
         ).fetchall())
 
-    def list_resolve_candidates(self, market: str) -> list[dict[str, Any]]:
+    def list_resolve_candidates(
+        self, market: str, *, cars_only: bool = False
+    ) -> list[dict[str, Any]]:
         """Vehicle rows of a market, one per spec, each with its `spec` mapped."""
+        car_filter = f" AND {CAR_ONLY_SQL}" if cars_only else ""
         rows = self.conn.execute(
             f"""
             SELECT
@@ -528,7 +535,7 @@ class VehiclesRepository:
               s.id AS spec_id,{spec_columns("s")}
             FROM vehicles v
             LEFT JOIN catalog_read_specs s ON s.vehicle_id = v.id
-            WHERE v.market = %s
+            WHERE v.market = %s{car_filter}
             ORDER BY v.make, v.model, v.model_year, s.trim
             """,
             [market],

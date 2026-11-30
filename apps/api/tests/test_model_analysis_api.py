@@ -162,7 +162,7 @@ class FakeVehiclesRepository:
         self.rows = rows
         self.last_resolve_market = None
 
-    def list_resolve_candidates(self, market):
+    def list_resolve_candidates(self, market, *, cars_only=False):
         self.last_resolve_market = market
         return [
             {**row, "spec": spec_from_row(row)}

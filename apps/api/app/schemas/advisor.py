@@ -18,7 +18,13 @@ from app.catalog.contract import (
     OfferCondition,
 )
 from app.schemas.base import ApiModel
-from app.schemas.vehicles import ListPrice, VehicleSpec, VehicleSummary
+from app.schemas.vehicles import (
+    ListPrice,
+    Market,
+    ResolveQuery,
+    VehicleSpec,
+    VehicleSummary,
+)
 from app.services.advisor.policy import (
     ConditionGroup,
     DEFAULT_ANNUAL_KM,
@@ -183,10 +189,10 @@ class AdvisorRecommendationRequest(ApiModel):
 
 
 class ModelAnalysisRequest(ApiModel):
-    query: str | None = Field(default=None, min_length=2, max_length=160)
+    query: ResolveQuery | None = None
     vehicle_id: UUID | None = None
     spec_id: UUID | None = None
-    market: str = SUPPORTED_MARKET
+    market: Market = SUPPORTED_MARKET
     model_year: int | None = Field(default=None, ge=1980, le=2100)
     fuel_type: str | None = None
     body_style: str | None = None
@@ -197,21 +203,6 @@ class ModelAnalysisRequest(ApiModel):
         default_factory=lambda: ["price", "maintenance", "red_flags", "tco"],
         min_length=1,
     )
-
-    @field_validator("query")
-    @classmethod
-    def strip_query(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        query = value.strip()
-        if len(query) < 2:
-            raise ValueError("query must contain at least 2 characters")
-        return query
-
-    @field_validator("market")
-    @classmethod
-    def normalize_market(cls, value: str) -> str:
-        return value.strip().upper() or SUPPORTED_MARKET
 
     @model_validator(mode="after")
     def validate_model_reference(self) -> "ModelAnalysisRequest":

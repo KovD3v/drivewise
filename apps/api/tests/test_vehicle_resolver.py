@@ -199,6 +199,8 @@ def test_resolver_uses_exact_variant_preferences_and_stable_default_tie_break():
         "spec_id": electric_spec_id,
         "variant_key": "it-acme-metro-2026-tour-electric",
         "is_default": False,
+        "body_style": "suv",
+        "fuel_type": "electric",
         "spec_body_style": "suv",
         "spec_fuel_type": "electric",
         "battery_kwh": 60,

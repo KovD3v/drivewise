@@ -83,14 +83,12 @@ def create_model_analysis(
             body_style=request.body_style,
         )
         # Model Analysis is a car flow: a query must never resolve to a two-wheeler.
-        car_candidates = [
-            row
-            for row in vehicles_repository.list_resolve_candidates(
-                resolve_request.market
-            )
-            if (row.get("vehicle_type") or "car") == "car"
-        ]
-        resolve_response = resolve_vehicle_query(resolve_request, car_candidates)
+        resolve_response = resolve_vehicle_query(
+            resolve_request,
+            vehicles_repository.list_resolve_candidates(
+                resolve_request.market, cars_only=True
+            ),
+        )
 
     return build_model_analysis(
         request,

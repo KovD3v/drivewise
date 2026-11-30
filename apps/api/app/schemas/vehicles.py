@@ -1,8 +1,8 @@
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import AfterValidator, Field, model_validator
 
 from app.catalog.contract import (
     SUPPORTED_MARKET,
@@ -18,6 +18,23 @@ from app.catalog.contract import (
 from app.schemas.base import ApiModel
 
 ScalarBasis = Literal["exact", "interval_upper"]
+
+
+def _strip_query(value: str) -> str:
+    query = value.strip()
+    if len(query) < 2:
+        raise ValueError("query must contain at least 2 characters")
+    return query
+
+
+def _normalize_market(value: str) -> str:
+    return value.strip().upper() or SUPPORTED_MARKET
+
+
+ResolveQuery = Annotated[
+    str, Field(min_length=2, max_length=160), AfterValidator(_strip_query)
+]
+Market = Annotated[str, AfterValidator(_normalize_market)]
 
 
 class VehicleProvenance(ApiModel):
@@ -307,25 +324,12 @@ class VehicleDetail(VehicleSummary):
 
 
 class VehicleResolveRequest(ApiModel):
-    query: str = Field(min_length=2, max_length=160)
-    market: str = SUPPORTED_MARKET
+    query: ResolveQuery
+    market: Market = SUPPORTED_MARKET
     model_year: int | None = Field(default=None, ge=1980, le=2100)
     fuel_type: str | None = None
     body_style: str | None = None
     limit: int = Field(default=5, ge=1, le=10)
-
-    @field_validator("query")
-    @classmethod
-    def strip_query(cls, value: str) -> str:
-        query = value.strip()
-        if len(query) < 2:
-            raise ValueError("query must contain at least 2 characters")
-        return query
-
-    @field_validator("market")
-    @classmethod
-    def normalize_market(cls, value: str) -> str:
-        return value.strip().upper() or SUPPORTED_MARKET
 
 
 class VehicleResolveMatch(ApiModel):
