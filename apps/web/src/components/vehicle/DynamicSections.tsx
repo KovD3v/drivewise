@@ -6,7 +6,6 @@ import {
   Package,
   Ruler,
   Users,
-  Warehouse,
   Weight,
   type LucideIcon,
 } from "lucide-react";
@@ -17,7 +16,6 @@ import type { ReportSection } from "@/lib/report-sections";
 const icons: Record<string, LucideIcon> = {
   boot: Luggage,
   family: Users,
-  garage: Warehouse,
   cost: Fuel,
   seat: Ruler,
   weight: Weight,

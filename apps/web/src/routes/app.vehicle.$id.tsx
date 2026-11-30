@@ -7,7 +7,7 @@ import { useCountUp } from "@/lib/use-count-up";
 import { cn } from "@/lib/utils";
 import { Card, KeyValue, VSection } from "@/components/vehicle/primitives";
 import { DynamicSections } from "@/components/vehicle/DynamicSections";
-import { GarageFit, type GarageInput } from "@/components/vehicle/GarageFit";
+import { GarageFit } from "@/components/vehicle/GarageFit";
 import { AppHeader } from "@/components/app/AppHeader";
 import { contextualSuggestions, datasetAnswer } from "@/lib/vehicle-ask";
 import { loadDecisionReport, loadGuidedDecisionReport, type RankingGroup, type ScoredVehicle, type VehicleCondition } from "@/lib/decision-engine";
@@ -128,23 +128,6 @@ function VehicleMessage({ title, body, action }: { title: string; body: string; 
   );
 }
 
-function garageInputFrom(profile: DecisionProfile | null): GarageInput | undefined {
-  if (!profile || profile.garage_status !== "known" || !profile.garageDimensions) return undefined;
-  const g = profile.garageDimensions;
-  const mm = (value?: string) => {
-    const n = Number((value ?? "").replace(",", "."));
-    return Number.isFinite(n) && n > 0 ? n * 10 : undefined;
-  };
-  return {
-    garage_length_mm: mm(g.length),
-    garage_width_mm: mm(g.width),
-    garage_height_mm: mm(g.height),
-    door_width_mm: mm(g.doorWidth),
-    door_height_mm: mm(g.doorHeight),
-
-  };
-}
-
 function VehiclePage() {
   const { vehicle: loaded, detail } = Route.useLoaderData();
   const reduce = useReducedMotion();
@@ -177,7 +160,6 @@ function VehiclePage() {
     return () => { alive = false; };
   }, [decisionId, loaded.vehicle_type]);
 
-  const activeProfile: DecisionProfile = profile ?? { vehicleType: loaded.vehicle_type };
   // The condition and version the link names first: the same car can rank new and used, or as another version.
   const candidates = groups.find(group => group.condition === condition)?.items ?? ranked;
   const rankedHere = candidates.find(item => item.vehicle.id === loaded.id && item.specId === spec)
@@ -193,8 +175,7 @@ function VehiclePage() {
   const v = useMemo(() => (activeSpecId ? fromApiVehicle(detail, activeSpecId) : loaded), [activeSpecId, detail, loaded]);
 
   const score = useCountUp(scored?.score ?? 0, reduce ? 0 : 1300, !!reduce);
-  const sections = buildReportSections(v, activeProfile);
-  const garage = garageInputFrom(profile);
+  const sections = buildReportSections(v);
   // The Guided Decision API already checked this version against the user's garage.
   const garageEvaluation = garageChecks.find((check) => check.vehicleId === v.id && check.specId === activeSpecId);
 
@@ -334,7 +315,7 @@ function VehiclePage() {
 
         {v.vehicle_type === "car" && (v.dimensions?.length_mm || garageEvaluation) && (
           <VSection title="Compatibilità garage" intro="Confronto fra le misure reali del veicolo e quelle del tuo garage.">
-            <GarageFit vehicle={v} garage={garage} evaluation={garageEvaluation} />
+            <GarageFit vehicle={v} evaluation={garageEvaluation} />
           </VSection>
         )}
 

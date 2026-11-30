@@ -5,7 +5,7 @@ import type { VehicleDetail } from '@/api/drivewise';
 const sampleDetail = carDetail as VehicleDetail;
 import { createGuidedDecision, addGuidedDecisionTurn } from '@/api/drivewise';
 import { creditsFrom, fromApiVehicle, getVehicleById, getVehiclesByType } from './vehicleService';
-import { loadDecisionReport, rankVehicles, toPreview } from '@/lib/decision-engine';
+import { loadDecisionReport, toPreview } from '@/lib/decision-engine';
 import scooterDetail from '@/test/fixtures/scooter-detail.synthetic.json';
 import { saveAnalysis, listSavedAnalyses } from '@/lib/saved-analyses';
 import { signInMock } from '@/lib/mock-account';
@@ -41,7 +41,7 @@ test('report preserves backend score, reasons and uncertainty without local resc
     positive_factors: [{ message: 'Backend reason' }], tradeoffs: [{ message: 'Backend tradeoff' }] }] }], assumptions: ['Assumption'] },
     warnings: ['Warning'], garageCompatibility: [{ vehicleId: vehicle.id, specId: vehicle.specs[0].id, message: 'Insufficient garage measurements' }] };
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => response }));
-  const result = await rankVehicles({ vehicleType: 'car', decisionId: 'decision-123' });
+  const result = (await loadDecisionReport({ vehicleType: 'car', decisionId: 'decision-123' })).ranking;
   expect(result[0].score).toBe(73.25);
   expect(result[0].why).toEqual(['Backend reason']);
   expect(result[0].tradeoffs).toEqual(['Backend tradeoff', 'Assumption', 'Warning', 'Insufficient garage measurements']);
@@ -94,7 +94,7 @@ test('ranking preserves complete-first backend order, ties and assessment status
     warnings: [], garageCompatibility: [],
   };
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => response }));
-  const ranking = await rankVehicles({ vehicleType: 'car', decisionId: 'decision-123' });
+  const { ranking } = await loadDecisionReport({ vehicleType: 'car', decisionId: 'decision-123' });
   expect(ranking.map(item => item.vehicle.id)).toEqual(['complete', 'tie', 'provisional']);
   expect(ranking[2].decisionStatus).toBe('insufficient_data');
   expect(toPreview(ranking[2]).decisionStatus).toBe('insufficient_data');

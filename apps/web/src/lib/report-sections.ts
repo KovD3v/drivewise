@@ -4,15 +4,12 @@
  * (mai card vuote) e nessun indice o costo calcolato nel sito.
  */
 import { basisLabel } from "@/components/vehicle/source-facts";
-import { garageFit, type GarageFitResult } from "@/lib/decision-engine";
-import type { DecisionProfile } from "@/lib/decision-profile";
 import { fuelLabel } from "@/lib/vehicle-format";
 import type { Vehicle } from "@/services/vehicleService";
 
 export type ReportSectionId =
   | "boot"
   | "seats"
-  | "garage"
   | "consumption"
   | "seat_height"
   | "wet_weight"
@@ -27,17 +24,11 @@ export type ReportSection = {
   icon: string;
 };
 
-const garageVerdict: Record<Exclude<GarageFitResult, "unknown">, string> = {
-  fits: "Entra comodamente",
-  tight: "Entra con margini ridotti",
-  no: "Non entra",
-};
-
 const decimal = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 1 });
 
 const withFuel = (v: Vehicle, text: string) => (v.powertrain.fuel ? `${fuelLabel(v.powertrain.fuel)} · ${text}` : text);
 
-export function buildReportSections(v: Vehicle, profile: DecisionProfile): ReportSection[] {
+export function buildReportSections(v: Vehicle): ReportSection[] {
   const out: ReportSection[] = [];
   const num = (x: unknown): x is number => typeof x === "number";
 
@@ -45,17 +36,6 @@ export function buildReportSections(v: Vehicle, profile: DecisionProfile): Repor
     const d = v.dimensions;
     if (num(d.boot_liters)) out.push({ id: "boot", label: "Bagagliaio", value: `${d.boot_liters} litri`, icon: "boot" });
     if (num(v.seats)) out.push({ id: "seats", label: "Posti", value: String(v.seats), icon: "family" });
-    if (profile.garage_status === "known") {
-      const fit = garageFit(v, profile);
-      if (fit !== "unknown" && num(d.length_mm) && num(d.width_with_mirrors_mm))
-        out.push({
-          id: "garage",
-          label: "Garage",
-          value: garageVerdict[fit],
-          detail: `${Math.round(d.length_mm / 10)} × ${Math.round(d.width_with_mirrors_mm / 10)} cm con specchietti`,
-          icon: "garage",
-        });
-    }
   }
 
   const c = v.consumption;
@@ -79,13 +59,7 @@ export function buildReportSections(v: Vehicle, profile: DecisionProfile): Repor
   const t = v.two_wheel;
   if (v.vehicle_type !== "car" && t) {
     if (num(t.seat_height_mm))
-      out.push({
-        id: "seat_height",
-        label: "Altezza sella",
-        value: `${t.seat_height_mm} mm`,
-        detail: profile.rider_height_cm ? `Altezza pilota ${profile.rider_height_cm} cm` : undefined,
-        icon: "seat",
-      });
+      out.push({ id: "seat_height", label: "Altezza sella", value: `${t.seat_height_mm} mm`, icon: "seat" });
     if (num(t.wet_weight_kg))
       out.push({ id: "wet_weight", label: "Peso in ordine di marcia", value: `${t.wet_weight_kg} kg`, icon: "weight" });
     if (num(t.underseat_storage_liters))

@@ -4,13 +4,13 @@ import type { components } from './schema.gen'
  * The public base when VITE_API_BASE_URL is unset. A production build serves the API on the
  * same origin under /api; only a local dev run talks to a separate API on 127.0.0.1:8000.
  */
-export function defaultPublicApiBaseUrl(prod: boolean): string {
+function defaultPublicApiBaseUrl(prod: boolean): string {
   if (prod) return '/api'
   // Vite folds import.meta.env.DEV to false in a production build, which drops the local URL from its code.
   return import.meta.env.DEV ? 'http://127.0.0.1:8000' : '/api'
 }
 
-export type ApiBaseInput = {
+type ApiBaseInput = {
   ssr: boolean
   internalUrl?: string | undefined
   publicUrl?: string | undefined
@@ -46,8 +46,7 @@ type Schemas = components['schemas']
 
 export type VehicleSummary = Schemas['VehicleSummary']
 export type VehicleDetail = Schemas['VehicleDetail']
-export type VehicleSpecDetail = Schemas['VehicleSpecDetail']
-export type VehicleType = NonNullable<VehicleSummary['vehicle_type']>
+type VehicleType = NonNullable<VehicleSummary['vehicle_type']>
 
 export type ModelAnalysisRequest = Schemas['ModelAnalysisRequest']
 export type ModelAnalysisResponse = Schemas['ModelAnalysisResponse']
@@ -62,8 +61,6 @@ export type AdvisorOffer = Schemas['AdvisorOffer']
 export type ListPrice = Schemas['ListPrice']
 export type SourceProvenance = Schemas['VehicleProvenance']
 export type AdvisorMetricProvenance = Schemas['AdvisorMetricProvenance']
-export type AdvisorRecommendationItem = Schemas['AdvisorRecommendationItem']
-export type AdvisorRecommendationGroup = Schemas['AdvisorRecommendationGroup']
 
 export async function fetchVehicles(filters: VehicleFilters = {}): Promise<VehicleSummary[]> {
   return fetchJson(buildPath('/vehicles', filters))
@@ -78,7 +75,7 @@ export async function analyzeModel(request: ModelAnalysisRequest): Promise<Model
 }
 
 /** Server rendering waits at most this long for the API, so a slow API cannot hang a page. */
-export const SSR_FETCH_TIMEOUT_MS = 8000
+const SSR_FETCH_TIMEOUT_MS = 8000
 
 /** An abort signal for a server-rendering fetch; the browser keeps its own timeouts. */
 export function ssrFetchSignal(ssr: boolean, timeoutMs = SSR_FETCH_TIMEOUT_MS): AbortSignal | undefined {

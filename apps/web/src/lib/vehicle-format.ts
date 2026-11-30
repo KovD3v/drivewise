@@ -1,4 +1,3 @@
-/** Formatter condivisi per i veicoli del catalogo DriveWise. */
 import type { Vehicle } from "@/services/vehicleService";
 
 export const NA = "Informazione non disponibile";
@@ -31,4 +30,3 @@ export const fuelLabel = (f?: string | null): string => {
   return f ?? NA;
 };
 
-export const isElectric = (v: Vehicle) => (v.powertrain?.fuel ?? "").toLowerCase().includes("electric");

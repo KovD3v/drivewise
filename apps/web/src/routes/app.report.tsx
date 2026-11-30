@@ -201,7 +201,7 @@ function ReportContent({
             </p>
           </div>
         )}
-        <ReportRanking key={selected.condition} profile={profile} ranking={selected.items} confidence={confidence} sessionId={sessionId} chips={chips}
+        <ReportRanking key={selected.condition} ranking={selected.items} confidence={confidence} sessionId={sessionId} chips={chips}
           // With both groups the same version can rank new and used: the link names which entry to show.
           condition={groups.length > 1 ? selected.condition : undefined} />
       </main>
@@ -226,14 +226,12 @@ function ReportContent({
 
 /** Winner, reasons and alternatives of one condition group; keyed by condition so its animations restart. */
 function ReportRanking({
-  profile,
   ranking,
   confidence,
   sessionId,
   chips,
   condition,
 }: {
-  profile: DecisionProfile;
   ranking: ScoredVehicle[];
   confidence: number;
   sessionId: string | undefined;
@@ -247,7 +245,7 @@ function ReportRanking({
   const shownConfidence = useCountUp(confidence, reduce ? 0 : 1400, !!reduce);
   const [celebrated, setCelebrated] = useState(false);
   const alternatives = ranking.slice(1, 5);
-  const sections = buildReportSections(winner.vehicle, profile);
+  const sections = buildReportSections(winner.vehicle);
 
   return (
     <>

@@ -72,7 +72,6 @@ export function LegalPage({
   children,
   updatedAt,
   homeNavigation = false,
-  showWayfinding = true,
 }: {
   badge: string;
   title: string;
@@ -81,7 +80,6 @@ export function LegalPage({
   children?: ReactNode;
   updatedAt?: string;
   homeNavigation?: boolean;
-  showWayfinding?: boolean;
 }) {
   const reduce = useReducedMotion();
   const fade = (delay = 0) => ({
@@ -135,7 +133,7 @@ export function LegalPage({
         </div>
       </main>
       <Footer />
-      {showWayfinding && <ScrollWayfinding />}
+      <ScrollWayfinding />
     </div>
   );
 }

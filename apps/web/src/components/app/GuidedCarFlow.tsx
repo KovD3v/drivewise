@@ -34,8 +34,6 @@ const labels: Record<string, string> = {
   budget_eur: 'Budget', annual_km: 'Km annui', primary_use: 'Utilizzo', preferred_fuel_type: 'Alimentazione',
 };
 
-export { guidedProfile };
-
 export function GuidedCarFlow({ initialQuery }: { initialQuery: string }) {
   const navigate = useNavigate();
   const [category, setCategory] = useState<string | null>(null);

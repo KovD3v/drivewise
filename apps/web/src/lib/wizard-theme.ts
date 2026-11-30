@@ -1,23 +1,9 @@
-/**
- * Personalità visiva e narrativa del wizard "Scelta Guidata".
- * Pura configurazione: quando il Decision Engine (FastAPI) fornirà gli step,
- * basterà mappare l'id dello step su questa tabella.
- */
 import {
-  Activity,
   BadgeEuro,
-  Brain,
-  Calculator,
-  Gauge,
-  Layers,
-  Lightbulb,
   Ruler,
   Route,
-  ScrollText,
-  ShieldCheck,
   Sparkles,
   Target,
-  Wrench,
   type LucideIcon,
 } from "lucide-react";
 
@@ -102,18 +88,3 @@ export function progressNarrative(completion: number, remainingCount = 1): strin
   if (completion < 100) return "Le ultime informazioni ci permettono di individuare il veicolo ideale.";
   return "Profilo decisionale completo: procedo con l'analisi.";
 }
-
-export type AnalysisPhase = { label: string; icon: LucideIcon; detail: string };
-
-export const analysisPhases: AnalysisPhase[] = [
-  { label: "Analisi del profilo", icon: Brain, detail: "12 parametri dichiarati" },
-  { label: "Analisi delle esigenze", icon: Layers, detail: "Uso reale e contesto" },
-  { label: "Analisi economica", icon: Calculator, detail: "Costo totale a 1, 3 e 5 anni" },
-  { label: "Analisi tecnica", icon: Wrench, detail: "Affidabilità e manutenzione" },
-  { label: "Compatibilità con il tuo utilizzo", icon: Gauge, detail: "Percorrenze e vincoli" },
-  { label: "Calcolo Decision Score", icon: Activity, detail: "Pesatura multi-criterio" },
-  { label: "Motivazioni della scelta", icon: Lightbulb, detail: "Motivazioni verificabili" },
-  { label: "Preparazione del riepilogo finale", icon: ScrollText, detail: "Riepilogo della scelta" },
-];
-
-export const trustBadgeIcon = ShieldCheck;

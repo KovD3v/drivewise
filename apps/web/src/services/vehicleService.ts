@@ -15,29 +15,26 @@ import {
 } from "@/api/drivewise";
 import type { Credit, ScalarBasis } from "@/components/vehicle/source-facts";
 
-export type { Credit };
-
 export type VehicleTypeKey = "car" | "motorcycle" | "scooter";
 
 /** Base price of a legacy catalogue row. Never a list price and never an offer. */
-export type Pricing = { new_price_estimate: number | null; currency: string | null };
-export type Powertrain = { fuel?: string | null };
+type Pricing = { new_price_estimate: number | null; currency: string | null };
+type Powertrain = { fuel?: string | null };
 
-export type CarDimensions = {
+type CarDimensions = {
   length_mm?: number | null;
-  width_with_mirrors_mm?: number | null;
   height_mm?: number | null;
   boot_liters?: number | null;
 };
 
-export type TwoWheelFacts = {
+type TwoWheelFacts = {
   seat_height_mm: number | null;
   wet_weight_kg: number | null;
   fuel_tank_capacity_liters: number | null;
   underseat_storage_liters: number | null;
 };
 
-export type Consumption = {
+type Consumption = {
   liquid_l_100km: number | null;
   liquid_basis: ScalarBasis;
   energy_kwh_100km: number | null;
@@ -87,7 +84,7 @@ type SpecInput = {
 };
 
 /** A list item, a detail or a ranked vehicle; detail and ranking add one spec. */
-export type ApiVehicleInput = Omit<VehicleSummary, "vehicle_type"> & {
+type ApiVehicleInput = Omit<VehicleSummary, "vehicle_type"> & {
   vehicle_type?: VehicleSummary["vehicle_type"];
   provenance?: SourceProvenance[];
   specs?: SpecInput[];

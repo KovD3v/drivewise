@@ -1,4 +1,4 @@
-import { SectionAurora, TiltCard, RevealText } from "./DesignEffects";
+import { RevealText } from "./DesignEffects";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
@@ -75,9 +75,8 @@ export function Faq() {
           </h2>
         </Reveal>
 
-        <Reveal delay={0.06}>
+        <Reveal>
           <div className="relative pl-6">
-            {/* vertical completion bar */}
             <div aria-hidden className="absolute top-0 bottom-0 left-0 w-px bg-border">
               <motion.div
                 className="absolute inset-x-0 top-0 origin-top bg-primary"
@@ -98,7 +97,6 @@ export function Faq() {
                     transition={{ duration: 0.4, ease: EASE }}
                     className="group relative border-b border-border"
                   >
-                    {/* magnetic left bar */}
                     <span
                       aria-hidden
                       className={`absolute top-0 -left-6 w-[2px] origin-top rounded-full bg-primary transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${

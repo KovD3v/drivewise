@@ -20,7 +20,6 @@ import {
 import { useAuthSession } from "@/hooks/use-auth-session";
 import { useCountUp } from "@/lib/use-count-up";
 import { EASE } from "@/lib/motion";
-import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/app/me/")({
   head: () => ({

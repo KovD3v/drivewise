@@ -113,16 +113,8 @@ export async function loadDecisionReport(profile: DecisionProfile): Promise<Deci
   return reportFrom(await fetchGuidedDecision(profile.decisionId));
 }
 
-export async function rankVehicles(profile: DecisionProfile): Promise<ScoredVehicle[]> {
-  return (await loadDecisionReport(profile)).ranking;
-}
-
-export type GarageFitResult = 'fits' | 'tight' | 'no' | 'unknown';
-// Exact garage checks already belong to the Guided Decision API, never infer missing measurements here.
-export function garageFit(_v: Vehicle, _profile: DecisionProfile): GarageFitResult { return 'unknown'; }
 export type PreviewVehicle = { id: string; name: string; segment: string; score: number; decisionStatus?: ScoredVehicle['decisionStatus']; vehicleType: VehicleTypeKey };
 export function toPreview(s: ScoredVehicle): PreviewVehicle {
   return { id: s.vehicle.id, name: `${s.vehicle.brand} ${s.vehicle.model}`, segment: s.vehicle.category,
     score: s.score, decisionStatus: s.decisionStatus, vehicleType: s.vehicle.vehicle_type };
 }
-export type { VehicleTypeKey };

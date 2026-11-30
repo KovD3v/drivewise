@@ -1,9 +1,9 @@
-import { SectionAurora, TiltCard, RevealText } from "./DesignEffects";
+import { SectionAurora, RevealText } from "./DesignEffects";
 import { RiseOnScroll } from "./RiseOnScroll";
 import { WeightsVignette } from "./WeightsVignette";
 import { MotionPause } from "./MotionPause";
 import { Section, Eyebrow } from "./Section";
-import { RevealGroup, RevealItem } from "./Reveal";
+import { RevealItem } from "./Reveal";
 
 export function TrustSignals() {
   return (
@@ -12,7 +12,7 @@ export function TrustSignals() {
       className="dw-band dw-band-card relative isolate pt-20 pb-10 md:pt-24 md:pb-10 lg:pt-28 lg:pb-10"
     >
       <SectionAurora variant="mint" />
-      <RevealGroup stagger={0.09}>
+      <div>
         <RevealItem>
           <Eyebrow>Capitolo 1 · La scelta</Eyebrow>
         </RevealItem>
@@ -28,7 +28,7 @@ export function TrustSignals() {
             opinione generata al volo.
           </p>
         </RevealItem>
-      </RevealGroup>
+      </div>
 
       <RiseOnScroll className="mt-12">
         <MotionPause>

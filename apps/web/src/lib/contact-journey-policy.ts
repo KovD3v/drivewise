@@ -23,10 +23,3 @@ export function contactTicketRows(reason: ContactReason, values: Record<string, 
     ...(reason === "Segnalazione di un problema" ? [row("location", "Pagina")] : []),
   ];
 }
-export function journeyRequiredFields(reason: ContactReason) {
-  return ["name", "email", "message", ...(reason === "Partnership" ? ["company"] : reason === "Stampa" ? ["publication"] : [])];
-}
-export function journeyProgress(reason: ContactReason, validated: Record<string, string>, values: Record<string, string>) {
-  const required = journeyRequiredFields(reason);
-  return Math.round(required.filter((key) => validated[key] && validated[key] === values[key]?.trim()).length / required.length * 100);
-}

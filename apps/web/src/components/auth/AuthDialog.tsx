@@ -1,7 +1,7 @@
 import { useDialogFocus } from "@/hooks/use-dialog-focus";
 import { useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Loader2, Mail, X } from "lucide-react";
+import { Mail, X } from "lucide-react";
 import { signInMock } from "@/lib/mock-account";
 import { EASE } from "@/lib/motion";
 import { AppleMark, GoogleMark } from "./ProviderIcons";
@@ -25,12 +25,10 @@ export function AuthDialog({
 }) {
   const dialogRef = useDialogFocus(open);
   const reduce = useReducedMotion();
-  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [emailMode, setEmailMode] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [info, setInfo] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -45,8 +43,6 @@ export function AuthDialog({
     try { signInMock(); onClose(); }
     catch { setError("Il browser non consente il salvataggio locale."); }
   };
-  const social = async (_provider: "google" | "apple") => enterDemo();
-  const withEmail = async (_mode: "in" | "up") => enterDemo();
 
   return (
     <AnimatePresence>
@@ -92,21 +88,18 @@ export function AuthDialog({
 
             <div className="mt-6 space-y-2.5">
               <ProviderButton
-                onClick={() => void social("google")}
-                busy={busy === "google"}
+                onClick={enterDemo}
                 icon={<GoogleMark />}
                 label="Continua con Google"
               />
               <ProviderButton
-                onClick={() => void social("apple")}
-                busy={busy === "apple"}
+                onClick={enterDemo}
                 icon={<AppleMark />}
                 label="Continua con Apple"
               />
               {!emailMode && (
                 <ProviderButton
                   onClick={() => setEmailMode(true)}
-                  busy={false}
                   icon={<Mail className="size-[1.05rem] text-muted-foreground" />}
                   label="Continua con email"
                 />
@@ -134,17 +127,16 @@ export function AuthDialog({
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    disabled={busy === "email" || !email || !password}
-                    onClick={() => void withEmail("in")}
+                    disabled={!email || !password}
+                    onClick={enterDemo}
                     className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-primary text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50"
                   >
-                    {busy === "email" && <Loader2 className="size-4 animate-spin" />}
                     Accedi
                   </button>
                   <button
                     type="button"
-                    disabled={busy === "email" || !email || !password}
-                    onClick={() => void withEmail("up")}
+                    disabled={!email || !password}
+                    onClick={enterDemo}
                     className="inline-flex h-11 flex-1 items-center justify-center rounded-2xl border border-border/70 text-sm font-medium transition-colors hover:border-primary/40 disabled:opacity-50"
                   >
                     Crea account
@@ -154,7 +146,6 @@ export function AuthDialog({
             )}
 
             {error && <p className="mt-4 text-[0.8rem] text-destructive">{error}</p>}
-            {info && <p className="mt-4 text-[0.8rem] text-muted-foreground">{info}</p>}
           </motion.div>
         </motion.div>
       )}
@@ -164,12 +155,10 @@ export function AuthDialog({
 
 function ProviderButton({
   onClick,
-  busy,
   icon,
   label,
 }: {
   onClick: () => void;
-  busy: boolean;
   icon: ReactNode;
   label: string;
 }) {
@@ -177,10 +166,9 @@ function ProviderButton({
     <button
       type="button"
       onClick={onClick}
-      disabled={busy}
-      className="inline-flex h-12 w-full items-center justify-center gap-3 rounded-full border border-border/70 bg-background px-5 text-[0.92rem] font-medium transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[var(--shadow-soft)] disabled:opacity-60"
+      className="inline-flex h-12 w-full items-center justify-center gap-3 rounded-full border border-border/70 bg-background px-5 text-[0.92rem] font-medium transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[var(--shadow-soft)]"
     >
-      {busy ? <Loader2 className="size-4 animate-spin" /> : icon}
+      {icon}
       {label}
     </button>
   );

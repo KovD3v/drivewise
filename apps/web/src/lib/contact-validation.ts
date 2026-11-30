@@ -61,7 +61,6 @@ export function contactPayload(data: ContactRequest) {
 }
 
 export type ContactField = "name" | "email" | "message" | "company" | "siteUrl" | "publication" | "deadline" | "location";
-export const contactFields: ContactField[] = ["name", "email", "message"];
 export function contactSubmissionAllowed(honeypot: string) {
   return honeypot.length === 0;
 }
