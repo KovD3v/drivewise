@@ -9,13 +9,13 @@ import {
   isApiNotFoundError,
   type AdvisorMetricProvenance,
   type ListPrice,
+  type ScalarBasis,
   type SourceProvenance,
   type VehicleDetail,
   type VehicleSummary,
+  type VehicleType,
 } from "@/api/drivewise";
-import type { Credit, ScalarBasis } from "@/components/vehicle/source-facts";
-
-export type VehicleTypeKey = "car" | "motorcycle" | "scooter";
+import type { Credit } from "@/components/vehicle/source-facts";
 
 /** Base price of a legacy catalogue row. Never a list price and never an offer. */
 type Pricing = { new_price_estimate: number | null; currency: string | null };
@@ -43,7 +43,7 @@ type Consumption = {
 
 export type Vehicle = {
   id: string;
-  vehicle_type: VehicleTypeKey;
+  vehicle_type: VehicleType;
   brand: string;
   model: string;
   category: string;
@@ -146,7 +146,7 @@ export function fromApiVehicle(v: ApiVehicleInput, specId?: string): Vehicle {
 
 const PAGE = 100;
 
-export async function getVehiclesByType(type: VehicleTypeKey): Promise<Vehicle[]> {
+export async function getVehiclesByType(type: VehicleType): Promise<Vehicle[]> {
   const result: Vehicle[] = [];
   for (let offset = 0; ; offset += PAGE) {
     const page = await fetchVehicles({ vehicle_type: type, limit: PAGE, offset });

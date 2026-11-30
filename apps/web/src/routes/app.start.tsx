@@ -13,7 +13,7 @@ import { takeInitialQuery, track } from "@/lib/analytics";
 import { clearState } from "@/lib/decision-state";
 import { EASE } from "@/lib/motion";
 import { vehicleTypeFromText } from "@/lib/wizard-input";
-import type { VehicleTypeKey } from "@/services/vehicleService";
+import type { VehicleType } from "@/api/drivewise";
 
 const title = "DriveWise — Costruisci la tua decisione";
 const description =
@@ -36,20 +36,15 @@ export const Route = createFileRoute("/app/start")({
   component: AppStart,
 });
 
-const typeOptions: { value: VehicleTypeKey; label: string; kind: VehicleTypeKey }[] = [
-  { value: "car", label: "Auto", kind: "car" },
-  { value: "motorcycle", label: "Moto", kind: "motorcycle" },
-  { value: "scooter", label: "Scooter", kind: "scooter" },
-];
 
 function AppStart() {
   const navigate = useNavigate();
   const { q: query } = Route.useSearch();
-  const [vehicleType, setVehicleType] = useState<VehicleTypeKey | null>(null);
+  const [vehicleType, setVehicleType] = useState<VehicleType | null>(null);
   const [initialQuery, setInitialQuery] = useState("");
 
   // Advisor v3 ranks cars only: motorcycles and scooters open the catalogue, without a score.
-  const choose = (type: VehicleTypeKey) => {
+  const choose = (type: VehicleType) => {
     if (type === "car") setVehicleType("car");
     else void navigate({ to: "/app/catalog", search: { type } });
   };
@@ -93,7 +88,7 @@ function AppStart() {
                   </p>
                 </DecisionMessage>
                 <div className="pl-[3.125rem]">
-                  <VehicleTypeChoice options={typeOptions} onSelect={(value) => choose(value as VehicleTypeKey)} />
+                  <VehicleTypeChoice onSelect={choose} />
                 </div>
               </StepStage>
             </div>

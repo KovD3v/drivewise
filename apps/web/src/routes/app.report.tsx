@@ -9,13 +9,10 @@ import { DynamicSections } from "@/components/vehicle/DynamicSections";
 import { VSection } from "@/components/vehicle/primitives";
 import { PriceLine } from "@/components/vehicle/PriceLine";
 import { ListPricePanel, SourceCredits } from "@/components/vehicle/source-facts";
-import { loadDecisionReport, loadGuidedDecisionReport, topRankingGroup, type RankingGroup, type ScoredVehicle, type VehicleCondition } from "@/lib/decision-engine";
-import {
-  dnaLabels,
-  usageLabels,
-  vehicleTypeLabels,
-  type DecisionProfile,
-} from "@/lib/decision-profile";
+import type { VehicleCondition } from "@/api/drivewise";
+import { loadDecisionReport, loadGuidedDecisionReport, topRankingGroup, type RankingGroup, type ScoredVehicle } from "@/lib/decision-engine";
+import { primaryUseLabels, priorityLabels, type DecisionProfile } from "@/lib/decision-profile";
+import { vehicleTypeLabels } from "@/lib/vehicle-format";
 import { clearState, loadState } from "@/lib/decision-state";
 import { describeAdvisorGaps } from "@/lib/advisor-gaps";
 import { safeHttpsUrl } from "@/lib/safe-url";
@@ -173,8 +170,8 @@ function ReportContent({
     vehicleTypeLabels[profile.vehicleType],
     profile.category ? categoryLabel(profile.category) : null,
     profile.budgetMax ? `Budget ${profile.budgetMax.toLocaleString("it-IT")} €` : null,
-    ...(profile.usage ?? []).map((u) => usageLabels[u] ?? u),
-    ...(profile.priorities ?? []).map((p) => dnaLabels[p] ?? p),
+    ...(profile.usage ?? []).map((u) => primaryUseLabels[u]),
+    ...(profile.priorities ?? []).map((p) => priorityLabels[p]),
   ].filter((x): x is string => Boolean(x));
 
   return (

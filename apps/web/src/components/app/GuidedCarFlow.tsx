@@ -3,9 +3,10 @@ import { motion } from 'framer-motion';
 import { EASE } from '@/lib/motion';
 import { MobilePanel } from './MobilePanel';
 import { useNavigate } from '@tanstack/react-router';
-import { createGuidedDecision, addGuidedDecisionTurn, fetchGuidedDecision, isApiErrorCode, type GuidedDecisionResponse } from '@/api/drivewise';
+import { createGuidedDecision, addGuidedDecisionTurn, fetchGuidedDecision, isApiErrorCode, type BodyStyle, type ConditionPreference, type FuelType, type GuidedDecisionResponse, type Parking, type PrimaryUse, type Priority } from '@/api/drivewise';
 import { guidedConfidence, guidedProfile, guidedRanking, toPreview } from '@/lib/decision-engine';
 import { clearState, saveState } from '@/lib/decision-state';
+import { vehicleTypeLabels } from '@/lib/vehicle-format';
 import { AppHeader } from './AppHeader';
 import { DecisionBar } from './DecisionBar';
 import { DecisionMessage, TypingIndicator } from './DecisionMessage';
@@ -21,16 +22,36 @@ const categoryPrompt = 'Quale categoria stai considerando?';
 const categoryHint = 'Le categorie disponibili nel catalogo DriveWise per questa scelta.';
 const initialMissing = ['Categoria', 'Esigenza', 'Utilizzo', 'Priorità', 'Budget', 'Parcheggio', 'Passeggeri'];
 
-const labels: Record<string, string> = {
-  city: 'Città', highway: 'Autostrada', family: 'Famiglia', work: 'Lavoro', new_driver: 'Neopatentato',
-  any: 'Nuova o usata, entrambe', new: 'Nuova', used: 'Usata', city_car: 'City car', small_hatchback: 'Berlina compatta',
-  hatchback: 'Compatta', crossover: 'Crossover', suv: 'SUV', sedan: 'Berlina', wagon: 'Station wagon', mpv: 'Monovolume', van: 'Furgone',
-  diesel: 'Diesel', electric: 'Elettrica', full_hybrid_petrol: 'Full hybrid', hybrid_petrol: 'Ibrida', mild_hybrid_petrol: 'Mild hybrid', petrol: 'Benzina', petrol_lpg: 'GPL',
-  garage: 'Garage', covered_space: 'Posto auto coperto', outdoor_space: 'Posto auto scoperto', none: 'Nessun posto auto',
-  price: 'Prezzo', efficiency_range: 'Autonomia', space: 'Spazio', running_cost: 'Costi di gestione',
-  // constraint_modes options: which answers are hard constraints.
-  budget: 'Budget massimo', body_style: 'Carrozzeria', fuel_type: 'Alimentazione', transmission: 'Cambio',
-  budgetEur: 'Budget', annualKm: 'Km annui', primaryUse: 'Utilizzo', category: 'Categoria', condition: 'Condizione', preferredFuelType: 'Alimentazione', priorities: 'Priorità', parking: 'Parcheggio', vehicleType: 'Tipo veicolo', car: 'Auto',
+const primaryUseChips: Record<PrimaryUse, string> = { city: 'Città', highway: 'Autostrada', family: 'Famiglia', work: 'Lavoro', new_driver: 'Neopatentato' };
+const conditionChips: Record<ConditionPreference, string> = { any: 'Nuova o usata, entrambe', new: 'Nuova', used: 'Usata' };
+const bodyStyleChips: Record<BodyStyle, string> = {
+  city_car: 'City car', small_hatchback: 'Berlina compatta', hatchback: 'Compatta', crossover: 'Crossover', suv: 'SUV', sedan: 'Berlina', wagon: 'Station wagon', mpv: 'Monovolume', van: 'Furgone',
+};
+const fuelChips: Record<FuelType, string> = {
+  diesel: 'Diesel', electric: 'Elettrica', full_hybrid_petrol: 'Full hybrid', hybrid_petrol: 'Ibrida', mild_hybrid_petrol: 'Mild hybrid', petrol: 'Benzina', petrol_lpg: 'GPL', plug_in_hybrid_petrol: 'Plug-in hybrid',
+};
+const parkingChips: Record<Parking, string> = { garage: 'Garage', covered_space: 'Posto auto coperto', outdoor_space: 'Posto auto scoperto', none: 'Nessun posto auto' };
+const priorityChips: Record<Priority, string> = {
+  price: 'Prezzo', budget: 'Budget massimo', efficiency_range: 'Autonomia', space: 'Spazio', running_cost: 'Costi di gestione', family: 'Famiglia',
+  reliability: 'Affidabilità', safety: 'Sicurezza', comfort: 'Comfort', performance: 'Prestazioni', technology: 'Tecnologia', powertrain_fit: "Adattamento dell'alimentazione",
+};
+// The schema types constraint_modes options as plain strings: which answers are hard constraints.
+const constraintModeChips: Record<string, string> = {
+  budget: 'Budget massimo', body_style: 'Carrozzeria', fuel_type: 'Alimentazione', transmission: 'Cambio', garage: 'Garage', none: 'Nessun vincolo obbligatorio',
+};
+
+/** Value labels per profile fact (camelCase) and per question id (snake_case). */
+const valueLabels: Record<string, Record<string, string>> = {
+  primaryUse: primaryUseChips, primary_use: primaryUseChips, usage: primaryUseChips,
+  condition: conditionChips, category: bodyStyleChips,
+  preferredFuelType: fuelChips, preferred_fuel_type: fuelChips,
+  parking: parkingChips, priorities: priorityChips, constraint_modes: constraintModeChips,
+  vehicleType: vehicleTypeLabels,
+};
+const valueLabel = (field: string, value: unknown) => valueLabels[field]?.[String(value)] ?? String(value);
+
+const fieldLabels: Record<string, string> = {
+  budgetEur: 'Budget', annualKm: 'Km annui', primaryUse: 'Utilizzo', category: 'Categoria', condition: 'Condizione', preferredFuelType: 'Alimentazione', priorities: 'Priorità', parking: 'Parcheggio', vehicleType: 'Tipo veicolo', family: 'Famiglia',
   budget_eur: 'Budget', annual_km: 'Km annui', primary_use: 'Utilizzo', preferred_fuel_type: 'Alimentazione',
 };
 
@@ -49,8 +70,7 @@ export function GuidedCarFlow({ initialQuery }: { initialQuery: string }) {
   const question = response?.nextQuestion;
   const choices = (question?.constraints?.options ?? []).map(value => ({
     value,
-    label: value === 'none' && question?.id === 'constraint_modes'
-      ? 'Nessun vincolo obbligatorio' : labels[value] ?? value,
+    label: valueLabel(question?.id ?? '', value),
   }));
   const optionValue = (label: string) => choices.find(choice => choice.label === label)?.value ?? label;
   // "none" excludes every other option; constraint modes may all apply at once, priorities stay a top 3.
@@ -65,7 +85,7 @@ export function GuidedCarFlow({ initialQuery }: { initialQuery: string }) {
   const known = response ? Object.entries(response?.decisionProfile ?? {}).flatMap(([key, fact]) => {
     if (!fact || !('value' in fact)) return [];
     const value = fact.value;
-    return [`${labels[key] ?? key}: ${Array.isArray(value) ? value.map(v => labels[v] ?? v).join(', ') : labels[String(value)] ?? String(value)}`];
+    return [`${fieldLabels[key] ?? key}: ${Array.isArray(value) ? value.map(v => valueLabel(key, v)).join(', ') : valueLabel(key, value)}`];
   }) : ['Tipo veicolo: Auto', ...(category && category !== 'Non lo so ancora' ? [`Categoria: ${category}`] : [])];
   const persist = (next: GuidedDecisionResponse) => saveState({
     sessionId: next.decisionId, status: next.previewRanking.status === 'ready' ? 'ready' : 'collecting',
@@ -142,7 +162,7 @@ export function GuidedCarFlow({ initialQuery }: { initialQuery: string }) {
             {response && !capped && <DecisionBar placeholder="Aggiungi o correggi un'esigenza" disabled={busy} onSubmit={v => void submit(v)} />}
           </div>
         </div>
-        <motion.aside className="min-w-0" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.2, ease: EASE }}><MobilePanel><DecisionProfilePanel known={known} missing={response ? response.missingInformation.map(m => ({ id: m.key, label: labels[m.key] ?? m.reason })) : initialMissing.slice(category === null ? 0 : 1).map(label => ({ id: label, label }))} completion={completion} confidence={confidence} ranking={ranking.slice(0, 3).map(toPreview)} /></MobilePanel></motion.aside>
+        <motion.aside className="min-w-0" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.2, ease: EASE }}><MobilePanel><DecisionProfilePanel known={known} missing={response ? response.missingInformation.map(m => ({ id: m.key, label: fieldLabels[m.key] ?? m.reason })) : initialMissing.slice(category === null ? 0 : 1).map(label => ({ id: label, label }))} completion={completion} confidence={confidence} ranking={ranking.slice(0, 3).map(toPreview)} /></MobilePanel></motion.aside>
       </div>
     </main>
   </div>;

@@ -3,12 +3,11 @@ import { ArrowRight } from "lucide-react";
 import { AppHeader } from "@/components/app/AppHeader";
 import { VSection } from "@/components/vehicle/primitives";
 import { categoryLabel } from "@/lib/category-labels";
-import { fuelLabel, vehicleName } from "@/lib/vehicle-format";
+import { fuelLabel, vehicleName, vehicleTypeLabels } from "@/lib/vehicle-format";
 import { getVehiclesByType } from "@/services/vehicleService";
+import type { VehicleType } from "@/api/drivewise";
 
-type TwoWheelType = "motorcycle" | "scooter";
-
-const titles: Record<TwoWheelType, string> = { motorcycle: "Moto", scooter: "Scooter" };
+type TwoWheelType = Exclude<VehicleType, "car">;
 
 export const Route = createFileRoute("/app/catalog")({
   validateSearch: (search: Record<string, unknown>): { type: TwoWheelType } => ({
@@ -51,21 +50,21 @@ function CatalogPage() {
       <main className="mx-auto w-full max-w-[70rem] space-y-10 px-6 py-12 sm:px-8 lg:py-20">
         <header>
           <p className="text-[0.7rem] tracking-[0.2em] text-muted-foreground uppercase">Catalogo DriveWise</p>
-          <h1 className="font-heading mt-3 text-[2.25rem] leading-[1.05] font-extrabold sm:text-[3rem]">{titles[type]}</h1>
+          <h1 className="font-heading mt-3 text-[2.25rem] leading-[1.05] font-extrabold sm:text-[3rem]">{vehicleTypeLabels[type]}</h1>
           <p className="mt-5 max-w-2xl text-[1.02rem] leading-relaxed text-muted-foreground">
             Il motore decisionale valuta solo le auto. Per moto e scooter mostriamo il catalogo, senza punteggio:
             apri una scheda per vedere i dati e le loro fonti.
           </p>
           <nav className="mt-6 flex flex-wrap gap-2" aria-label="Tipo di veicolo">
             <span aria-current="page" className="rounded-full border border-primary/35 bg-primary/10 px-4 py-2 text-[0.85rem]">
-              {titles[type]}
+              {vehicleTypeLabels[type]}
             </span>
             <Link
               to="/app/catalog"
               search={{ type: other }}
               className="rounded-full border border-border/70 bg-card px-4 py-2 text-[0.85rem] text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
             >
-              {titles[other]}
+              {vehicleTypeLabels[other]}
             </Link>
           </nav>
         </header>

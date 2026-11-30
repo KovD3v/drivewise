@@ -10,12 +10,12 @@ import { DynamicSections } from "@/components/vehicle/DynamicSections";
 import { GarageFit } from "@/components/vehicle/GarageFit";
 import { AppHeader } from "@/components/app/AppHeader";
 import { contextualSuggestions, datasetAnswer } from "@/lib/vehicle-ask";
-import { loadDecisionReport, loadGuidedDecisionReport, type RankingGroup, type ScoredVehicle, type VehicleCondition } from "@/lib/decision-engine";
-import type { GarageCompatibility } from "@/api/drivewise";
+import { loadDecisionReport, loadGuidedDecisionReport, type RankingGroup, type ScoredVehicle } from "@/lib/decision-engine";
+import type { GarageCompatibility, VehicleCondition } from "@/api/drivewise";
 import type { DecisionProfile } from "@/lib/decision-profile";
 import { loadState } from "@/lib/decision-state";
 import { buildReportSections } from "@/lib/report-sections";
-import { fuelLabel, mm2cm, typeLabel, vehicleName } from "@/lib/vehicle-format";
+import { fuelLabel, mm2cm, vehicleName, vehicleTypeLabels } from "@/lib/vehicle-format";
 import { fromApiVehicle, getVehicleDetail, type Vehicle } from "@/services/vehicleService";
 import { categoryLabel } from "@/lib/category-labels";
 import { ListPricePanel, SourceCredits } from "@/components/vehicle/source-facts";
@@ -183,7 +183,7 @@ function VehiclePage() {
 
   const t = v.two_wheel;
   const specs: { label: string; value: string }[] = [
-    { label: "Tipo", value: typeLabel[v.vehicle_type] },
+    { label: "Tipo", value: vehicleTypeLabels[v.vehicle_type] },
     { label: "Categoria", value: categoryLabel(v.category) },
     ...(v.powertrain.fuel ? [{ label: "Alimentazione", value: fuelLabel(v.powertrain.fuel) }] : []),
     ...(v.seats ? [{ label: "Posti", value: String(v.seats) }] : []),
@@ -213,7 +213,7 @@ function VehiclePage() {
           <div className="relative flex flex-col gap-8 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0">
               <p className="text-[0.7rem] tracking-[0.2em] text-muted-foreground uppercase">
-                {typeLabel[v.vehicle_type]} · {categoryLabel(v.category)}
+                {vehicleTypeLabels[v.vehicle_type]} · {categoryLabel(v.category)}
               </p>
               <h1 className="font-heading mt-3 text-[2rem] leading-tight font-extrabold tracking-[-0.03em] sm:text-[2.6rem]">
                 {vehicleName(v)}

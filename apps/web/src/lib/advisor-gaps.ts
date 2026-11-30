@@ -39,7 +39,9 @@ const gapLabels: Record<string, string> = {
 
 /** `request.*` codes are answers the profile lacks, not catalogue gaps. */
 const profileGapLabels: Record<string, string> = {
+  "request.annual_km": "percorrenza annua",
   "request.garage": "misure del garage",
+  "request.usage": "uso principale",
 };
 
 function labelled(codes: string[], labels: Record<string, string>) {

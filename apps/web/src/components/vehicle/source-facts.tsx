@@ -1,4 +1,4 @@
-import type { ListPrice } from '@/api/drivewise'
+import type { ListPrice, ScalarBasis } from '@/api/drivewise'
 import { Card, KeyValue } from '@/components/vehicle/primitives'
 import { safeHttpsUrl } from '@/lib/safe-url'
 
@@ -30,8 +30,6 @@ const dateFormatter = new Intl.DateTimeFormat('it-IT', {
 })
 
 export const UPPER_VALUE_NOTE = 'valore più alto dichiarato'
-
-export type ScalarBasis = 'exact' | 'interval_upper' | null | undefined
 
 export function formatListDate(value: string) {
   const date = new Date(value)

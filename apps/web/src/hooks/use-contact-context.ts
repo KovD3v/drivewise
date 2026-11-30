@@ -3,7 +3,7 @@ import { CONTACT_SOURCE_KEY, safeContactSource } from "@/lib/contact-intelligenc
 import { loadState } from "@/lib/decision-state";
 import { listSavedAnalyses } from "@/lib/saved-analyses";
 import { getVehicleById } from "@/services/vehicleService";
-import { vehicleTypeLabels } from "@/lib/decision-profile";
+import { vehicleTypeLabels } from "@/lib/vehicle-format";
 import type { AnalysisAttachment } from "@/lib/contact-validation";
 
 export function useContactContext(from: string, analysisId: string) {

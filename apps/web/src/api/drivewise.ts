@@ -46,7 +46,17 @@ type Schemas = components['schemas']
 
 export type VehicleSummary = Schemas['VehicleSummary']
 export type VehicleDetail = Schemas['VehicleDetail']
-type VehicleType = NonNullable<VehicleSummary['vehicle_type']>
+export type VehicleType = NonNullable<VehicleSummary['vehicle_type']>
+export type BodyStyle = Schemas['AdvisorSelectedSpec']['body_style']
+export type FuelType = Schemas['AdvisorSelectedSpec']['fuel_type']
+export type ScalarBasis = Schemas['AdvisorSelectedSpec']['consumption_l_100km_basis']
+export type PrimaryUse = Schemas['AdvisorRecommendationRequest']['primary_use']
+export type Priority = NonNullable<Schemas['AdvisorRecommendationRequest']['priorities']>[number]
+/** The condition a guided profile asks for; `any` keeps new and used cars. */
+export type ConditionPreference = NonNullable<Schemas['AdvisorRecommendationRequest']['condition']>
+export type VehicleCondition = Schemas['AdvisorRecommendationGroup']['condition']
+export type DecisionStatus = Schemas['AdvisorRecommendationItem']['decision_status']
+export type Parking = NonNullable<Schemas['DecisionProfile']['parking']>['value']
 
 export type ModelAnalysisRequest = Schemas['ModelAnalysisRequest']
 export type ModelAnalysisResponse = Schemas['ModelAnalysisResponse']

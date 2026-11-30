@@ -3,13 +3,13 @@ import { motion } from "framer-motion";
 import { Check } from "lucide-react";
 import { EASE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { vehicleTypeLabels } from "@/lib/vehicle-format";
+import type { VehicleType } from "@/api/drivewise";
 
 /**
  * Primo step del wizard: tre card con icona outline dedicata, micro-movimento
  * continuo (CSS puro) e selezione celebrativa. Nessun colore o font nuovo.
  */
-
-type Kind = "car" | "motorcycle" | "scooter";
 
 /** Tratto principale marcato (silhouette) e tratto sottile (dettagli interni). */
 const bold = {
@@ -137,24 +137,19 @@ function ScooterIcon({ drawKey }: IconProps) {
   );
 }
 
-const icons: Record<Kind, (p: IconProps) => React.ReactElement> = {
+const icons: Record<VehicleType, (p: IconProps) => React.ReactElement> = {
   car: CarIcon,
   motorcycle: MotorcycleIcon,
   scooter: ScooterIcon,
 };
 
-export type TypeCardOption = { value: string; label: string; kind: Kind };
+// Object keys keep insertion order: car, motorcycle, scooter.
+const options = (Object.keys(vehicleTypeLabels) as VehicleType[]).map((value) => ({ value, label: vehicleTypeLabels[value] }));
 
-export function VehicleTypeChoice({
-  options,
-  onSelect,
-}: {
-  options: TypeCardOption[];
-  onSelect: (value: string) => void;
-}) {
-  const [picked, setPicked] = useState<string | null>(null);
+export function VehicleTypeChoice({ onSelect }: { onSelect: (value: VehicleType) => void }) {
+  const [picked, setPicked] = useState<VehicleType | null>(null);
 
-  const choose = (value: string) => {
+  const choose = (value: VehicleType) => {
     if (picked) return;
     setPicked(value);
     window.setTimeout(() => onSelect(value), 560);
@@ -168,7 +163,7 @@ export function VehicleTypeChoice({
       className="grid gap-3 sm:grid-cols-3"
     >
       {options.map((o, i) => {
-        const Icon = icons[o.kind];
+        const Icon = icons[o.value];
         const active = picked === o.value;
         return (
           <motion.button

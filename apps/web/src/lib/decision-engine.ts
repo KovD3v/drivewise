@@ -1,12 +1,11 @@
-import { fetchGuidedDecision, type AdvisorOffer, type GarageCompatibility, type GuidedDecisionResponse } from '@/api/drivewise';
+import { fetchGuidedDecision, type AdvisorOffer, type DecisionStatus, type GarageCompatibility, type GuidedDecisionResponse, type VehicleCondition, type VehicleType } from '@/api/drivewise';
 import type { DecisionProfile } from './decision-profile';
-import { creditsFrom, fromApiVehicle, type Vehicle, type VehicleTypeKey } from '@/services/vehicleService';
+import { creditsFrom, fromApiVehicle, type Vehicle } from '@/services/vehicleService';
 
 // Advisor v3 ranks cars only (ADR-012). Motorcycles and scooters are a catalogue without a score.
 /** `specId` is the version the Advisor scored; a vehicle can have several. */
-export type VehicleCondition = 'new' | 'used';
 export type ScoredVehicle = {
-  vehicle: Vehicle; specId: string; score: number; decisionStatus?: 'complete' | 'insufficient_data'; why: string[]; tradeoffs: string[]; offer?: AdvisorOffer | null;
+  vehicle: Vehicle; specId: string; score: number; decisionStatus?: DecisionStatus; why: string[]; tradeoffs: string[]; offer?: AdvisorOffer | null;
   /** The condition group the Advisor ranked this item in. */
   condition?: VehicleCondition;
   /** The Advisor's own warnings on this vehicle, kept apart from the profile-wide tradeoffs. */
@@ -113,7 +112,7 @@ export async function loadDecisionReport(profile: DecisionProfile): Promise<Deci
   return reportFrom(await fetchGuidedDecision(profile.decisionId));
 }
 
-export type PreviewVehicle = { id: string; name: string; segment: string; score: number; decisionStatus?: ScoredVehicle['decisionStatus']; vehicleType: VehicleTypeKey };
+export type PreviewVehicle = { id: string; name: string; segment: string; score: number; decisionStatus?: ScoredVehicle['decisionStatus']; vehicleType: VehicleType };
 export function toPreview(s: ScoredVehicle): PreviewVehicle {
   return { id: s.vehicle.id, name: `${s.vehicle.brand} ${s.vehicle.model}`, segment: s.vehicle.category,
     score: s.score, decisionStatus: s.decisionStatus, vehicleType: s.vehicle.vehicle_type };

@@ -1,45 +1,36 @@
 /** Profilo decisionale dell'utente: unica struttura condivisa da wizard, report e scheda veicolo. */
-import type { VehicleTypeKey } from "@/services/vehicleService";
+import type { BodyStyle, PrimaryUse, Priority, VehicleType } from "@/api/drivewise";
 
 export type DecisionProfile = {
-  vehicleType: VehicleTypeKey;
+  vehicleType: VehicleType;
   decisionId?: string;
-  category?: string | undefined;
+  category?: BodyStyle | undefined;
   budgetMax?: number | undefined;
-  /** Chiavi di vehicle_dna + "theft_risk". */
-  priorities?: string[] | undefined;
-  usage?: string[] | undefined;
+  priorities?: Priority[] | undefined;
+  usage?: PrimaryUse[] | undefined;
 };
 
-export const vehicleTypeLabels: Record<VehicleTypeKey, string> = {
-  car: "Auto",
-  motorcycle: "Moto",
-  scooter: "Scooter",
-};
-
-export const dnaLabels: Record<string, string> = {
-  reliability: "Affidabilità",
-  comfort: "Comfort",
-  technology: "Tecnologia",
-  city: "Città",
-  travel: "Viaggi",
-  running_cost: "Costo di gestione",
+export const priorityLabels: Record<Priority, string> = {
   price: "Prezzo",
-  space: "Spazio",
+  budget: "Budget",
   efficiency_range: "Autonomia",
-  safety: "Sicurezza",
+  space: "Spazio",
+  running_cost: "Costo di gestione",
   family: "Famiglia",
-  sport: "Sportività",
-  theft_risk: "Rischio furto",
+  reliability: "Affidabilità",
+  safety: "Sicurezza",
+  comfort: "Comfort",
+  performance: "Prestazioni",
+  technology: "Tecnologia",
+  powertrain_fit: "Adattamento dell'alimentazione",
 };
 
-export const usageLabels: Record<string, string> = {
+export const primaryUseLabels: Record<PrimaryUse, string> = {
   city: "Città",
-  commute: "Casa-lavoro",
-  travel: "Viaggi lunghi",
-  touring: "Turismo",
-  ring_road: "Tangenziale / extraurbano",
+  highway: "Autostrada ed extraurbano",
   family: "Famiglia",
+  work: "Lavoro",
+  new_driver: "Neopatentato",
 };
 
 export type MissingItem = { id: string; label: string };

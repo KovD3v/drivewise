@@ -5,7 +5,7 @@ import { PriceLine } from "@/components/vehicle/PriceLine";
 import { ListPricePanel, SourceCredits } from "@/components/vehicle/source-facts";
 import { categoryLabel } from "@/lib/category-labels";
 import { compareRows } from "@/lib/compare-rows";
-import { typeLabel, vehicleName } from "@/lib/vehicle-format";
+import { vehicleName, vehicleTypeLabels } from "@/lib/vehicle-format";
 import { fromApiVehicle, getVehicleDetail, getVehiclesByType, type Vehicle } from "@/services/vehicleService";
 import { isUuid } from "@/lib/uuid";
 
@@ -104,7 +104,7 @@ function ComparePage() {
       <AppHeader label="Confronto" maxWidth="max-w-[70rem]" />
       <main className="mx-auto w-full max-w-[70rem] space-y-10 px-6 py-12 sm:px-8 lg:py-20">
         <header>
-          <p className="text-[0.7rem] tracking-[0.2em] text-muted-foreground uppercase">{typeLabel[firstVehicle.vehicle_type]}</p>
+          <p className="text-[0.7rem] tracking-[0.2em] text-muted-foreground uppercase">{vehicleTypeLabels[firstVehicle.vehicle_type]}</p>
           <h1 className="font-heading mt-3 text-[2rem] leading-tight font-extrabold tracking-[-0.03em] sm:text-[2.6rem]">
             {secondVehicle ? `${vehicleName(firstVehicle)} e ${vehicleName(secondVehicle)}` : `Confronta ${vehicleName(firstVehicle)}`}
           </h1>
