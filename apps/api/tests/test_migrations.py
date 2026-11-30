@@ -419,9 +419,9 @@ def test_migrations_apply_to_configured_test_database():
             request, advisor_repository.list_candidates(as_of=as_of), as_of=as_of
         )
         items = result.items
-        run_id = advisor_repository.create_run(request.model_dump(mode="json"))
-        advisor_repository.save_items(run_id, result.groups)
-        advisor_repository.mark_run_completed(run_id)
+        run_id = advisor_repository.record_run(
+            request, result, assumptions=[], as_of=as_of
+        )
         saved_items = conn.execute(
             "SELECT count(*) AS count FROM recommendation_items WHERE run_id = %s",
             (run_id,),

@@ -195,6 +195,16 @@ class AdvisorScoringResult:
         )
         return dict(sorted(counts.items()))
 
+    @property
+    def module_versions(self) -> dict[str, str]:
+        """Every module's version, as the items report it or as configured."""
+        reported = {
+            name: version
+            for item in self.items
+            for name, version in item.module_versions.items()
+        }
+        return dict(sorted({**ACTIVE_MODULE_VERSIONS, **reported}.items()))
+
 
 def build_assumptions(request: AdvisorRecommendationRequest) -> list[str]:
     assert request.annual_km is not None

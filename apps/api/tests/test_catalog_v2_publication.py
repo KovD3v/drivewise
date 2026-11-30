@@ -414,17 +414,16 @@ def test_permitted_facts_feed_both_consumers_and_revocation_removes_them(
     assert len(candidates) == 1
     assert identity(candidates[0]["spec"]) == expected_identity
     assert candidates[0]["spec"]["consumption_l_100km"] == 4.5
-    result = score_recommendations(
-        AdvisorRecommendationRequest(budget_max_eur=15000, primary_use="city"),
-        candidates, as_of=datetime.now(timezone.utc),
-    )
+    request = AdvisorRecommendationRequest(budget_max_eur=15000, primary_use="city")
+    result = score_recommendations(request, candidates, as_of=datetime.now(timezone.utc))
     items = result.items
     assert len(items) == 1 and items[0].vehicle.catalog_version == 2
     assert items[0].selected_spec.catalog_version == 2
     assert identity(items[0].selected_spec) == expected_identity
     assert any(p.decision_id for p in items[0].provenance if p.metric == "seats")
-    recommendation_id = repo.create_run({})
-    repo.save_items(recommendation_id, result.groups)
+    recommendation_id = repo.record_run(
+        request, result, assumptions=[], as_of=datetime.now(timezone.utc)
+    )
     saved = conn.execute(
         "SELECT score_breakdown FROM recommendation_items WHERE run_id = %s",
         (recommendation_id,),
@@ -871,8 +870,9 @@ def test_variant_without_offer_is_ranked_at_its_list_price(conn, tmp_path):
     ]
     assert items[0].list_price.computed_from_excl_vat is True
     assert items[0].list_price.substitute_note == "Synthetic: nearest current row."
-    run_id = repo.create_run({})
-    repo.save_items(run_id, result.groups)
+    run_id = repo.record_run(
+        request, result, assumptions=[], as_of=datetime.now(timezone.utc)
+    )
     saved = conn.execute(
         "SELECT listing_id, condition_group, score_breakdown FROM recommendation_items WHERE run_id = %s",
         (run_id,),

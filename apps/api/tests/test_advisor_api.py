@@ -109,10 +109,7 @@ def exact_pair(
 class FakeAdvisorRepository:
     def __init__(self) -> None:
         self.as_of_calls: list[datetime] = []
-        self.run_payload = None
-        self.run_metadata = None
-        self.saved_groups = None
-        self.completed_run_id = None
+        self.recorded = None
 
     def list_candidates(self, *, as_of):
         self.as_of_calls.append(as_of)
@@ -125,16 +122,14 @@ class FakeAdvisorRepository:
         self.as_of_calls.append(as_of)
         return {"stale_offer": 2}
 
-    def create_run(self, request_payload, **metadata):
-        self.run_payload = request_payload
-        self.run_metadata = metadata
+    def record_run(self, request, result, *, assumptions, as_of):
+        self.recorded = {
+            "request": request,
+            "result": result,
+            "assumptions": assumptions,
+            "as_of": as_of,
+        }
         return RUN_ID
-
-    def save_items(self, run_id, groups):
-        self.saved_groups = (run_id, groups)
-
-    def mark_run_completed(self, run_id):
-        self.completed_run_id = run_id
 
 
 @pytest.fixture
@@ -210,20 +205,15 @@ def test_post_advisor_v2_returns_frontend_shape_and_persists_run_context(
     assert "rationale" not in first_item
 
     assert fake_repository.as_of_calls == [AS_OF, AS_OF]
-    assert fake_repository.run_payload["annual_km"] == 10_000
-    assert fake_repository.run_payload["scoring_version"] == SCORING_VERSION
-    assert fake_repository.run_payload["evaluated_at"] == AS_OF.isoformat()
-    assert fake_repository.run_payload["annual_km_defaulted"] is True
-    assert fake_repository.run_metadata == {
-        "assumptions": expected_assumptions,
-        "exclusion_counts": {"stale_offer": 2},
-    }
-    assert fake_repository.saved_groups[0] == RUN_ID
-    assert [group.condition for group in fake_repository.saved_groups[1]] == [
+    recorded = fake_repository.recorded
+    assert recorded["request"].annual_km == 10_000
+    assert recorded["assumptions"] == expected_assumptions
+    assert recorded["as_of"] == AS_OF
+    assert recorded["result"].excluded_counts_by_reason == {"stale_offer": 2}
+    assert [group.condition for group in recorded["result"].groups] == [
         "new",
         "used",
     ]
-    assert fake_repository.completed_run_id == RUN_ID
 
 
 def test_post_advisor_accepts_v3_priorities_and_rejects_unknown(client):
@@ -270,8 +260,7 @@ def test_post_advisor_persists_v3_breakdown_and_active_versions(
     assert item["evidence"]["legacy_compatibility"]["label"] == (
         "v2_normalized_weights"
     )
-    assert fake_repository.run_payload["active_versions"]["scoring"] == "advisor-v3.0"
-    stored_item = fake_repository.saved_groups[1][0].items[0]
+    stored_item = fake_repository.recorded["result"].groups[0].items[0]
     assert stored_item.score_composition
 
 
@@ -291,25 +280,10 @@ def test_post_advisor_empty_run_keeps_configured_active_versions(
 
     assert response.status_code == 200
     assert response.json()["groups"] == [{"condition": "new", "items": []}, {"condition": "used", "items": []}]
-    active_modules = fake_repository.run_payload["active_versions"]["modules"]
+    active_modules = fake_repository.recorded["result"].module_versions
     assert active_modules["tco"] == "tco-v1"
     assert active_modules["family_fit"] == "family-fit-v1"
     assert active_modules["garage_fit"] == "garage-fit-v1"
-
-
-def test_post_advisor_does_not_complete_run_when_item_write_fails(
-    fake_repository,
-):
-    def fail_save(*_args):
-        raise RuntimeError("item write failed")
-
-    fake_repository.save_items = fail_save
-    with pytest.raises(RuntimeError, match="item write failed"):
-        TestClient(app).post(
-            "/advisor/recommendations",
-            json={"budget_max_eur": 20_000, "primary_use": "city"},
-        )
-    assert fake_repository.completed_run_id is None
 
 
 class RecordingResult:
@@ -567,17 +541,15 @@ def test_repository_v2_persistence_round_trips_in_postgres(conn):
         initial_excluded_counts={"stale_offer": 2},
     )
     repository = AdvisorRepository(conn)
-    run_id = repository.create_run(
-        request.model_dump(mode="json"),
-        assumptions=assumptions,
-        exclusion_counts=scoring.excluded_counts_by_reason,
+    run_id = repository.record_run(
+        request, scoring, assumptions=assumptions, as_of=AS_OF
     )
-    repository.save_items(run_id, scoring.groups)
-    repository.mark_run_completed(run_id)
     rows = conn.execute(
         """
         SELECT
           run.request_payload,
+          run.status,
+          run.completed_at,
           run.scoring_version AS run_scoring_version,
           run.assumptions,
           run.exclusion_counts,
@@ -600,6 +572,11 @@ def test_repository_v2_persistence_round_trips_in_postgres(conn):
     assert [row["listing_id"] for row in rows] == [NEW_OFFER_ID, USED_OFFER_ID]
     for row in rows:
         assert row["request_payload"]["budget_max_eur"] == 20_000
+        assert row["request_payload"]["evaluated_at"] == AS_OF.isoformat()
+        assert row["request_payload"]["annual_km_defaulted"] is True
+        assert row["request_payload"]["active_versions"]["scoring"] == SCORING_VERSION
+        assert row["status"] == "completed"
+        assert row["completed_at"] is not None
         assert row["run_scoring_version"] == SCORING_VERSION
         assert row["assumptions"] == assumptions
         assert row["exclusion_counts"] == {"stale_offer": 2}

@@ -19,12 +19,7 @@ from app.schemas.advisor import (
 )
 from app.services.advisor.model_analysis import build_model_analysis
 from app.services.advisor.policy import SCORING_VERSION
-from app.services.advisor.scoring import (
-    ACTIVE_MODULE_VERSIONS,
-    build_assumptions,
-    score_recommendations,
-)
-from app.services.advisor.confidence import CONFIDENCE_VERSION
+from app.services.advisor.scoring import build_assumptions, score_recommendations
 from app.schemas.vehicles import VehicleResolveRequest
 from app.services.vehicles.resolver import resolve_vehicle_query
 
@@ -51,33 +46,9 @@ def create_recommendations(
         initial_excluded_counts=repository_exclusions,
     )
     assumptions = build_assumptions(request)
-    normalized_profile = request.model_dump(mode="json")
-    actual_modules = {
-        name: version
-        for item in result.items
-        for name, version in item.module_versions.items()
-    }
-    active_modules = {**ACTIVE_MODULE_VERSIONS, **actual_modules}
-    active_versions = {
-        "scoring": SCORING_VERSION,
-        "confidence": CONFIDENCE_VERSION,
-        "modules": dict(sorted(active_modules.items())),
-    }
-    request_payload = {
-        **normalized_profile,
-        "normalized_profile": normalized_profile,
-        "active_versions": active_versions,
-    }
-    request_payload["scoring_version"] = SCORING_VERSION
-    request_payload["evaluated_at"] = as_of.isoformat()
-    request_payload["annual_km_defaulted"] = request.annual_km_was_defaulted
-    run_id = repository.create_run(
-        request_payload,
-        assumptions=assumptions,
-        exclusion_counts=result.excluded_counts_by_reason,
+    run_id = repository.record_run(
+        request, result, assumptions=assumptions, as_of=as_of
     )
-    repository.save_items(run_id, result.groups)
-    repository.mark_run_completed(run_id)
 
     return AdvisorRecommendationResponse(
         run_id=run_id,

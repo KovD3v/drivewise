@@ -21,7 +21,10 @@ from app.repositories.list_price import (
     LIST_PRICE_FACT_JOIN,
     list_price_block,
 )
-from app.schemas.advisor import AdvisorRecommendationGroup
+from app.schemas.advisor import (
+    AdvisorRecommendationGroup,
+    AdvisorRecommendationRequest,
+)
 from app.services.advisor.policy import (
     BASE_SPEC_METRICS,
     ELECTRIC_METRICS,
@@ -29,8 +32,8 @@ from app.services.advisor.policy import (
     LIQUID_METRICS,
     SCORING_VERSION,
     ExclusionReason,
-
 )
+from app.services.advisor.scoring import AdvisorScoringResult
 
 
 def _sql_values(literal: Any) -> str:
@@ -559,14 +562,22 @@ class AdvisorRepository:
                 seen_listings.add(listing_id)
         return list(grouped.values())
 
-    def create_run(
+    def record_run(
         self,
-        request_payload: dict[str, Any],
+        request: AdvisorRecommendationRequest,
+        result: AdvisorScoringResult,
         *,
-        assumptions: list[str] | None = None,
-        exclusion_counts: dict[str, int] | None = None,
+        assumptions: list[str],
+        as_of: datetime,
     ) -> UUID:
+        """Store a completed recommendation run and its ranked items."""
         run_id = uuid4()
+        request_payload = {
+            **request.model_dump(mode="json"),
+            "active_versions": result.module_versions,
+            "evaluated_at": as_of.isoformat(),
+            "annual_km_defaulted": request.annual_km_was_defaulted,
+        }
         self.conn.execute(
             """
             INSERT INTO recommendation_runs (
@@ -575,21 +586,23 @@ class AdvisorRepository:
               status,
               scoring_version,
               assumptions,
-              exclusion_counts
+              exclusion_counts,
+              completed_at
             )
-            VALUES (%s, %s, 'queued', %s, %s, %s)
+            VALUES (%s, %s, 'completed', %s, %s, %s, now())
             """,
             (
                 run_id,
                 Jsonb(request_payload),
                 SCORING_VERSION,
-                Jsonb(assumptions or []),
-                Jsonb(exclusion_counts or {}),
+                Jsonb(assumptions),
+                Jsonb(result.excluded_counts_by_reason),
             ),
         )
+        self._save_items(run_id, result.groups)
         return run_id
 
-    def save_items(
+    def _save_items(
         self,
         run_id: UUID,
         groups: list[AdvisorRecommendationGroup],
@@ -609,11 +622,6 @@ class AdvisorRepository:
                     if key in item.evidence
                 },
             }
-            if "normalized_weights" in item.evidence:
-                breakdown["legacy_compatibility"] = {
-                    "label": "v2_normalized_weights",
-                    "normalized_weights": item.evidence["normalized_weights"],
-                }
             rationale = " ".join(
                 factor.message
                 for factor in [*item.positive_factors, *item.tradeoffs]
@@ -649,17 +657,6 @@ class AdvisorRepository:
                     Jsonb(breakdown),
                 ),
             )
-
-    def mark_run_completed(self, run_id: UUID) -> None:
-        self.conn.execute(
-            """
-            UPDATE recommendation_runs
-            SET status = 'completed',
-                completed_at = now()
-            WHERE id = %s
-            """,
-            (run_id,),
-        )
 
 
 def _candidate_from_row(row: dict[str, Any]) -> dict[str, Any]:
