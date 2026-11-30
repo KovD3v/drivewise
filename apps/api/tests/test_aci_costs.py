@@ -342,6 +342,66 @@ def test_electric_cars_without_registered_power_take_only_a_single_row():
     )
 
 
+def test_electric_cars_with_system_power_reject_contradicting_printed_power():
+    bev_150 = facts(fuel="electricity", powertrain="BEV", kw="150", cc=None)
+    assert match(bev_150, aci("MODEL X 230KW ELETTRICA", sheet="Elettrico_IN")) == (
+        [],
+        "no_row_with_registered_power",
+    )
+    assert match(
+        bev_150,
+        aci("MODEL X 150KW ELETTRICA", sheet="Elettrico_IN"),
+        aci("MODEL X 230KW ELETTRICA", sheet="Elettrico_IN"),
+    ) == (["MODEL X 150KW ELETTRICA"], "matched")
+    bev_115 = facts(fuel="electricity", powertrain="BEV", kw="115", cc=None)
+    assert match(bev_115, aci("600E 54KWH 156CV MOD 2025", sheet="Elettrico_IN")) == (
+        ["600E 54KWH 156CV MOD 2025"],
+        "matched",
+    )
+    assert match(bev_115, aci("AVENGER ELETTRICA", sheet="Elettrico_IN")) == (
+        ["AVENGER ELETTRICA"],
+        "matched",
+    )
+    # Unpowered rows must not win by elimination when another row prints a mismatch.
+    bev_160 = facts(fuel="electricity", powertrain="BEV", kw="160", cc=None)
+    assert match(
+        bev_160,
+        aci("COOPER E ELETTRICA", sheet="Elettrico_IN"),
+        aci("COOPER EJCW 260CV ELETTRICA", sheet="Elettrico_IN"),
+    ) == ([], "ambiguous_several_versions")
+
+
+def test_variant_facts_reads_system_power_kw_for_bevs():
+    variant = "it-fiat-600.electric-e.1"
+    bundle = {
+        "variants": [
+            {
+                "variant_key": variant,
+                "vehicle_key": "it-fiat-600",
+                "fuel": "electricity",
+                "powertrain_type": "BEV",
+            }
+        ],
+        "observations": [
+            {
+                "id": "obs-1",
+                "value_min": "115",
+                "value_max": "115",
+            }
+        ],
+        "decisions": [
+            {
+                "variant_key": variant,
+                "metric": "system_power_kw",
+                "status": "verified",
+                "selected_observation_id": "obs-1",
+            }
+        ],
+    }
+    vf = aci_costs.variant_facts(bundle)
+    assert vf[0].power_kw == (Decimal("115"), Decimal("115"))
+
+
 # --- Bundle -----------------------------------------------------------------
 
 RETRIEVED = "2026-11-25T10:00:00Z"

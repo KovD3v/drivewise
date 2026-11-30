@@ -66,6 +66,7 @@ POWER_RATIOS = {
     "MHEV": (Decimal(1), Decimal("1.075")),
     "HEV": (Decimal(1), Decimal("2.5")),
     "PHEV": (Decimal(1), Decimal("2.5")),
+    "BEV": (Decimal(1), Decimal(1)),
 }
 # Rows that fit one variant may differ in body or drivetrain, never in tune: when
 # their printed powers lie further apart than this, the variant is ambiguous.
@@ -385,7 +386,12 @@ def variant_facts(cars: dict) -> list[VariantFacts]:
             vehicle_key=v["vehicle_key"],
             fuel=v["fuel"],
             powertrain=v["powertrain_type"],
-            power_kw=interval(v["variant_key"], "engine_power_kw"),
+            power_kw=(
+                interval(v["variant_key"], "system_power_kw")
+                or interval(v["variant_key"], "engine_power_kw")
+                if v["powertrain_type"] == "BEV"
+                else interval(v["variant_key"], "engine_power_kw")
+            ),
             displacement_cc=interval(v["variant_key"], "engine_displacement_cc"),
         )
         for v in cars["variants"]
@@ -453,6 +459,22 @@ def match_variant(
         # The register gives no motor power for electric cars: every row of the
         # model in the electric sheet fits, so only a single row is one car.
         candidates = family
+    elif variant.powertrain == "BEV":
+        if all(printed_power_kw(r, prefix_len[r]) for r in family):
+            candidates = [
+                r
+                for r in family
+                if power_fits(variant, printed_power_kw(r, prefix_len[r]))
+            ]
+            if not candidates:
+                return [], "no_row_with_registered_power"
+        elif len(family) == 1:
+            # A sole electric row that prints no power (e.g. AVENGER ELETTRICA)
+            # stays eligible; when multiple rows exist and any omits power, we
+            # cannot rule out an unpowered row by elimination.
+            candidates = family
+        else:
+            return [], "ambiguous_several_versions"
     else:
         candidates = [
             r

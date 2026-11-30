@@ -117,7 +117,7 @@ prefers an empty field to a guess. A row fits a variant when all of these hold:
    | Petrol-LPG | 0.9 to 1.12 times it: ACI may print the LPG power |
    | Mild hybrid | 1 to 1.075 times it: ACI may print system power |
    | Full or plug-in hybrid | 1 to 2.5 times it: the register gives the engine, ACI the system |
-   | Electric | any: the motor power is not compared. Nine electric cars have one since 2026-11-26, and 4 of their 24 ACI rows print a power |
+   | Electric | the registered motor power (`system_power_kw`, ±2 kW) when every electric ACI row for the model prints a power; a sole row printing no power still matches, while mixed powered/unpowered multi-row models stay ambiguous |
 
    A row that prints no power never fits a variant with a registered power.
 6. **One version.** When several rows fit, they must sit in one sheet section
