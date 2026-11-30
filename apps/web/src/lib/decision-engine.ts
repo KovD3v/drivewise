@@ -95,19 +95,20 @@ export function guidedProfile(response: GuidedDecisionResponse): DecisionProfile
 }
 
 export type DecisionReport = {
-  ranking: ScoredVehicle[]; groups: RankingGroup[]; confidence: number | null;
+  profile: DecisionProfile; ranking: ScoredVehicle[]; groups: RankingGroup[]; confidence: number;
   /** The API's garage verdict per vehicle version; empty when the profile has no garage. */
   garageCompatibility: GarageCompatibility[];
 };
 
-export const EMPTY_DECISION_REPORT: DecisionReport = { ranking: [], groups: [], confidence: null, garageCompatibility: [] };
+/** The ranking a page shows without a decision: nothing ranked, nothing checked. */
+export const EMPTY_DECISION_REPORT: Pick<DecisionReport, 'ranking' | 'groups' | 'garageCompatibility'> = { ranking: [], groups: [], garageCompatibility: [] };
 
 function reportFrom(response: GuidedDecisionResponse) {
   return { ranking: guidedRanking(response), groups: guidedRankingGroups(response), confidence: guidedConfidence(response), garageCompatibility: response.garageCompatibility };
 }
 
 /** Profile, ranking and confidence of one guided decision, read from the API alone (no local state). */
-export async function loadGuidedDecisionReport(decisionId: string): Promise<DecisionReport & { profile: DecisionProfile; confidence: number }> {
+export async function loadGuidedDecisionReport(decisionId: string): Promise<DecisionReport> {
   const response = await fetchGuidedDecision(decisionId);
   return { profile: guidedProfile(response), ...reportFrom(response) };
 }

@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { EMPTY_DECISION_REPORT, loadGuidedDecisionReport, type DecisionReport } from "@/lib/decision-engine";
-import type { DecisionProfile } from "@/lib/decision-profile";
+import { loadGuidedDecisionReport, type DecisionReport } from "@/lib/decision-engine";
 import { loadState } from "@/lib/decision-state";
 
 export type DecisionReportLoad =
+  | { status: "none" }
   | { status: "loading" }
-  | { status: "ready"; decisionId?: string; profile: DecisionProfile | null; report: DecisionReport }
+  | { status: "ready"; decisionId: string; report: DecisionReport }
   | { status: "failed"; error: string };
 
 /**
@@ -20,11 +20,11 @@ export function useDecisionReport(decisionId: string | undefined, enabled = true
     let alive = true;
     const id = enabled ? decisionId ?? loadState()?.decisionId : undefined;
     if (!id) {
-      setLoad({ status: "ready", profile: null, report: EMPTY_DECISION_REPORT });
+      setLoad({ status: "none" });
     } else {
       setLoad({ status: "loading" });
       void loadGuidedDecisionReport(id).then((report) => {
-        if (alive) setLoad({ status: "ready", decisionId: id, profile: report.profile, report });
+        if (alive) setLoad({ status: "ready", decisionId: id, report });
       }).catch((e: unknown) => {
         if (alive) setLoad({ status: "failed", error: e instanceof Error ? e.message : "Report non disponibile." });
       });

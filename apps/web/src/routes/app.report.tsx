@@ -76,17 +76,14 @@ function ReportPage() {
     );
   }
 
-  const profile = decision.status === "ready" ? decision.profile : null;
-  const error = decision.status === "failed" ? decision.error : "";
-  const ranking = decision.status === "ready" ? decision.report.groups : [];
-  const confidence = decision.status === "ready" ? decision.report.confidence : null;
-  if (error || (profile && ranking.length === 0)) {
+  if (decision.status === "none") return <ReportMissing />;
+  if (decision.status === "failed" || decision.report.groups.length === 0) {
     return (
       <MessagePage
         label="Riepilogo della scelta"
         headerMaxWidth="max-w-[70rem]"
         title="Report non disponibile"
-        body={error || "Nessun veicolo del catalogo corrisponde al profilo."}
+        body={decision.status === "failed" ? decision.error : "Nessun veicolo del catalogo corrisponde al profilo."}
         bodyRole="alert"
       >
         <Link to="/app/start" className={messageActionClass}>
@@ -95,10 +92,8 @@ function ReportPage() {
       </MessagePage>
     );
   }
-  // A ranking only exists for a guided car decision, which always carries the API confidence.
-  if (!profile || confidence === null) return <ReportMissing />;
-
-  return <ReportContent sessionId={decision.status === "ready" ? decision.decisionId : undefined} profile={profile} groups={ranking} confidence={confidence} />;
+  const { profile, groups, confidence } = decision.report;
+  return <ReportContent sessionId={decision.decisionId} profile={profile} groups={groups} confidence={confidence} />;
 }
 
 const conditionLabels: Record<VehicleCondition, string> = { new: "Nuove", used: "Usate" };
@@ -113,7 +108,7 @@ function ReportContent({
   groups,
   confidence,
 }: {
-  sessionId: string | undefined;
+  sessionId: string;
   profile: DecisionProfile;
   groups: RankingGroup[];
   confidence: number;

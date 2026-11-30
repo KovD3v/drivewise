@@ -110,3 +110,10 @@ test('a single condition group shows no condition switch', async () => {
   expect(screen.queryByRole('group', { name: 'Classifica per condizione' })).not.toBeInTheDocument()
   expect(linkTarget(open.closest('a')!).search).not.toHaveProperty('condition')
 })
+
+test('a decision that ranks no vehicle shows the unavailable report, not the missing one', async () => {
+  serveDecisions({ [decision.decisionId]: { ...decision, previewRanking: { ...decision.previewRanking, groups: [] } } })
+  renderRoute(`/app/report?s=${decision.decisionId}`)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Nessun veicolo del catalogo corrisponde al profilo.')
+  expect(screen.getByText('Report non disponibile')).toBeInTheDocument()
+})
