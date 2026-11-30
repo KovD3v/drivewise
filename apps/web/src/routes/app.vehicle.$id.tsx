@@ -11,7 +11,7 @@ import { GarageFit } from "@/components/vehicle/GarageFit";
 import { AppHeader } from "@/components/app/AppHeader";
 import { MessagePage, messageActionClass } from "@/components/app/MessagePage";
 import { contextualSuggestions, datasetAnswer } from "@/lib/vehicle-ask";
-import { decisionStatusLabel, EMPTY_DECISION_REPORT } from "@/lib/decision-engine";
+import { decisionStatusLabel, EMPTY_DECISION_REPORT, itemKey } from "@/lib/decision-engine";
 import { validateVehicleSearch, vehicleLink } from "@/lib/decision-search";
 import { useDecisionReport } from "@/lib/use-decision-report";
 import { buildReportSections } from "@/lib/report-sections";
@@ -274,7 +274,7 @@ function VehiclePage() {
           <VSection title="Alternative dello stesso tipo" intro="Ordinate sul tuo profilo, quando disponibile.">
             <ul className="grid gap-3 sm:grid-cols-3">
               {alternatives.map((a) => (
-                <li key={a.vehicle.id}>
+                <li key={itemKey(a)}>
                   <Link
                     {...vehicleLink(a.vehicle.id, { spec: a.specId, s: reportId })}
                     className="block h-full rounded-2xl border border-border/70 bg-card p-4 transition-colors hover:border-primary/40"

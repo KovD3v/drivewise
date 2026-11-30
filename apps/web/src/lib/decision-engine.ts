@@ -34,7 +34,8 @@ function toScoredVehicle(response: GuidedDecisionResponse, item: RecommendationI
   };
 }
 
-const itemKey = (item: ScoredVehicle) => `${item.vehicle.id}:${item.specId}`;
+/** One vehicle version: the same vehicle can rank at two versions (new A, used B). */
+export const itemKey = (item: ScoredVehicle) => `${item.vehicle.id}:${item.specId}`;
 
 /** A provisional assessment says so in place of `completeLabel`. */
 export function decisionStatusLabel(status: DecisionStatus | undefined, completeLabel: string): string {
@@ -51,14 +52,12 @@ export function compareRank(a: ScoredVehicle, b: ScoredVehicle): number {
 }
 
 /**
- * The Advisor ranks new and used cars in separate groups. Each group keeps its own order, and one
- * vehicle version appears once per group, so a used offer is never hidden behind the same car new.
+ * The Advisor ranks new and used cars in separate groups, each in its own order, so a used offer is
+ * never hidden behind the same car new. It already keeps one item per model family per group.
  */
 export function guidedRankingGroups(response: GuidedDecisionResponse): RankingGroup[] {
   return response.previewRanking.groups.flatMap(group => {
-    const seen = new Set<string>();
-    const items = group.items.map(item => toScoredVehicle(response, item, group.condition))
-      .filter(item => { const key = itemKey(item); if (seen.has(key)) return false; seen.add(key); return true; });
+    const items = group.items.map(item => toScoredVehicle(response, item, group.condition));
     return items.length ? [{ condition: group.condition, items }] : [];
   });
 }
