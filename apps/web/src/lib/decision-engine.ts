@@ -113,8 +113,3 @@ export async function loadGuidedDecisionReport(decisionId: string): Promise<Deci
   return { profile: guidedProfile(response), ...reportFrom(response) };
 }
 
-/** Ranking and confidence of a stored guided decision; non-car profiles have neither. */
-export async function loadDecisionReport(profile: DecisionProfile): Promise<DecisionReport> {
-  if (profile.vehicleType !== 'car' || !profile.decisionId) return EMPTY_DECISION_REPORT;
-  return reportFrom(await fetchGuidedDecision(profile.decisionId));
-}

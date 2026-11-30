@@ -1,11 +1,9 @@
-import type { DecisionProfile } from "./decision-profile";
 import { safeLocal } from "./safe-storage";
 
-/** Older payloads carry more fields; loadState ignores them. */
+/** The browser keeps only ids; the decision itself stays in the Guided Decision API. */
 export type PersistedState = {
-  profile: DecisionProfile;
+  decisionId: string;
   decisionConfidence: number;
-  /** Solo id: i dati restano nella Guided Decision API. */
   rankingIds: string[];
 };
 
@@ -17,8 +15,10 @@ export function saveState(state: PersistedState) {
 
 export function loadState(): PersistedState | null {
   return safeLocal.getJson(DECISION_STATE_KEY, (value) => {
-    const parsed = value as PersistedState | null;
-    return parsed?.profile?.vehicleType ? parsed : null;
+    // Payloads saved before this shape keep the id inside a copy of the profile.
+    const parsed = value as (Omit<PersistedState, "decisionId"> & { decisionId?: string; profile?: { decisionId?: string } }) | null;
+    const decisionId = parsed?.decisionId ?? parsed?.profile?.decisionId;
+    return parsed && decisionId ? { decisionId, decisionConfidence: parsed.decisionConfidence, rankingIds: parsed.rankingIds } : null;
   });
 }
 

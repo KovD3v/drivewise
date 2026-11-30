@@ -5,7 +5,7 @@ import type { VehicleDetail } from '@/api/drivewise';
 const sampleDetail = carDetail as VehicleDetail;
 import { createGuidedDecision, addGuidedDecisionTurn } from '@/api/drivewise';
 import { creditsFrom, fromApiVehicle, getVehicleById, getVehiclesByType } from './vehicleService';
-import { loadDecisionReport } from '@/lib/decision-engine';
+import { loadGuidedDecisionReport } from '@/lib/decision-engine';
 import scooterDetail from '@/test/fixtures/scooter-detail.synthetic.json';
 import { saveAnalysis, listSavedAnalyses } from '@/lib/local-account/saved-analyses';
 import { signInMock } from '@/lib/local-account/mock-account';
@@ -37,27 +37,20 @@ test('guided turns preserve the backend decision id and expected version', async
 
 test('report preserves backend score, reasons and uncertainty without local rescoring', async () => {
   const vehicle = sampleDetail;
-  const response = { previewRanking: { groups: [{ items: [{ vehicle, selected_spec: vehicle.specs[0], score: 73.25,
+  const response = { decisionProfile: {}, previewRanking: { groups: [{ items: [{ vehicle, selected_spec: vehicle.specs[0], score: 73.25,
     positive_factors: [{ message: 'Backend reason' }], tradeoffs: [{ message: 'Backend tradeoff' }] }] }], assumptions: ['Assumption'] },
     warnings: ['Warning'], garageCompatibility: [{ vehicleId: vehicle.id, specId: vehicle.specs[0].id, message: 'Insufficient garage measurements' }] };
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => response }));
-  const result = (await loadDecisionReport({ vehicleType: 'car', decisionId: 'decision-123' })).ranking;
+  const result = (await loadGuidedDecisionReport('decision-123')).ranking;
   expect(result[0].score).toBe(73.25);
   expect(result[0].why).toEqual(['Backend reason']);
   expect(result[0].tradeoffs).toEqual(['Backend tradeoff', 'Assumption', 'Warning', 'Insufficient garage measurements']);
 });
 
-test('two-wheelers are never ranked and need no guided decision call', async () => {
-  vi.stubGlobal('fetch', vi.fn());
-  expect(await loadDecisionReport({ vehicleType: 'motorcycle' })).toEqual({ ranking: [], groups: [], confidence: null, garageCompatibility: [] });
-  expect(await loadDecisionReport({ vehicleType: 'car' })).toEqual({ ranking: [], groups: [], confidence: null, garageCompatibility: [] });
-  expect(fetch).not.toHaveBeenCalled();
-});
-
 test('the report confidence is the one the Guided Decision API returns', async () => {
-  const response = { decisionConfidence: 0.634, previewRanking: { groups: [], assumptions: [] }, warnings: [], garageCompatibility: [] };
+  const response = { decisionProfile: {}, decisionConfidence: 0.634, previewRanking: { groups: [], assumptions: [] }, warnings: [], garageCompatibility: [] };
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => response }));
-  expect((await loadDecisionReport({ vehicleType: 'car', decisionId: 'decision-123' })).confidence).toBe(63);
+  expect((await loadGuidedDecisionReport('decision-123')).confidence).toBe(63);
 });
 
 test('a two-wheel detail keeps its catalogue facts, list price and credits, with no score', () => {
@@ -90,11 +83,12 @@ test('ranking preserves complete-first backend order, ties and assessment status
     positive_factors: [], tradeoffs: [],
   });
   const response = {
+    decisionProfile: {},
     previewRanking: { groups: [{ items: [item('complete', 70, 'complete'), item('tie', 70, 'complete'), item('provisional', 90, 'insufficient_data')] }], assumptions: [] },
     warnings: [], garageCompatibility: [],
   };
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => response }));
-  const { ranking } = await loadDecisionReport({ vehicleType: 'car', decisionId: 'decision-123' });
+  const { ranking } = await loadGuidedDecisionReport('decision-123');
   expect(ranking.map(item => item.vehicle.id)).toEqual(['complete', 'tie', 'provisional']);
   expect(ranking[2].decisionStatus).toBe('insufficient_data');
 });

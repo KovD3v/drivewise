@@ -85,10 +85,10 @@ function VehiclePage() {
   const { vehicle: loaded, detail } = Route.useLoaderData();
   const reduce = useReducedMotion();
   const { spec, s: decisionId, condition } = Route.useSearch();
-  // Guided decisions only score cars. Without the decision (none named, none saved for this type,
+  // Guided decisions only score cars. Without the decision (none named, none saved,
   // or the API failed) the page still shows the catalogue facts, just without a score.
-  const decision = useDecisionReport(loaded.vehicle_type === "car" ? decisionId : undefined, loaded.vehicle_type);
-  const { profile } = decision;
+  const decision = useDecisionReport(decisionId, loaded.vehicle_type === "car");
+  const reportId = decision.status === "ready" ? decision.decisionId : undefined;
   const { ranking: ranked, groups, garageCompatibility: garageChecks } = decision.status === "ready" ? decision.report : EMPTY_DECISION_REPORT;
 
   // The condition and version the link names first: the same car can rank new and used, or as another version.
@@ -212,7 +212,7 @@ function VehiclePage() {
             <p className="relative mt-10 border-t border-border/70 pt-8 text-sm text-muted-foreground">
               Il punteggio della tua Scelta Guidata riguarda un'altra versione di questo veicolo.{" "}
               <Link
-                {...vehicleLink(v.id, { spec: rankedHere.specId, s: decisionId ?? profile?.decisionId, condition })}
+                {...vehicleLink(v.id, { spec: rankedHere.specId, s: reportId, condition })}
                 className="text-foreground underline underline-offset-4"
               >
                 Vedi la versione valutata
@@ -276,7 +276,7 @@ function VehiclePage() {
               {alternatives.map((a) => (
                 <li key={a.vehicle.id}>
                   <Link
-                    {...vehicleLink(a.vehicle.id, { spec: a.specId, s: decisionId ?? profile?.decisionId })}
+                    {...vehicleLink(a.vehicle.id, { spec: a.specId, s: reportId })}
                     className="block h-full rounded-2xl border border-border/70 bg-card p-4 transition-colors hover:border-primary/40"
                   >
                     <p className="truncate text-[0.9rem] font-medium">{vehicleName(a.vehicle)}</p>

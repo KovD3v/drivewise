@@ -4,7 +4,7 @@ import { EASE } from '@/lib/motion';
 import { MobilePanel } from './MobilePanel';
 import { useNavigate } from '@tanstack/react-router';
 import { createGuidedDecision, addGuidedDecisionTurn, fetchGuidedDecision, isApiErrorCode, type BodyStyle, type ConditionPreference, type FuelType, type GuidedDecisionResponse, type Parking, type PrimaryUse, type Priority } from '@/api/drivewise';
-import { guidedConfidence, guidedProfile, guidedRanking } from '@/lib/decision-engine';
+import { guidedConfidence, guidedRanking } from '@/lib/decision-engine';
 import { clearState, saveState } from '@/lib/decision-state';
 import { reportLink } from '@/lib/decision-search';
 import { vehicleTypeLabels } from '@/lib/vehicle-format';
@@ -95,7 +95,7 @@ export function GuidedCarFlow({ initialQuery }: { initialQuery: string }) {
     return [`${fieldLabels[key] ?? key}: ${Array.isArray(value) ? value.map(v => valueLabel(key, v)).join(', ') : valueLabel(key, value)}`];
   }) : ['Tipo veicolo: Auto', ...(category?.value ? [`Categoria: ${category.label}`] : [])];
   const persist = (next: GuidedDecisionResponse) => saveState({
-    profile: guidedProfile(next), decisionConfidence: guidedConfidence(next),
+    decisionId: next.decisionId, decisionConfidence: guidedConfidence(next),
     rankingIds: [...new Set(guidedRanking(next).map(r => r.vehicle.id))],
   });
   const restart = () => {

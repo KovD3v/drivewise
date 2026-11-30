@@ -6,7 +6,6 @@ import { readMockUser } from "@/lib/local-account/mock-account";
 import { listSavedAnalyses } from "@/lib/local-account/saved-analyses";
 import { safeSession } from "@/lib/safe-storage";
 import { getVehicleById } from "@/services/vehicleService";
-import { vehicleTypeLabels } from "@/lib/vehicle-format";
 import type { AnalysisAttachment } from "./contact-validation";
 
 const CONTACT_SOURCE_KEY = "drivewise_contact_source";
@@ -42,7 +41,7 @@ export function useContactContext(from: string, analysisId: string) {
         const state = loadState();
         const id = state?.rankingIds[0];
         const vehicle = id ? await getVehicleById(id) : null;
-        if (state) analysis = { vehicleId: vehicle?.id ?? "", vehicleName: vehicle ? `${vehicle.brand} ${vehicle.model}` : `${vehicleTypeLabels[state.profile.vehicleType]} · scelta in corso`, confidence: state.decisionConfidence };
+        if (state) analysis = { vehicleId: vehicle?.id ?? "", vehicleName: vehicle ? `${vehicle.brand} ${vehicle.model}` : "Auto · scelta in corso", confidence: state.decisionConfidence };
       }
       if (active) setContext({ source, analysis, technical });
     })().catch(() => { /* attachments are optional; the form remains usable */ });

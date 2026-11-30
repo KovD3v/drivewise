@@ -77,7 +77,7 @@ function ReportPage() {
     );
   }
 
-  const { profile } = decision;
+  const profile = decision.status === "ready" ? decision.profile : null;
   const error = decision.status === "failed" ? decision.error : "";
   const ranking = decision.status === "ready" ? decision.report.groups : [];
   const confidence = decision.status === "ready" ? decision.report.confidence : null;
@@ -85,7 +85,7 @@ function ReportPage() {
   // A ranking only exists for a guided car decision, which always carries the API confidence.
   if (!profile || confidence === null) return <ReportMissing />;
 
-  return <ReportContent profile={profile} groups={ranking} confidence={confidence} />;
+  return <ReportContent sessionId={decision.status === "ready" ? decision.decisionId : undefined} profile={profile} groups={ranking} confidence={confidence} />;
 }
 
 const conditionLabels: Record<VehicleCondition, string> = { new: "Nuove", used: "Usate" };
@@ -95,10 +95,12 @@ const conditionLabels: Record<VehicleCondition, string> = { new: "Nuove", used: 
  * winner ranks highest and lets the user switch; with one group it shows no extra control.
  */
 function ReportContent({
+  sessionId,
   profile,
   groups,
   confidence,
 }: {
+  sessionId: string | undefined;
   profile: DecisionProfile;
   groups: RankingGroup[];
   confidence: number;
@@ -106,8 +108,6 @@ function ReportContent({
   const [picked, setPicked] = useState<VehicleCondition | null>(null);
   const selected = groups.find((g) => g.condition === picked) ?? topRankingGroup(groups)!;
   const winner = selected.items[0]!;
-  const { s: searchSessionId } = Route.useSearch();
-  const sessionId = searchSessionId ?? profile.decisionId;
   const chips = [
     vehicleTypeLabels[profile.vehicleType],
     profile.category ? categoryLabel(profile.category) : null,

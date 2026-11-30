@@ -6,16 +6,14 @@ const storedByEarlierBuilds = 'drivewise_decision_state'
 
 afterEach(() => localStorage.clear())
 
-test('a payload stored by an older build still loads, extra fields ignored', () => {
-  const profile = { vehicleType: 'car', budgetEur: 18000 }
+test('a payload stored by an older build, with the id inside its profile copy, still resumes', () => {
   localStorage.setItem(storedByEarlierBuilds, JSON.stringify({
-    sessionId: 'decision-123', status: 'ready', currentStep: 'report', profile, answers: {},
-    profileCompletion: 80, decisionConfidence: 61, rankingIds: ['v1', 'v2'], updatedAt: 1,
+    profile: { vehicleType: 'car', decisionId: 'decision-123' }, decisionConfidence: 61, rankingIds: ['v1', 'v2'],
   }))
-  expect(loadState()).toMatchObject({ profile, decisionConfidence: 61, rankingIds: ['v1', 'v2'] })
+  expect(loadState()).toEqual({ decisionId: 'decision-123', decisionConfidence: 61, rankingIds: ['v1', 'v2'] })
 })
 
-test('a payload without a vehicle type is not a session', () => {
-  localStorage.setItem(storedByEarlierBuilds, JSON.stringify({ profile: {}, rankingIds: [] }))
+test('a payload without a decision id is not a session', () => {
+  localStorage.setItem(storedByEarlierBuilds, JSON.stringify({ profile: { vehicleType: 'car' }, rankingIds: [] }))
   expect(loadState()).toBeNull()
 })

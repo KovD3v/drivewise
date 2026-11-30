@@ -39,7 +39,7 @@ test('?s= loads the decision from the API with no local state and re-enables bot
   expect(screen.getByText('Dati da aggiungere al tuo profilo: misure del garage.')).toBeInTheDocument()
   expect(screen.queryByText(/vehicle_dna_assessment|request\.garage/)).not.toBeInTheDocument()
 
-  saveState({ profile: { vehicleType: 'car' }, decisionConfidence: 50, rankingIds: [] })
+  saveState({ decisionId: decision.decisionId, decisionConfidence: 50, rankingIds: [] })
   const restart = screen.getByText('Rifai la Scelta Guidata').closest('a')!
   expect(linkTarget(restart).path).toBe('/app/start')
   fireEvent.click(restart)
@@ -68,6 +68,16 @@ test('without ?s= and without local state the report asks for the guided decisio
   renderRoute('/app/report')
   expect(await screen.findByText('Nessun profilo decisionale attivo.')).toBeInTheDocument()
   expect(fetch).not.toHaveBeenCalled()
+})
+
+test('without ?s= the report resumes the decision saved in this browser, read from the API', async () => {
+  const fetch = serveDecisions({ [decision.decisionId]: decision })
+  saveState({ decisionId: decision.decisionId, decisionConfidence: 50, rankingIds: [] })
+  renderRoute('/app/report')
+
+  const open = await openWinner()
+  expect(fetch).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`/guided-decisions/${decision.decisionId}$`)))
+  expect(linkTarget(open.closest('a')!).search).toMatchObject({ s: decision.decisionId })
 })
 
 test('with new and used groups the report opens on the stronger winner and switches condition', async () => {
