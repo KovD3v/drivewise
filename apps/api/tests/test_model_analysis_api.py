@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.api.dependencies import get_advisor_repository, get_vehicles_repository
 from app.main import app
+from app.repositories.catalog_read import spec_from_row
 from app.schemas.advisor import ModelAnalysisRequest
 from app.services.advisor.model_analysis import build_model_analysis
 
@@ -159,7 +160,11 @@ class FakeVehiclesRepository:
 
     def list_resolve_candidates(self, market):
         self.last_resolve_market = market
-        return [row for row in self.rows if row["market"] == market]
+        return [
+            {**row, "spec": spec_from_row(row)}
+            for row in self.rows
+            if row["market"] == market
+        ]
 
 
 class FakeAdvisorRepository:

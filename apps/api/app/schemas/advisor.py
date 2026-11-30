@@ -10,13 +10,18 @@ from pydantic import (
     model_validator,
 )
 
-from app.catalog.contract import SUPPORTED_MARKET, BodyStyle, FuelType, OfferCondition
+from app.catalog.contract import (
+    SUPPORTED_MARKET,
+    BodyStyle,
+    FuelType,
+    HttpsUrl,
+    OfferCondition,
+)
 from app.schemas.base import ApiModel
 from app.schemas.vehicles import ListPrice, VehicleSpec, VehicleSummary
 from app.services.advisor.policy import (
     ConditionGroup,
     DEFAULT_ANNUAL_KM,
-    HttpsUrl,
     PrimaryUse,
     UsageProfile,
     condition_group,

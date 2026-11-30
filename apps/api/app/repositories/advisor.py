@@ -12,6 +12,7 @@ from app.catalog.contract import (
     BodyStyle,
     FuelType,
     OfferCondition,
+    is_https_url,
 )
 from app.repositories.catalog_read import spec_columns, spec_from_row
 from app.repositories.filters import CAR_ONLY_SQL
@@ -28,7 +29,7 @@ from app.services.advisor.policy import (
     LIQUID_METRICS,
     SCORING_VERSION,
     ExclusionReason,
-    is_https_url,
+
 )
 
 

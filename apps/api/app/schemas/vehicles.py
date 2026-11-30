@@ -8,6 +8,7 @@ from app.catalog.contract import (
     SUPPORTED_MARKET,
     ExternalReference,
     FactStatus,
+    HttpsUrl,
     ListPriceDerivation,
     MeasurementContext,
     Metric,
@@ -15,7 +16,6 @@ from app.catalog.contract import (
     VehicleType,
 )
 from app.schemas.base import ApiModel
-from app.services.advisor.policy import HttpsUrl
 
 ScalarBasis = Literal["exact", "interval_upper"]
 

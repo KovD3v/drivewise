@@ -9,7 +9,13 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any, get_args
 
-from app.catalog.contract import SUPPORTED_MARKET, BodyStyle, FuelType, OfferCondition
+from app.catalog.contract import (
+    SUPPORTED_MARKET,
+    BodyStyle,
+    FuelType,
+    OfferCondition,
+    is_https_url,
+)
 from app.schemas.advisor import AdvisorRecommendationRequest
 from app.services.advisor.decision import (
     as_aware_datetime,
@@ -26,7 +32,7 @@ from app.services.advisor.policy import (
     LIQUID_METRICS,
     ExclusionReason,
     condition_group,
-    is_https_url,
+
 )
 from app.services.advisor.pricing import price_basis, priced_terms
 

@@ -4,9 +4,7 @@ It imports nothing from `app` but the catalogue contract, so every layer can
 depend on it without loading the scorer.
 """
 
-from typing import Annotated, Any, Literal, get_args
-
-from pydantic import AfterValidator
+from typing import Any, Literal, get_args
 
 SCORING_VERSION = "advisor-v3.0"
 # An offer older than this is stale, in SQL and in scoring alike.
@@ -100,15 +98,3 @@ def effective_use(primary_use: PrimaryUse) -> UsageProfile:
     """A new driver is scored as a city driver."""
     return "city" if primary_use == "new_driver" else primary_use
 
-
-def is_https_url(value: Any) -> bool:
-    return isinstance(value, str) and value.strip().startswith("https://")
-
-
-def _require_https(value: str) -> str:
-    if not is_https_url(value):
-        raise ValueError("source_url must use https")
-    return value
-
-
-HttpsUrl = Annotated[str, AfterValidator(_require_https)]

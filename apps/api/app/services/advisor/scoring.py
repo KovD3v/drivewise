@@ -6,6 +6,7 @@ from datetime import datetime
 from collections.abc import Mapping
 from typing import Any
 
+from app.catalog.contract import is_https_url
 from app.schemas.advisor import (
     AdvisorFactor,
     AdvisorMetricProvenance,
@@ -39,7 +40,6 @@ from app.services.advisor.powertrain import POWERTRAIN_FIT_VERSION, powertrain_f
 from app.services.advisor.policy import (
     SCORING_VERSION,
     effective_use,
-    is_https_url,
     ordered_exclusion_counts,
 )
 from app.services.advisor.pricing import price_basis, priced_terms

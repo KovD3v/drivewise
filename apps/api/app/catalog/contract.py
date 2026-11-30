@@ -7,7 +7,7 @@ from `app`.
 import json
 import re
 from datetime import date
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 from urllib.parse import urlparse
 
 from pydantic import (
@@ -141,6 +141,20 @@ def validate_url(value: str) -> str:
     if parsed.scheme not in {"http", "https"} or not parsed.netloc:
         raise ValueError("URL must be an absolute http(s) URL")
     return normalized
+
+
+# The Advisor URL rule: a source the product cites must be served over HTTPS.
+def is_https_url(value: Any) -> bool:
+    return isinstance(value, str) and value.strip().startswith("https://")
+
+
+def _require_https(value: str) -> str:
+    if not is_https_url(value):
+        raise ValueError("source_url must use https")
+    return value
+
+
+HttpsUrl = Annotated[str, AfterValidator(_require_https)]
 
 
 class StrictModel(BaseModel):

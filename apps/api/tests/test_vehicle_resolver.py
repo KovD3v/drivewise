@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from app.schemas.vehicles import VehicleResolveRequest
+from app.repositories.catalog_read import spec_from_row
 from app.services.vehicles.resolver import resolve_vehicle_query
 
 
@@ -10,8 +11,15 @@ TOYOTA_ID = UUID("00000000-0000-4000-8000-000000000002")
 TOYOTA_SPEC_ID = UUID("20000000-0000-4000-8000-000000000002")
 
 
+def resolve(request, rows):
+    """Resolve over flat rows mapped as VehiclesRepository.list_resolve_candidates maps them."""
+    return resolve_vehicle_query(
+        request, [{**row, "spec": spec_from_row(row)} for row in rows]
+    )
+
+
 def test_resolver_matches_model_and_trim_when_make_is_missing():
-    response = resolve_vehicle_query(
+    response = resolve(
         VehicleResolveRequest(query="Golf 1.5 tsi", market="EU"),
         [
             {
@@ -49,7 +57,7 @@ def test_resolver_matches_model_and_trim_when_make_is_missing():
 
 
 def test_resolver_uses_distinctive_trim_token_for_partial_model_match():
-    response = resolve_vehicle_query(
+    response = resolve(
         VehicleResolveRequest(query="toyota yaris active", market="IT"),
         [
             {
@@ -90,7 +98,7 @@ def test_resolver_marks_close_candidates_as_ambiguous():
         _panda_row(UUID("00000000-0000-4000-8000-000000000012"), "City"),
     ]
 
-    response = resolve_vehicle_query(
+    response = resolve(
         VehicleResolveRequest(
             query="fiat panda 2024",
             market="IT",
@@ -115,7 +123,7 @@ def test_resolver_keeps_ambiguity_when_response_limit_is_one():
         ),
     ]
 
-    response = resolve_vehicle_query(
+    response = resolve(
         VehicleResolveRequest(
             query="fiat panda hybrid 2024",
             market="IT",
@@ -135,7 +143,7 @@ def test_resolver_does_not_match_short_make_inside_another_token():
     row = _panda_row(UUID("00000000-0000-4000-8000-000000000013"), "Base")
     row["make"] = "MG"
 
-    response = resolve_vehicle_query(
+    response = resolve(
         VehicleResolveRequest(
             query="AMG Panda 2024",
             market="IT",
@@ -201,7 +209,7 @@ def test_resolver_uses_exact_variant_preferences_and_stable_default_tie_break():
         "euro_emission_standard": None,
     }
 
-    preferred = resolve_vehicle_query(
+    preferred = resolve(
         VehicleResolveRequest(
             query="Metro Tour",
             market="IT",
@@ -221,7 +229,7 @@ def test_resolver_uses_exact_variant_preferences_and_stable_default_tie_break():
     ]
 
     for rows in ([petrol_row, electric_row], [electric_row, petrol_row]):
-        tied = resolve_vehicle_query(
+        tied = resolve(
             VehicleResolveRequest(query="Metro Tour", market="IT"),
             rows,
         )

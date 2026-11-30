@@ -6,6 +6,7 @@ from pydantic import ValidationError
 
 from app.api.dependencies import get_listings_repository, get_vehicles_repository
 from app.main import app
+from app.repositories.catalog_read import spec_from_row
 from app.schemas.vehicles import VehicleFeature, VehicleMediaAsset, VehicleSpecDetail
 
 
@@ -322,7 +323,7 @@ class FakeVehiclesRepository:
     def list_resolve_candidates(self, market):
         self.last_resolve_market = market
         return [
-            candidate
+            {**candidate, "spec": spec_from_row(candidate)}
             for candidate in self.resolve_candidates
             if candidate["market"] == market
         ]

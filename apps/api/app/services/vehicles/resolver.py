@@ -2,7 +2,6 @@ from dataclasses import dataclass
 from typing import Any
 import unicodedata
 
-from app.repositories.catalog_read import spec_from_row
 from app.schemas.vehicles import (
     VehicleResolveMatch,
     VehicleResolveRequest,
@@ -128,11 +127,7 @@ def _score_candidate(
         score += 0.12
         matched_fields.append("model_year")
 
-    spec = (
-        None
-        if row.get("spec_id") is None
-        else VehicleSpec.model_validate(spec_from_row(row))
-    )
+    spec = None if row.get("spec") is None else VehicleSpec.model_validate(row["spec"])
     if spec is None:
         warnings.append("no_spec_match")
     else:

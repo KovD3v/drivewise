@@ -5,6 +5,7 @@ from app.repositories.catalog_read import (
     LIKE_ESCAPE,
     contains_pattern,
     spec_columns,
+    spec_from_row,
     vehicle_summary_columns,
 )
 from app.repositories.filters import EFFECTIVE_VEHICLE_TYPE_SQL, VehicleFilters
@@ -519,17 +520,20 @@ class VehiclesRepository:
         ).fetchall())
 
     def list_resolve_candidates(self, market: str) -> list[dict[str, Any]]:
-        return list(
-            self.conn.execute(
-                f"""
-                SELECT
-                  v.id,{vehicle_summary_columns("s")},
-                  s.id AS spec_id,{spec_columns("s")}
-                FROM vehicles v
-                LEFT JOIN catalog_read_specs s ON s.vehicle_id = v.id
-                WHERE v.market = %s
-                ORDER BY v.make, v.model, v.model_year, s.trim
-                """,
-                [market],
-            ).fetchall()
-        )
+        """Vehicle rows of a market, one per spec, each with its `spec` mapped."""
+        rows = self.conn.execute(
+            f"""
+            SELECT
+              v.id,{vehicle_summary_columns("s")},
+              s.id AS spec_id,{spec_columns("s")}
+            FROM vehicles v
+            LEFT JOIN catalog_read_specs s ON s.vehicle_id = v.id
+            WHERE v.market = %s
+            ORDER BY v.make, v.model, v.model_year, s.trim
+            """,
+            [market],
+        ).fetchall()
+        return [
+            {**row, "spec": None if row["spec_id"] is None else spec_from_row(row)}
+            for row in rows
+        ]
