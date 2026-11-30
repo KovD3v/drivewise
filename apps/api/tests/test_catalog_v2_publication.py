@@ -694,25 +694,26 @@ def test_detail_reads_same_meaning_fields_from_reviewed_facts(conn, tmp_path):
     publish(conn, data, tmp_path)
     repo = VehiclesRepository(conn)
     def spec(canonical_key, variant_key):
-        detail = repo.get_vehicle(vehicle_id(conn, canonical_key))
-        VehicleDetail.model_validate(detail)
-        return next(s for s in detail["specs"] if s["variant_key"] == variant_key)
+        detail = VehicleDetail.model_validate(
+            repo.get_vehicle(vehicle_id(conn, canonical_key))
+        )
+        return next(s for s in detail.specs if s.variant_key == variant_key)
 
     petrol = spec("metro-g1-2026", "metro-g1-ice")
-    assert petrol["dimensions"]["length_mm"] == 4010
-    assert petrol["dimensions"]["width_mm"] == 1750
-    assert petrol["dimensions"]["height_mm"] is None  # not a whole number
-    assert petrol["dimensions"]["curb_weight_kg"] is None
-    assert petrol["powertrain"]["power_kw"] == 74
-    assert spec("metro-g2-2026", "metro-g2-hev")["powertrain"]["power_kw"] is None
-    assert spec("metro-g2-2026", "metro-g2-phev")["powertrain"]["power_kw"] == 180
+    assert petrol.dimensions.length_mm == 4010
+    assert petrol.dimensions.width_mm == 1750
+    assert petrol.dimensions.height_mm is None  # not a whole number
+    assert petrol.dimensions.curb_weight_kg is None
+    assert petrol.powertrain.power_kw == 74
+    assert spec("metro-g2-2026", "metro-g2-hev").powertrain.power_kw is None
+    assert spec("metro-g2-2026", "metro-g2-phev").powertrain.power_kw == 180
     conn.execute(
         "UPDATE sources SET ranking_permission = 'manual_validation_only' "
         "WHERE source_key = 'synthetic-v2'"
     )
     unreviewed = spec("metro-g1-2026", "metro-g1-ice")
-    assert unreviewed["dimensions"]["length_mm"] is None
-    assert unreviewed["powertrain"]["power_kw"] is None
+    assert unreviewed.dimensions.length_mm is None
+    assert unreviewed.powertrain.power_kw is None
 
 
 RIDGE = "it-acme-ridge-2026"

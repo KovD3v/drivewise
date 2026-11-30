@@ -15,6 +15,7 @@ from app.repositories.listings import ListingsRepository
 from app.repositories.vehicles import VehiclesRepository
 from app.ingestion.catalog import import_catalog, load_catalog
 from app.schemas.advisor import AdvisorRecommendationRequest
+from app.schemas.vehicles import VehicleDetail
 from app.services.advisor.scoring import score_recommendations
 from app.db.migrations import MIGRATIONS_PATH, run_migrations, iter_migration_files
 
@@ -531,7 +532,9 @@ def test_vehicle_repository_returns_imported_knowledge_profile():
                 """
             ).fetchone()["id"]
 
-            vehicle = VehiclesRepository(conn).get_vehicle(enriched_vehicle_id)
+            vehicle = VehicleDetail.model_validate(
+                VehiclesRepository(conn).get_vehicle(enriched_vehicle_id)
+            ).model_dump()
         finally:
             conn.execute("SET search_path TO public")
             conn.execute(

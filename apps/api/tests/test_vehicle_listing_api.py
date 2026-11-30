@@ -450,7 +450,7 @@ def test_get_vehicle_returns_complete_knowledge_profile(client):
     assert spec["consumption_l_100km"] == 5.0
 
 
-def test_vehicle_spec_detail_defaults_legacy_flat_records_to_empty_profile():
+def test_vehicle_spec_detail_groups_a_flat_record_from_its_columns():
     spec = VehicleSpecDetail.model_validate(
         {
             "id": UUID("20000000-0000-4000-8000-000000000099"),
@@ -477,7 +477,7 @@ def test_vehicle_spec_detail_defaults_legacy_flat_records_to_empty_profile():
         "cargo_volume_liters": None,
     }
     assert spec.powertrain.model_dump() == {
-        "engine_description": None,
+        "engine_description": "Legacy engine",
         "engine_code": None,
         "displacement_cc": None,
         "cylinders": None,

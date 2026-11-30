@@ -227,12 +227,13 @@ def test_read_specs_publish_v2_dimensions_and_power(db, tmp_path):
     assert rows["metro-g2-hev"]["power_kw"] is None
     assert rows["metro-g2-phev"]["power_kw"] == Decimal("180")
 
-    detail = VehiclesRepository(db).get_vehicle(vehicle_id(db, "metro-g1-2026"))
-    VehicleDetail.model_validate(detail)
-    spec = next(s for s in detail["specs"] if s["variant_key"] == "metro-g1-ice")
-    assert spec["dimensions"]["width_mm"] == 1750
-    assert spec["powertrain"]["power_kw"] == Decimal("74")
-    assert spec["powertrain"]["displacement_cc"] == 999
+    detail = VehicleDetail.model_validate(
+        VehiclesRepository(db).get_vehicle(vehicle_id(db, "metro-g1-2026"))
+    )
+    spec = next(s for s in detail.specs if s.variant_key == "metro-g1-ice")
+    assert spec.dimensions.width_mm == 1750
+    assert spec.powertrain.power_kw == 74
+    assert spec.powertrain.displacement_cc == 999
 
 
 def test_advisor_reads_the_same_v2_dimensions_and_power_as_the_detail(db, tmp_path):

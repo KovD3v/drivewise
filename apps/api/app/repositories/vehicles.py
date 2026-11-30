@@ -407,68 +407,9 @@ class VehiclesRepository:
                 for row in features
                 if row["category"] in {"technology", "comfort"}
             ]
-            power_to_weight = None
-            if spec["power_kw"] is not None and spec["curb_weight_kg"]:
-                power_to_weight = round(
-                    float(spec["power_kw"]) * 1000 / spec["curb_weight_kg"],
-                    2,
-                )
-
             profile_spec = {
                 **spec,
                 "provenance": provenance_by_spec.get(spec["id"], []),
-                "identity": {
-                    "generation_name": spec["generation_name"],
-                    "restyling_label": spec["restyling_label"],
-                    "category": spec["category"],
-                    "doors": spec["doors"],
-                },
-                "dimensions": {
-                    "length_mm": spec["length_mm"],
-                    "width_mm": spec["width_mm"],
-                    "height_mm": spec["height_mm"],
-                    "wheelbase_mm": spec["wheelbase_mm"],
-                    "curb_weight_kg": spec["curb_weight_kg"],
-                    "gross_weight_kg": spec["gross_weight_kg"],
-                    "payload_kg": spec["payload_kg"],
-                    "seats": spec["seats"],
-                    "cargo_volume_liters": spec["cargo_volume_liters"],
-                },
-                "powertrain": {
-                    "engine_description": spec["engine"],
-                    "engine_code": spec["engine_code"],
-                    "displacement_cc": spec["displacement_cc"],
-                    "cylinders": spec["cylinders"],
-                    "horsepower": spec["horsepower"],
-                    "power_kw": spec["power_kw"],
-                    "torque_nm": spec["torque_nm"],
-                    "fuel_type": spec["fuel_type"],
-                    "battery_total_kwh": spec["battery_kwh"],
-                    "battery_usable_kwh": spec["battery_usable_kwh"],
-                    "wltp_range_km": spec["wltp_range_km"],
-                },
-                "transmission_details": {
-                    "transmission": spec["transmission"],
-                    "transmission_type": spec["transmission_type"],
-                    "gear_count": spec["gear_count"],
-                    "drivetrain": spec["drivetrain"],
-                    "differential_type": spec["differential_type"],
-                },
-                "performance": {
-                    "acceleration_0_100_s": spec["acceleration_0_100_s"],
-                    "top_speed_kmh": spec["top_speed_kmh"],
-                    "braking_100_0_m": spec["braking_100_0_m"],
-                    "power_to_weight_kw_per_t": power_to_weight,
-                },
-                "official_efficiency": {
-                    "homologation_cycle": spec["homologation_cycle"],
-                    "consumption_l_100km": spec["consumption_l_100km"],
-                    "energy_consumption_kwh_100km": spec[
-                        "energy_consumption_kwh_100km"
-                    ],
-                    "co2_g_km": spec["co2_g_km"],
-                    "euro_emission_standard": spec["euro_emission_standard"],
-                },
                 "maintenance_schedule": [
                     {
                         "id": row["id"],
@@ -524,32 +465,6 @@ class VehiclesRepository:
                 "two_wheel": two_wheel_by_spec.get(spec["id"], {}),
                 "list_price": list_price_by_spec.get(spec["id"]),
             }
-            for field in (
-                "generation_name",
-                "restyling_label",
-                "category",
-                "doors",
-                "length_mm",
-                "width_mm",
-                "height_mm",
-                "wheelbase_mm",
-                "curb_weight_kg",
-                "gross_weight_kg",
-                "payload_kg",
-                "displacement_cc",
-                "cylinders",
-                "power_kw",
-                "torque_nm",
-                "battery_usable_kwh",
-                "transmission_type",
-                "gear_count",
-                "differential_type",
-                "acceleration_0_100_s",
-                "top_speed_kmh",
-                "braking_100_0_m",
-                "homologation_cycle",
-            ):
-                profile_spec.pop(field)
             specs_with_provenance.append(profile_spec)
 
         return {

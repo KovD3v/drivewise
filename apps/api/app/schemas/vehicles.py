@@ -1,8 +1,8 @@
 from datetime import date, datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
 from app.catalog.contract import (
     SUPPORTED_MARKET,
@@ -237,6 +237,30 @@ class ListPrice(ApiModel):
     observation_id: UUID
 
 
+# Detail groups a flat spec row fills from its own columns.
+_COLUMN_GROUPS = (
+    "identity",
+    "dimensions",
+    "powertrain",
+    "transmission_details",
+    "performance",
+    "official_efficiency",
+)
+# Spec columns a detail group reads under another name.
+_GROUP_COLUMN_RENAMES = {
+    "engine_description": "engine",
+    "battery_total_kwh": "battery_kwh",
+}
+
+
+def _power_to_weight(spec: dict[str, Any]) -> float | None:
+    power_kw = spec.get("power_kw")
+    curb_weight_kg = spec.get("curb_weight_kg")
+    if power_kw is None or not curb_weight_kg:
+        return None
+    return round(float(power_kw) * 1000 / curb_weight_kg, 2)
+
+
 class VehicleSpecDetail(VehicleSpec):
     identity: VehicleIdentity = Field(default_factory=VehicleIdentity)
     dimensions: VehicleDimensions = Field(default_factory=VehicleDimensions)
@@ -256,6 +280,25 @@ class VehicleSpecDetail(VehicleSpec):
     # The terms and source behind list_price_eur; null for v1 specs, for no
     # eligible list-price fact, and for a price-list URL that is not HTTPS.
     list_price: ListPrice | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def group_spec_columns(cls, data: Any) -> Any:
+        """Fill each detail group missing from a flat spec row from its columns."""
+        if not isinstance(data, dict):
+            return data
+        groups = {
+            name: {
+                field: data.get(_GROUP_COLUMN_RENAMES.get(field, field))
+                for field in cls.model_fields[name].annotation.model_fields
+            }
+            for name in _COLUMN_GROUPS
+            if name not in data
+        }
+        if "performance" in groups:
+            groups["performance"]["power_to_weight_kw_per_t"] = _power_to_weight(data)
+        return {**data, **groups}
+
 
 
 class VehicleDetail(VehicleSummary):
