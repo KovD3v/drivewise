@@ -72,6 +72,34 @@ NextAction = Literal[
     "compare_alternatives",
     "generate_report",
 ]
+ModelAnalysisWarning = Literal[
+    "vehicle_resolution_no_match",
+    "vehicle_resolution_ambiguous",
+    "resolved_vehicle_not_found",
+    "requested_spec_not_found",
+    "resolved_spec_missing",
+    "asking_price_above_market_reference",
+    "asking_price_below_market_reference",
+]
+ModelAnalysisRedFlag = Literal["asking_price_above_reference", "high_mileage_for_age"]
+ModelAnalysisCheck = Literal[
+    "verify_service_history",
+    "inspect_brakes_and_tires",
+    "confirm_no_warning_lights",
+    "check_battery_health_report",
+    "check_hybrid_system_diagnostics",
+    "test_transmission_shift_quality",
+    "negotiate_against_reference_price",
+]
+ModelAnalysisMissingData = Literal[
+    "resolved_vehicle",
+    "resolved_spec",
+    "asking_price_eur",
+    "current_km",
+    "market_reference_price_eur",
+    "maintenance_inputs",
+    "energy_consumption",
+]
 
 
 class AdvisorConstraintModes(ApiModel):
@@ -210,12 +238,12 @@ class ModelAnalysisResponse(ApiModel):
     verdict: ModelAnalysisVerdict
     price_assessment: PriceAssessment
     estimated_costs: ModelAnalysisCostSummary
-    red_flags: list[str]
-    checklist: list[str]
+    red_flags: list[ModelAnalysisRedFlag]
+    checklist: list[ModelAnalysisCheck]
     confidence: float
     assumptions: list[str]
-    warnings: list[str]
-    missing_data: list[str]
+    warnings: list[ModelAnalysisWarning]
+    missing_data: list[ModelAnalysisMissingData]
     next_actions: list[NextAction]
 
 

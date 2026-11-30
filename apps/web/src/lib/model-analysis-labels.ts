@@ -1,44 +1,37 @@
-/** Italian labels for the codes returned by POST /advisor/model-analysis. */
-const resultLabels: Record<string, string> = {
-  asking_price_eur: 'Prezzo richiesto',
-  current_km: 'Chilometraggio attuale',
-  above_range: 'Sopra la fascia di mercato',
-  asking_price_above_market_reference: 'Prezzo richiesto sopra il riferimento',
+import type { ModelAnalysisResponse } from '@/api/drivewise'
+
+type ResultCode =
+  | ModelAnalysisResponse['red_flags'][number]
+  | ModelAnalysisResponse['checklist'][number]
+  | ModelAnalysisResponse['warnings'][number]
+  | ModelAnalysisResponse['missing_data'][number]
+
+const resultLabels: Record<ResultCode, string> = {
   asking_price_above_reference: 'Prezzo sopra il riferimento',
-  asking_price_below_market_reference: 'Prezzo richiesto sotto il riferimento',
-  below_range: 'Sotto la fascia di mercato',
+  high_mileage_for_age: 'Chilometraggio elevato per l’età',
+  verify_service_history: 'Verifica lo storico della manutenzione',
+  inspect_brakes_and_tires: 'Controlla freni e pneumatici',
+  confirm_no_warning_lights: 'Verifica che non ci siano spie accese',
   check_battery_health_report: 'Verifica il report sullo stato della batteria',
   check_hybrid_system_diagnostics: 'Controlla la diagnostica del sistema ibrido',
-  compare_alternatives: 'Confronta alternative',
-  completed: 'Completata',
-  confirm_no_warning_lights: 'Verifica che non ci siano spie accese',
-  generate_report: 'Genera report',
-  high_mileage_for_age: 'Chilometraggio elevato per l’età',
-  in_range: 'In linea con il mercato',
-  energy_consumption: 'Consumi del veicolo',
-  inspect_brakes_and_tires: 'Controlla freni e pneumatici',
-  interesting_with_checks: 'Interessante, con verifiche consigliate',
-  low_confidence: 'Bassa affidabilità',
-  maintenance_inputs: 'Dati per stimare la manutenzione',
-  market_reference_price_eur: 'Prezzo di riferimento di mercato',
-  modify_parameters: 'Modifica parametri',
-  needs_input: 'Servono altri dati',
-  negotiate_against_reference_price: 'Negozia usando il prezzo di riferimento',
-  not_enough_data: 'Dati insufficienti',
-  open_checklist: 'Apri checklist',
-  requested_spec_not_found: 'Versione richiesta non trovata',
-  resolved_spec: 'Versione del veicolo',
-  resolved_spec_missing: 'Versione del veicolo non disponibile',
-  resolved_vehicle: 'Identificazione del veicolo',
-  resolved_vehicle_not_found: 'Veicolo non trovato nel catalogo',
-  risky_at_price: 'Rischiosa al prezzo richiesto',
   test_transmission_shift_quality: 'Prova la qualità delle cambiate',
-  unknown: 'Non disponibile',
-  verify_service_history: 'Verifica lo storico della manutenzione',
-  vehicle_resolution_ambiguous: 'Identificazione del veicolo ambigua',
+  negotiate_against_reference_price: 'Negozia usando il prezzo di riferimento',
   vehicle_resolution_no_match: 'Nessun veicolo corrispondente',
+  vehicle_resolution_ambiguous: 'Identificazione del veicolo ambigua',
+  resolved_vehicle_not_found: 'Veicolo non trovato nel catalogo',
+  requested_spec_not_found: 'Versione richiesta non trovata',
+  resolved_spec_missing: 'Versione del veicolo non disponibile',
+  asking_price_above_market_reference: 'Prezzo richiesto sopra il riferimento',
+  asking_price_below_market_reference: 'Prezzo richiesto sotto il riferimento',
+  resolved_vehicle: 'Identificazione del veicolo',
+  resolved_spec: 'Versione del veicolo',
+  asking_price_eur: 'Prezzo richiesto',
+  current_km: 'Chilometraggio attuale',
+  market_reference_price_eur: 'Prezzo di riferimento di mercato',
+  maintenance_inputs: 'Dati per stimare la manutenzione',
+  energy_consumption: 'Consumi del veicolo',
 }
 
-export function formatResultLabel(value: string) {
-  return resultLabels[value] ?? value.replaceAll('_', ' ')
+export function formatResultLabel(code: ResultCode) {
+  return resultLabels[code]
 }
