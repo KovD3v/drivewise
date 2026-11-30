@@ -80,7 +80,7 @@ def build_model_analysis(
         warnings.append(warning)
         missing_data.append("resolved_spec")
 
-    reference_price, reference_basis = _market_reference_price(candidate, vehicle, spec)
+    reference_price, reference_basis = _market_reference_price(candidate, spec)
     assumptions.insert(1, messages_it.REFERENCE_PRICE_ASSUMPTIONS[reference_basis])
     price_assessment, price_warnings, price_flags = (
         _assess_price(
@@ -221,50 +221,22 @@ def _select_spec(
     return None
 
 
-def is_rankable_offer(listing: dict[str, Any]) -> bool:
-    """The Advisor offer rule: a known condition, and a used or certified offer
-    only with its mileage. The repository applies the same rule in SQL."""
-    condition = listing.get("condition")
-    if condition == "new":
-        return True
-    return condition in {"used", "certified"} and listing.get("mileage") is not None
-
-
 def _market_reference_price(
     candidate: dict[str, Any],
-    vehicle: VehicleSummary,
     spec: VehicleSpec | None,
 ) -> tuple[float | None, str]:
-    listings = [
-        listing
-        for listing in candidate.get("listings", [])
-        if is_rankable_offer(listing)
-    ]
-    exact_spec_listings = (
-        [
-            listing
-            for listing in listings
-            if listing.get("spec_id") == spec.id
-        ]
-        if spec is not None
-        else []
-    )
-    priced_listings = exact_spec_listings
-    if not priced_listings and not any(
-        listing.get("spec_id") is not None for listing in listings
-    ):
-        priced_listings = listings
     listing_prices = [
-        _as_float(listing.get("price_eur"))
-        for listing in priced_listings
-        if listing.get("price_eur") is not None
+        _as_float(listing["price_eur"])
+        for listing in candidate.get("listings", [])
+        if spec is not None
+        and listing["spec_id"] == spec.id
+        and listing.get("price_eur") is not None
     ]
     if listing_prices:
         return round(mean(listing_prices), 2), "offers"
     if spec is not None and spec.list_price_eur is not None:
         return spec.list_price_eur, "list_price"
-    base_price = _as_float(vehicle.base_price_eur)
-    return base_price, "base_price" if base_price is not None else "none"
+    return None, "none"
 
 
 def _assess_price(
@@ -312,7 +284,7 @@ def _estimate_costs(
     )
     depreciation = (
         _depreciation_3y(
-            request.asking_price_eur or reference_price or vehicle.base_price_eur
+            request.asking_price_eur or reference_price
         )
         if include_tco
         else None

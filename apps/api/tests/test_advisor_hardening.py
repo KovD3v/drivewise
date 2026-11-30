@@ -81,14 +81,14 @@ def _spec(spec_id, *, is_default, list_price):
     }
 
 
-def _candidate(listings=()):
+def _candidate():
     return {
         "vehicle": _vehicle(),
         "specs": [
             _spec(DEFAULT_SPEC_ID, is_default=True, list_price=18_000),
             _spec(SECOND_SPEC_ID, is_default=False, list_price=24_000),
         ],
-        "listings": list(listings),
+        "listings": [],
     }
 
 
@@ -112,7 +112,7 @@ def _resolved_default_spec():
     )
 
 
-def _analyse(spec_id, candidate=None):
+def _analyse(spec_id):
     return build_model_analysis(
         ModelAnalysisRequest(
             query="fiat panda",
@@ -121,7 +121,7 @@ def _analyse(spec_id, candidate=None):
             current_km=10_000,
             analysis_scope=["price"],
         ),
-        [candidate or _candidate()],
+        [_candidate()],
         _resolved_default_spec(), as_of=datetime.now(timezone.utc),
     )
 
@@ -147,47 +147,6 @@ def test_explicit_spec_of_another_vehicle_is_reported_not_replaced():
     assert response.resolved_spec is None
     assert "requested_spec_not_found" in response.warnings
     assert "resolved_spec" in response.missing_data
-
-
-
-def _listing(price, *, condition, mileage, spec_id=DEFAULT_SPEC_ID):
-    return {
-        "id": UUID(int=price),
-        "vehicle_id": VEHICLE_ID,
-        "spec_id": spec_id,
-        "price_eur": price,
-        "condition": condition,
-        "mileage": mileage,
-    }
-
-
-def test_used_offer_without_mileage_never_sets_the_reference_price():
-    candidate = _candidate(
-        [
-            _listing(50_000, condition="used", mileage=None),
-            _listing(19_000, condition="new", mileage=None),
-            _listing(17_000, condition="used", mileage=30_000),
-        ]
-    )
-
-    response = _analyse(None, candidate)
-
-    assert response.estimated_costs.market_reference_price_eur == 18_000
-
-
-def test_only_unknown_mileage_offers_fall_back_to_the_list_price():
-    candidate = _candidate(
-        [
-            _listing(50_000, condition="used", mileage=None),
-            _listing(40_000, condition="certified", mileage=None),
-        ]
-    )
-
-    response = _analyse(None, candidate)
-
-    assert response.estimated_costs.market_reference_price_eur == 18_000
-    assert any("prezzo di listino" in sentence for sentence in response.assumptions)
-
 
 
 @pytest.mark.parametrize(

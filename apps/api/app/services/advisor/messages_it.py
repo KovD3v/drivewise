@@ -132,10 +132,6 @@ REFERENCE_PRICE_ASSUMPTIONS = {
         "Non ci sono offerte valide. Il prezzo di riferimento è il prezzo di "
         "listino di questa versione."
     ),
-    "base_price": (
-        "Non ci sono offerte valide né un prezzo di listino per questa versione. "
-        "Il prezzo di riferimento è il prezzo base del modello."
-    ),
     "none": "Non abbiamo un prezzo di riferimento: mancano offerte valide e prezzo di listino.",
 }
 

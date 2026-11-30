@@ -97,6 +97,7 @@ def candidate_from_row(row: dict, *, listing_price: float, mileage: int) -> dict
             {
                 "id": FIAT_LISTING_ID,
                 "vehicle_id": row["id"],
+                "spec_id": row["spec_id"],
                 "source_id": UUID("10000000-0000-4000-8000-000000000001"),
                 "listing_ref": f"seed-{row['make']}-{row['model']}",
                 "title": f"{row['make']} {row['model']} {row['trim']}",
@@ -312,7 +313,6 @@ def test_model_analysis_uses_only_offers_for_the_selected_variant(
         "list_price_eur": 32000,
     }
     candidate["specs"].append(alternate_spec)
-    candidate["listings"][0]["spec_id"] = FIAT_SPEC_ID
     candidate["listings"].append(
         {
             **candidate["listings"][0],
@@ -474,16 +474,15 @@ def test_model_analysis_uses_exact_selected_variant_for_price_energy_and_checks(
 
 
 @pytest.mark.parametrize(
-    ("listings", "list_price", "base_price", "expected_price", "says"),
+    ("listings", "list_price", "expected_price", "says"),
     [
-        ([{"price_eur": 21_000, "condition": "new"}], 20_000, 19_000, 21_000, "offerte recenti"),
-        ([], 20_000, 19_000, 20_000, "prezzo di listino di questa versione"),
-        ([], None, 19_000, 19_000, "prezzo base del modello"),
-        ([], None, None, None, "Non abbiamo un prezzo di riferimento"),
+        ([{"price_eur": 21_000, "condition": "new"}], 20_000, 21_000, "offerte recenti"),
+        ([], 20_000, 20_000, "prezzo di listino di questa versione"),
+        ([], None, None, "Non abbiamo un prezzo di riferimento"),
     ],
 )
 def test_model_analysis_says_where_its_reference_price_comes_from(
-    listings, list_price, base_price, expected_price, says
+    listings, list_price, expected_price, says
 ):
     spec_id = UUID("20000000-0000-4000-8000-0000000000c1")
     vehicle_id = UUID("00000000-0000-4000-8000-0000000000c1")
@@ -491,7 +490,6 @@ def test_model_analysis_says_where_its_reference_price_comes_from(
         "vehicle": {
             "id": vehicle_id, "make": "Zephra", "model": "Tavo", "model_year": 2026,
             "body_style": "hatchback", "fuel_type": "petrol", "market": "IT",
-            "base_price_eur": base_price,
         },
         "specs": [
             {
