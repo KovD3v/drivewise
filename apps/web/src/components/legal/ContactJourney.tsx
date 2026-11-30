@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 import { Check } from "lucide-react";
 import { MotionPause } from "@/components/landing/MotionPause";
-import type { ContactReason } from "@/lib/contact-validation";
-import type { ContactTicketRow } from "@/lib/contact-journey-policy";
+import type { ContactReason } from "./contact-validation";
+import type { ContactTicketRow } from "./contact-journey-policy";
 
 export type JourneyCard = { id: string; label: string; version: string };
 export function ticketArrival(reason: ContactReason, due: string) {

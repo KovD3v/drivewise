@@ -3,7 +3,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { AppHeader } from "@/components/app/AppHeader";
 import { Header } from "@/components/landing/Header";
 import { Footer } from "@/components/landing/Footer";
-import { ScrollWayfinding } from "@/components/nav/ScrollWayfinding";
+import { ScrollWayfinding } from "./ScrollWayfinding";
 import { cn } from "@/lib/utils";
 
 export type LegalSection = { id: string; title: string; body: ReactNode };

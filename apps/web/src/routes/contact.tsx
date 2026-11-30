@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Header } from "@/components/landing/Header";
 import { Footer } from "@/components/landing/Footer";
 import { ContactForm } from "@/components/legal/ContactForm";
-import { safeContactSource } from "@/lib/contact-intelligence";
+import { safeContactSource } from "@/components/legal/contact-intelligence";
 import { isUuid } from "@/lib/uuid";
 import { pageHead } from "@/lib/page-head";
 

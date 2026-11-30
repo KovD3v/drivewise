@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Loader2, Sparkles } from "lucide-react";
 import { AuthDialog } from "@/components/auth/AuthDialog";
-import { useAuthSession } from "@/hooks/use-auth-session";
+import { useAuthSession } from "@/lib/local-account/use-auth-session";
 import { EASE } from "@/lib/motion";
 import {
   clearPendingAnalysis,
@@ -10,7 +10,7 @@ import {
   saveAnalysis,
   setPendingAnalysis,
   type AnalysisDraft,
-} from "@/lib/saved-analyses";
+} from "@/lib/local-account/saved-analyses";
 import { cn } from "@/lib/utils";
 
 /** Check che si disegna alla conferma di salvataggio. */
@@ -95,7 +95,7 @@ export function SaveAnalysisPrompt({
       saving.current = true;
       setState("saving");
       try {
-        await saveAnalysis(payload, userId);
+        await saveAnalysis(userId, payload);
         clearPendingAnalysis();
         setState("saved");
         window.setTimeout(() => setDismissed(true), 2600);

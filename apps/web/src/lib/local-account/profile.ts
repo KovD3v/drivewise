@@ -1,4 +1,5 @@
-// ponytail: local profile mock until an account API exists.
+import { userStorageKey } from "./mock-account";
+
 export type Profile = {
   id: string;
   displayName: string | null;
@@ -8,12 +9,12 @@ export type Profile = {
 };
 
 export async function getMyProfile(userId: string): Promise<Profile> {
-  const raw = localStorage.getItem(`drivewise_mock_profile_${userId}`);
+  const raw = localStorage.getItem(userStorageKey('profile', userId));
   return raw ? JSON.parse(raw) : { id: userId, displayName: null, privacyConsentAt: null, marketingEmailsOptIn: false, marketingConsentAt: null };
 }
 async function update(userId: string, patch: Partial<Profile>): Promise<Profile> {
   const profile = { ...await getMyProfile(userId), ...patch };
-  localStorage.setItem(`drivewise_mock_profile_${userId}`, JSON.stringify(profile));
+  localStorage.setItem(userStorageKey('profile', userId), JSON.stringify(profile));
   return profile;
 }
 export async function completeOnboarding(userId: string, displayName: string) {

@@ -1,6 +1,6 @@
 import { useMemo, useState, useId } from "react";
 import { Plus } from "lucide-react";
-import { suggestedFaqs } from "@/lib/contact-intelligence";
+import { suggestedFaqs } from "./contact-intelligence";
 import { Button } from "@/components/ui/button";
 
 export function ContactSuggestions({ message, onResolved }: { message: string; onResolved: () => void }) {

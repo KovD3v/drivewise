@@ -1,6 +1,5 @@
-import { homeFaqs } from "./home-faqs";
+import { homeFaqs } from "@/lib/home-faqs";
 import type { ContactReason } from "./contact-validation";
-export const CONTACT_SOURCE_KEY = "drivewise_contact_source";
 
 /** Two working days, Monday–Friday; privacy requests use 30 calendar days. */
 export function responseDate(reason: ContactReason, now: Date): string {

@@ -9,7 +9,7 @@ import { OnboardingDialog } from "@/components/me/OnboardingDialog";
 import { NotificationSettings } from "@/components/me/NotificationSettings";
 import { featureIcon } from "@/components/me/icons";
 import { METRICS } from "@/lib/mydrivewise";
-import { listSavedAnalyses, type SavedAnalysis } from "@/lib/saved-analyses";
+import { listSavedAnalyses, type SavedAnalysis } from "@/lib/local-account/saved-analyses";
 import { vehicleLink } from "@/lib/decision-search";
 import {
   completeOnboarding,
@@ -17,8 +17,8 @@ import {
   providerName,
   setMarketingOptIn,
   type Profile,
-} from "@/lib/profile";
-import { useAuthSession } from "@/hooks/use-auth-session";
+} from "@/lib/local-account/profile";
+import { useAuthSession } from "@/lib/local-account/use-auth-session";
 import { useCountUp } from "@/lib/use-count-up";
 import { EASE } from "@/lib/motion";
 
@@ -130,7 +130,7 @@ function MyDriveWise() {
       return;
     }
     let alive = true;
-    void listSavedAnalyses().then((list) => {
+    void listSavedAnalyses(user.id).then((list) => {
       if (!alive) return;
       setSaved(list);
       setLoaded(true);

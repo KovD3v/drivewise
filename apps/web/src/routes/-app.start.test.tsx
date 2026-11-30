@@ -10,7 +10,8 @@ vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
 }))
 vi.mock('@/components/app/GuidedCarFlow', () => ({ GuidedCarFlow: () => <p>guided car flow</p> }))
-vi.mock('@/lib/analytics', () => ({ track: vi.fn(), takeInitialQuery: () => takeInitialQuery() }))
+vi.mock('@/lib/analytics', () => ({ track: vi.fn() }))
+vi.mock('@/lib/initial-query', () => ({ takeInitialQuery: () => takeInitialQuery() }))
 
 afterEach(() => { cleanup(); navigate.mockReset(); takeInitialQuery.mockClear(); delete search.q })
 

@@ -2,7 +2,7 @@ import { useDialogFocus } from "@/hooks/use-dialog-focus";
 import { useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Mail, X } from "lucide-react";
-import { signInMock } from "@/lib/mock-account";
+import { signInMock } from "@/lib/local-account/mock-account";
 import { EASE } from "@/lib/motion";
 import { AppleMark, GoogleMark } from "./ProviderIcons";
 

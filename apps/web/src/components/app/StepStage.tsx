@@ -1,7 +1,7 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { EASE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { stepThemes, tintClasses } from "@/lib/wizard-theme";
+import { stepThemes, tintClasses } from "./wizard-theme";
 
 /** Motivo di sfondo discreto, diverso per tema della domanda. */
 function Motif({ kind, tint }: { kind: string; tint: string }) {

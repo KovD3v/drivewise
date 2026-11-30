@@ -1,20 +1,29 @@
 import { useEffect, useState } from "react";
-import { CONTACT_SOURCE_KEY, safeContactSource } from "@/lib/contact-intelligence";
+import { safeContactSource } from "./contact-intelligence";
 import { loadState } from "@/lib/decision-state";
 import { vehicleIdFromPath } from "@/lib/decision-search";
-import { listSavedAnalyses } from "@/lib/saved-analyses";
+import { readMockUser } from "@/lib/local-account/mock-account";
+import { listSavedAnalyses } from "@/lib/local-account/saved-analyses";
+import { safeSession } from "@/lib/safe-storage";
 import { getVehicleById } from "@/services/vehicleService";
 import { vehicleTypeLabels } from "@/lib/vehicle-format";
-import type { AnalysisAttachment } from "@/lib/contact-validation";
+import type { AnalysisAttachment } from "./contact-validation";
+
+const CONTACT_SOURCE_KEY = "drivewise_contact_source";
+
+/** Remembers the last page before /contact, so the form can say where the visitor came from. */
+export function useRememberContactSource(path: string) {
+  useEffect(() => {
+    if (path !== "/contact") safeSession.set(CONTACT_SOURCE_KEY, path);
+  }, [path]);
+}
 
 export function useContactContext(from: string, analysisId: string) {
   const [context, setContext] = useState<{ source: string; analysis: AnalysisAttachment | null; technical: { browser: string; device: string; page: string } }>({ source: "", analysis: null, technical: { browser: "", device: "", page: "" } });
   useEffect(() => {
     let active = true;
     let source = safeContactSource(from);
-    if (!source) {
-      try { source = safeContactSource(sessionStorage.getItem(CONTACT_SOURCE_KEY)); } catch { /* storage unavailable */ }
-    }
+    if (!source) source = safeContactSource(safeSession.get(CONTACT_SOURCE_KEY));
     if (!source && document.referrer) {
       const referrer = new URL(document.referrer);
       if (referrer.origin === window.location.origin) source = safeContactSource(referrer.pathname);
@@ -25,7 +34,8 @@ export function useContactContext(from: string, analysisId: string) {
       let analysis: AnalysisAttachment | null = null;
       const vehicleId = vehicleIdFromPath(source);
       if (analysisId || vehicleId !== undefined) {
-        const saved = await listSavedAnalyses();
+        const user = readMockUser();
+        const saved = user ? await listSavedAnalyses(user.id) : [];
         const row = analysisId ? saved.find((item) => item.id === analysisId) : saved.find((item) => item.vehicleId === vehicleId);
         if (row) analysis = { vehicleId: row.vehicleId, vehicleName: `${row.brand} ${row.model}`, score: row.score, confidence: row.confidence };
       } else if (source === "/app/start" || source === "/app/report") {

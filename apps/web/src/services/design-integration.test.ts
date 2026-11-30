@@ -7,8 +7,8 @@ import { createGuidedDecision, addGuidedDecisionTurn } from '@/api/drivewise';
 import { creditsFrom, fromApiVehicle, getVehicleById, getVehiclesByType } from './vehicleService';
 import { loadDecisionReport, toPreview } from '@/lib/decision-engine';
 import scooterDetail from '@/test/fixtures/scooter-detail.synthetic.json';
-import { saveAnalysis, listSavedAnalyses } from '@/lib/saved-analyses';
-import { signInMock } from '@/lib/mock-account';
+import { saveAnalysis, listSavedAnalyses } from '@/lib/local-account/saved-analyses';
+import { signInMock } from '@/lib/local-account/mock-account';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); localStorage.clear(); });
 
@@ -78,8 +78,8 @@ test('the catalogue keeps only the requested type, dropping untyped legacy rows'
 test('saved analyses stay a local browser mock with no network', async () => {
   vi.stubGlobal('fetch', vi.fn());
   signInMock();
-  await saveAnalysis({ vehicleId: sampleDetail.id, brand: 'Demo', model: 'Demo', score: 85, confidence: 50, tags: [], profile: { vehicleType: 'car' } }, 'demo-local');
-  expect(await listSavedAnalyses()).toHaveLength(1);
+  await saveAnalysis('demo-local', { vehicleId: sampleDetail.id, brand: 'Demo', model: 'Demo', score: 85, confidence: 50, tags: [], profile: { vehicleType: 'car' } });
+  expect(await listSavedAnalyses('demo-local')).toHaveLength(1);
   expect(fetch).not.toHaveBeenCalled();
 });
 
@@ -119,9 +119,9 @@ test('saved analyses survive corrupted browser storage', async () => {
   signInMock();
   const userKey = 'drivewise_mock_analyses_demo-local';
   localStorage.setItem(userKey, '{not json');
-  expect(await listSavedAnalyses()).toEqual([]);
+  expect(await listSavedAnalyses('demo-local')).toEqual([]);
   localStorage.setItem(userKey, '{"not":"an array"}');
-  expect(await listSavedAnalyses()).toEqual([]);
+  expect(await listSavedAnalyses('demo-local')).toEqual([]);
 });
 
 test('credits merge the link and licence of one source named by several facts', () => {

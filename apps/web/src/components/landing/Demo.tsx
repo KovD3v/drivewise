@@ -8,7 +8,7 @@ import { Section, Eyebrow } from "./Section";
 import { RevealItem } from "./Reveal";
 import { DecisionReport } from "./DecisionReport";
 import { EASE } from "@/lib/motion";
-import { homeExample } from "@/lib/home-example";
+import { homeExample } from "./home-example";
 
 type Turn = { from: "user" | "ai"; text: string };
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { FEATURES, type FeatureKey } from "@/lib/mydrivewise";
+import { safeLocal } from "@/lib/safe-storage";
 
 const KEY = "drivewise_me_layout_v1";
 
@@ -22,22 +23,14 @@ export function useDashboardLayout() {
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(KEY);
-      if (raw) setLayout(normalize(JSON.parse(raw)));
-    } catch {
-      /* ignore */
-    }
+    const stored = safeLocal.getJson(KEY, (value) => normalize(value as Partial<DashboardLayout> | null));
+    if (stored) setLayout(stored);
     setHydrated(true);
   }, []);
 
   const persist = useCallback((next: DashboardLayout) => {
     setLayout(next);
-    try {
-      localStorage.setItem(KEY, JSON.stringify(next));
-    } catch {
-      /* ignore */
-    }
+    safeLocal.set(KEY, JSON.stringify(next));
   }, []);
 
   return { layout, setLayout: persist, hydrated };

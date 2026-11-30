@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { readMockUser, MOCK_ACCOUNT_EVENT, type MockUser } from '@/lib/mock-account';
+import { readMockUser, MOCK_ACCOUNT_EVENT, type MockUser } from './mock-account';
 export function useAuthSession() {
   const [user, setUser] = useState<MockUser | null>(null);
   const [ready, setReady] = useState(false);

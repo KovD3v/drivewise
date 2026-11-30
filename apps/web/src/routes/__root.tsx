@@ -8,9 +8,8 @@ import {
   useRouterState,
 } from '@tanstack/react-router'
 
-import { useEffect } from 'react'
 import { PageTransition } from '@/components/transition/PageTransition'
-import { CONTACT_SOURCE_KEY } from '@/lib/contact-intelligence'
+import { useRememberContactSource } from '@/components/legal/use-contact-context'
 import { MessagePage } from '@/components/app/MessagePage'
 import { DemoNotice } from '@/components/app/DemoNotice'
 
@@ -45,10 +44,7 @@ export const Route = createRootRoute({
 
 function RootComponent() {
   const path = useRouterState({ select: s => s.location.pathname });
-  useEffect(() => {
-    if (path === '/contact') return
-    try { sessionStorage.setItem(CONTACT_SOURCE_KEY, path) } catch { /* storage unavailable */ }
-  }, [path])
+  useRememberContactSource(path)
   return (
     <RootDocument>
       <Outlet />

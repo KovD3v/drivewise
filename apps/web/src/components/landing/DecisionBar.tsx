@@ -4,7 +4,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Mic } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { EASE } from "@/lib/motion";
-import { saveInitialQuery, track } from "@/lib/analytics";
+import { track } from "@/lib/analytics";
+import { saveInitialQuery } from "@/lib/initial-query";
 
 const suggestions = [
   "Cerco un SUV per la famiglia",

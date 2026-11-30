@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { useIsMobile } from "./use-mobile";
 
 type Node = { x: number; y: number; vx: number; vy: number; glow: number };
 
