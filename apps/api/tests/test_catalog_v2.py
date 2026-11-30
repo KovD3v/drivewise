@@ -309,6 +309,8 @@ def test_evidence_migration_preserves_catalog_and_enforces_history():
             # 0010 only extends the 0008 metric registry, so it applies here too.
             conn.execute((MIGRATIONS_PATH / "0010_two_wheel_metrics.sql").read_text())
             conn.execute((MIGRATIONS_PATH / "0011_list_price_metric.sql").read_text())
+            # 0017 only rebuilds the metric and unit checks from 0011.
+            conn.execute((MIGRATIONS_PATH / "0017_running_cost_metric.sql").read_text())
             assert (
                 conn.execute(
                     "SELECT id, variant_key, horsepower, battery_kwh FROM vehicle_specs ORDER BY id"
