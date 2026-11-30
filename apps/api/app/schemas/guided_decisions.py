@@ -86,6 +86,8 @@ class QuestionConstraints(GuidedDecisionWireModel):
     maximum: float | None = None
     unit: str | None = None
     options: list[str] = Field(default_factory=list)
+    # Set on a ranked multi_select: the answer is an ordered top-N of the options.
+    max_selections: int | None = None
 
 
 class NextQuestion(GuidedDecisionWireModel):

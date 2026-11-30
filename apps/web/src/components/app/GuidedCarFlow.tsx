@@ -74,9 +74,10 @@ export function GuidedCarFlow({ initialQuery }: { initialQuery: string }) {
     label: valueLabel(question?.id ?? '', value),
   }));
   const optionValue = (label: string) => choices.find(choice => choice.label === label)?.value ?? label;
-  // "none" excludes every other option; constraint modes may all apply at once, priorities stay a top 3.
+  // "none" excludes every other option. A question with maxSelections asks for a ranked top N.
   const exclusiveLabels = choices.filter(choice => choice.value === 'none').map(choice => choice.label);
-  const maxPicks = question?.id === 'constraint_modes' ? Math.max(choices.length - exclusiveLabels.length, 1) : 3;
+  const maxSelections = question?.constraints?.maxSelections ?? null;
+  const maxPicks = maxSelections ?? Math.max(choices.length - exclusiveLabels.length, 1);
   const currentVersion = response?.profileVersion ?? null;
   const retryable = retry && retry.version === currentVersion ? retry : null;
   const ranking = response ? guidedRanking(response) : [];
@@ -142,7 +143,7 @@ export function GuidedCarFlow({ initialQuery }: { initialQuery: string }) {
               <DecisionMessage><p>{question?.label ?? (response ? 'Il tuo profilo è pronto.' : 'Raccontami cosa cerchi.')}</p><p className="text-muted-foreground">{question?.reason ?? (!response ? "Scrivi liberamente: userò le tue parole per pesare la scelta." : null)}</p></DecisionMessage>
               <div className="pl-[3.125rem]">
                 {question?.type === 'single_select' ? <QuickChoice key={`${response?.profileVersion}-${error}`} options={choices.map(choice => choice.label)} onSelect={label => void submit(optionValue(label))} /> :
-                question?.type === 'multi_select' ? <PrioritySelector key={`${response?.profileVersion}-${error}`} options={choices.map(choice => choice.label)} max={maxPicks} exclusive={exclusiveLabels} ranked={question.id !== 'constraint_modes'} onConfirm={values => void submit(values.map(optionValue).join(', '))} /> :
+                question?.type === 'multi_select' ? <PrioritySelector key={`${response?.profileVersion}-${error}`} options={choices.map(choice => choice.label)} max={maxPicks} exclusive={exclusiveLabels} ranked={maxSelections !== null} onConfirm={values => void submit(values.map(optionValue).join(', '))} /> :
                 question?.type === 'number' ? <form onSubmit={e => { e.preventDefault(); const data = new FormData(e.currentTarget); void submit(String(data.get('answer'))); }} className="flex flex-wrap gap-3">
                   <label className="sr-only" htmlFor="guided-number">{question.label}</label>
                   <input key={question.id} id="guided-number" name="answer" type="number" required min={question.constraints?.minimum ?? undefined} max={question.constraints?.maximum ?? undefined} step="1" placeholder={question.constraints?.unit ?? 'Valore'} className="h-12 min-w-0 rounded-full border border-border bg-card px-5" />

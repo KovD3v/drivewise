@@ -19,6 +19,7 @@ from app.schemas.guided_decisions import (
     QuestionConstraints,
 )
 from app.services.advisor.policy import PrimaryUse
+from app.services.advisor.scoring import PREFERENCE_WEIGHTS
 from app.services.guided_decisions.garage import parks_in_garage
 
 
@@ -196,7 +197,8 @@ QUESTION_DEFINITIONS = {
                 label="Quali aspetti vuoi privilegiare?",
                 reason="Le priorità dichiarate modificano in modo trasparente i pesi del ranking.",
                 constraints=QuestionConstraints(
-                    options=list(PRIORITY_OPTIONS)
+                    options=list(PRIORITY_OPTIONS),
+                    max_selections=len(PREFERENCE_WEIGHTS),
                 ),
             ),
             is_answered=_has("priorities"),

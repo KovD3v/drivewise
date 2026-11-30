@@ -1522,6 +1522,8 @@ export interface components {
         };
         /** QuestionConstraints */
         QuestionConstraints: {
+            /** Maxselections */
+            maxSelections: number | null;
             /** Maximum */
             maximum: number | null;
             /** Minimum */

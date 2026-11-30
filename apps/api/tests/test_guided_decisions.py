@@ -31,10 +31,10 @@ from app.schemas.guided_decisions import (
 from app.services.guided_decisions.engine import process_guided_decision_turn
 from app.services.guided_decisions.engine import _garage_compatibility
 from app.services.guided_decisions.interpreter import extract_profile_updates
-from app.services.guided_decisions.questions import next_question
+from app.services.guided_decisions.questions import QUESTION_DEFINITIONS, next_question
 from app.services.guided_decisions.garage import evaluate_garage_compatibility
 from app.schemas.advisor import AdvisorRecommendationRequest
-from app.services.advisor.scoring import score_recommendations
+from app.services.advisor.scoring import PREFERENCE_WEIGHTS, score_recommendations
 from test_advisor_scoring import candidate as scoring_candidate
 
 
@@ -199,6 +199,16 @@ def test_interpreter_unknown_phrase_does_not_change_profile():
 
     assert profile == DecisionProfile()
     assert updated == []
+
+
+def test_only_priorities_is_a_ranked_pick_capped_at_the_advisor_weights():
+    def wire(question_id: str) -> dict:
+        question = QUESTION_DEFINITIONS[question_id].question
+        return question.model_dump(by_alias=True)["constraints"]
+
+    assert wire("priorities")["maxSelections"] == len(PREFERENCE_WEIGHTS)
+    assert wire("usage")["maxSelections"] is None
+    assert wire("constraint_modes")["maxSelections"] is None
 
 
 def test_contextual_constraint_modes_answer_uses_question_options():

@@ -13,7 +13,7 @@ vi.mock('@/api/drivewise', async (importOriginal) => ({
 beforeEach(() => { vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); });
 afterEach(() => { cleanup(); vi.resetAllMocks(); vi.restoreAllMocks(); vi.unstubAllGlobals(); localStorage.clear(); });
 
-const budgetQuestion = { id: 'budget_eur', type: 'number' as const, label: 'Budget massimo?', reason: 'Serve per il confronto.', constraints: { minimum: 1000, maximum: null, unit: 'EUR', options: [] as string[] } };
+const budgetQuestion = { id: 'budget_eur', type: 'number' as const, label: 'Budget massimo?', reason: 'Serve per il confronto.', constraints: { minimum: 1000, maximum: null, unit: 'EUR', options: [] as string[], maxSelections: null as number | null } };
 const response = {
   ...(fixture as unknown as GuidedDecisionResponse),
   decisionId: 'decision-123', profileVersion: 1, profileCompletion: 0.42, decisionConfidence: 0.61,
@@ -70,6 +70,21 @@ test.each([
   if (type === 'multi_select') fireEvent.click(screen.getByRole('button', { name: 'Conferma selezione' }));
   await waitFor(() => expect(addGuidedDecisionTurn).toHaveBeenCalledWith('decision-123', 'none', 1));
   expect(await screen.findByText(label)).toBeInTheDocument();
+});
+
+test.each([
+  ['priorities', ['price', 'efficiency_range', 'space', 'running_cost'], 3, ['Prezzo', 'Autonomia', 'Spazio', 'Costi di gestione'], ['1°Prezzo', '2°Autonomia', '3°Spazio']],
+  ['usage', ['city', 'highway', 'family', 'work', 'new_driver'], null, ['Città', 'Autostrada', 'Famiglia', 'Lavoro', 'Neopatentato'], ['Città', 'Autostrada', 'Famiglia', 'Lavoro', 'Neopatentato']],
+] as const)('%s takes its pick cap and ranking from the question constraints', async (id, options, maxSelections, labels, picked) => {
+  const next = { ...response, nextQuestion: { ...budgetQuestion, id, type: 'multi_select' as const, constraints: { ...budgetQuestion.constraints, options: [...options], maxSelections } } };
+  vi.mocked(createGuidedDecision).mockResolvedValue(next);
+  render(<GuidedCarFlow initialQuery="Auto per la città" />);
+  fireEvent.click(screen.getByRole('button', { name: 'Non lo so ancora' }));
+  await screen.findByPlaceholderText('Descrivi liberamente cosa cerchi');
+  fireEvent.click(screen.getByRole('button', { name: 'Invia risposta' }));
+  await screen.findByRole('button', { name: 'Conferma selezione' });
+  for (const label of labels) fireEvent.click(screen.getByRole('button', { name: label }));
+  expect(screen.getAllByRole('button', { pressed: true }).map(b => b.textContent)).toEqual([...picked]);
 });
 
 test('a failed turn whose resync brings a newer question never resends the old answer', async () => {
