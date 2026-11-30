@@ -1278,7 +1278,7 @@ def test_list_price_terms_follow_the_metric_and_the_printed_amount():
             printed_amount_eur="16385.25", printed_basis="excl_vat", vat_rate_percent="22"
         ),
     )
-    assert proposal_observation(excl).list_price.derivation == "computed_from_excl_vat"
+    assert proposal_observation(excl).list_price.printed_basis == "excl_vat"
     with pytest.raises(ValidationError, match="required exactly for list_price_eur"):
         cited("Prezzo 19.990 €", "19.990", "€", "list_price_eur", "EUR", 19990)
     with pytest.raises(ValidationError, match="required exactly for list_price_eur"):

@@ -895,11 +895,6 @@ def _rdw_counts(rows: list[dict], field: str) -> dict[Decimal, int]:
     return counts
 
 
-def _same_make(family_make: str, rdw_rows: list[dict]) -> bool:
-    """Exact after normalisation: one approval version can be registered by two makes."""
-    return bool(make_rows(family_make, rdw_rows))
-
-
 def make_rows(family_make: str, rdw_rows: list[dict]) -> list[dict]:
     """The rows registered under the family's make, compared after normalisation.
 
@@ -1184,9 +1179,7 @@ class _Bundle:
     def result(self) -> dict | None:
         if not self.vehicles:
             return None
-        used = {s for o in self.observations for s in [o["snapshot_id"]]}
-        for record in [*self.vehicles, *self.variants]:
-            used.update(record["evidence_snapshot_ids"])
+        used = _used_snapshot_ids(self.observations, [*self.vehicles, *self.variants])
         source_keys = {self.snapshots[s]["source_key"] for s in used}
         bundle = {
             "schema_version": 2,
@@ -1199,6 +1192,14 @@ class _Bundle:
         }
         # Validating here means a bundle on disk has always passed the contract.
         return CatalogV2.model_validate(bundle).model_dump(mode="json")
+
+
+def _used_snapshot_ids(observations: list[dict], records: list[dict]) -> set:
+    """The snapshots behind the observations and the vehicle and variant identities."""
+    used = {o["snapshot_id"] for o in observations}
+    for record in records:
+        used.update(record["evidence_snapshot_ids"])
+    return used
 
 
 BUNDLE_PARTS = tuple(name for name in CatalogV2.model_fields if name != "schema_version")
@@ -1344,11 +1345,10 @@ def continue_bundle(
         merged["decisions"].append(decision)
         heads[scope] = decision
     report["kept_without_fresh_value"] = len(set(heads) - refreshed)
-    used = {o["snapshot_id"] for o in merged["observations"]}
-    for record in [*merged["vehicles"], *merged["variants"]]:
-        used.update(record["evidence_snapshot_ids"])
-    snapshots = {s["id"]: s for s in [*previous["snapshots"], *fresh["snapshots"]]}
-    merged["snapshots"] = [snapshots[snapshot_id] for snapshot_id in sorted(used)]
+    used = _used_snapshot_ids(
+        merged["observations"], [*merged["vehicles"], *merged["variants"]]
+    )
+    merged["snapshots"] = [all_snapshots[snapshot_id] for snapshot_id in sorted(used)]
     sources = {s["source_key"]: s for s in [*fresh["sources"], *previous["sources"]]}
     merged["sources"] = [sources[key] for key in sorted(sources)]
     return CatalogV2.model_validate(merged).model_dump(mode="json"), report
@@ -1560,8 +1560,8 @@ def registered_body(family_make: str, rows: list[dict]) -> tuple[str | None, dic
 
     Codes held by under 2% of the registrations are entry errors, as for values."""
     counts: dict[str, int] = {}
-    for row in rows:
-        if row.get("inrichting") and _same_make(family_make, [row]):
+    for row in make_rows(family_make, rows):
+        if row.get("inrichting"):
             counts[row["inrichting"]] = counts.get(row["inrichting"], 0) + int(row["n"])
     total = sum(counts.values())
     kept = sorted(code for code, n in counts.items() if n >= total * RARE_SHARE)

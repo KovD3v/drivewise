@@ -545,7 +545,7 @@ def test_list_price_carries_its_terms_and_vat_inclusive_value():
     printed = CatalogV2.model_validate(
         _list_price_bundle(LIST_PRICE_TERMS, "100.00")
     ).observations[-1]
-    assert printed.list_price.computed_from_excl_vat is False
+    assert printed.list_price.printed_basis == "incl_vat"
     computed_terms = {
         **LIST_PRICE_TERMS,
         "printed_amount_eur": "10000.01",
@@ -557,7 +557,7 @@ def test_list_price_carries_its_terms_and_vat_inclusive_value():
     computed = CatalogV2.model_validate(
         _list_price_bundle(computed_terms, "12200.01")
     ).observations[-1]
-    assert computed.list_price.computed_from_excl_vat is True
+    assert computed.list_price.printed_basis == "excl_vat"
     assert computed.list_price.substitute_note
     for terms, value, message in [
         (computed_terms, "10000.01", "VAT-inclusive amount"),
@@ -584,8 +584,7 @@ def test_turnkey_list_price_keeps_the_printed_row_and_stores_the_list_price():
         _list_price_bundle(TURNKEY_TERMS, "18780.00")
     ).observations[-1]
     terms = observation.list_price
-    assert terms.derivation == "computed_from_turnkey"
-    assert terms.computed_from_excl_vat is False
+    assert terms.printed_basis == "turnkey"
     assert terms.printed_amount_eur == Decimal("20000.00")
     assert terms.on_road_charge_incl_vat() == Decimal("1220.00")
     dumped = observation.model_dump(mode="json")["list_price"]

@@ -18,7 +18,6 @@ from pydantic import (
 )
 
 from app.catalog.contract import (
-    LIST_PRICE_DERIVATIONS,
     METRIC_UNITS,
     Applicability,
     CatalogValidationError,
@@ -26,7 +25,6 @@ from app.catalog.contract import (
     ExternalReference,
     FactStatus,
     Key,
-    ListPriceDerivation,
     Market,
     MeasurementContext,
     Metric,
@@ -158,14 +156,6 @@ class ListPriceTerms(ContractModel):
             if data.get(key) is None:
                 data.pop(key, None)
         return data
-
-    @property
-    def derivation(self) -> ListPriceDerivation:
-        return LIST_PRICE_DERIVATIONS[self.printed_basis]
-
-    @property
-    def computed_from_excl_vat(self) -> bool:
-        return self.printed_basis == "excl_vat"
 
     def on_road_charge_incl_vat(self) -> Decimal | None:
         if self.on_road_charge_eur is None:

@@ -53,9 +53,9 @@ def _opener() -> urllib.request.OpenerDirector:
     return urllib.request.build_opener(ApprovedRedirects())
 
 
-def read_capped(response, limit: int | None = None) -> bytes:
-    """The whole body, refused as soon as it passes the limit."""
-    limit = MAX_RESPONSE_BYTES if limit is None else limit
+def read_capped(response) -> bytes:
+    """The whole body, refused as soon as it passes MAX_RESPONSE_BYTES."""
+    limit = MAX_RESPONSE_BYTES
     declared = response.headers.get("Content-Length") if response.headers else None
     if declared and declared.isdigit() and int(declared) > limit:
         raise UnsafeResponse(
