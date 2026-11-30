@@ -3,13 +3,13 @@
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from app.services.advisor.decision import ModuleAssessment, get_field
+from app.services.advisor.decision import ModuleAssessment
 from app.services.advisor.issues import issue_applicability
 
 RECALLS_VERSION = "recalls-v1"
 
 
-def recall_penalty(candidate: dict[str, Any], recalls: Sequence[Any]) -> ModuleAssessment:
+def recall_penalty(candidate: dict[str, Any], recalls: Sequence[Mapping[str, Any]]) -> ModuleAssessment:
     if not recalls:
         return ModuleAssessment(status="insufficient_data", version=RECALLS_VERSION, missing_data=("recalls",))
     penalty = 0.0
@@ -17,7 +17,7 @@ def recall_penalty(candidate: dict[str, Any], recalls: Sequence[Any]) -> ModuleA
     unknown_status = False
     evidence = []
     for recall in recalls:
-        applicability = str(get_field(recall, "applicability") or "").lower()
+        applicability = str(recall.get("applicability") or "").lower()
         if applicability == "unknown":
             unknown = True
             continue
@@ -25,10 +25,10 @@ def recall_penalty(candidate: dict[str, Any], recalls: Sequence[Any]) -> ModuleA
         if state == "unknown":
             unknown = True
         elif state == "match":
-            status = str(get_field(recall, "status") or "").strip().lower()
-            item = dict(recall) if isinstance(recall, Mapping) else {"recall": recall}
+            status = str(recall.get("status") or "").strip().lower()
+            item = dict(recall)
             if status in {"open", "action_required", "action-required"}:
-                penalty += float(get_field(recall, "penalty") or 6.0)
+                penalty += float(recall.get("penalty") or 6.0)
                 evidence.append(item)
             elif status in {"resolved", "closed", "remediated"}:
                 evidence.append(item)

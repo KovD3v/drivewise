@@ -68,6 +68,11 @@ def test_priority_order_does_not_change_structural_fit():
     assert first.preference_fit != second.preference_fit
 
 
+def test_available_usage_fit_carries_the_usage_fit_version():
+    item = score_one(complete_candidate(), priorities=["comfort"])
+    assert item.module_versions["usage_fit"] == scoring_module.USAGE_FIT_VERSION
+
+
 def test_missing_preference_returns_provisional_legacy_score():
     missing = complete_candidate()
     missing["decision_context"].pop("reliability_assessment")

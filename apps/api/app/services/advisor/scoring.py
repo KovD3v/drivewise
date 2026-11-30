@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from collections.abc import Mapping
 from typing import Any
@@ -445,11 +445,6 @@ def _score_candidate(
     final_score = decision_score if decision_score is not None else round(structural, 1)
     profile_completeness = _profile_completeness(request)
     evidence_completeness = _evidence_completeness(assessments)
-    confidence = decision_confidence(
-        profile_completeness=profile_completeness,
-        evidence_completeness=evidence_completeness,
-        ranking_stability=0,
-    )
 
     budget_overrun = max(0.0, price - request.budget_max_eur)
     budget_overrun_percent = budget_overrun / request.budget_max_eur * 100
@@ -565,7 +560,6 @@ def _score_candidate(
         score=final_score,
         decision_status=decision_status,
         decision_score=decision_score,
-        decision_confidence=confidence.value,
         structural_fit=round(structural, 1),
         preference_fit=None if preference is None else round(preference, 1),
         pillar_scores={key: round(value, 1) for key, value in pillar_scores.items()},
@@ -618,7 +612,11 @@ def _assess_candidate(
         if assessment and assessment.value is not None:
             usage_values.append(assessment.value)
     usage_assessment = (
-        _available(sum(usage_values) / len(usage_values))
+        ModuleAssessment(
+            status="available",
+            version=USAGE_FIT_VERSION,
+            value=clamp_score(sum(usage_values) / len(usage_values)),
+        )
         if usage_values
         else ModuleAssessment(
             status="insufficient_data",
@@ -756,27 +754,12 @@ def _tco_assessment(
         return assessment
     if assessment.missing_data:
         # A partial total omits costs, so scoring it would favour incomplete data.
-        return ModuleAssessment(
-            status="insufficient_data",
-            version=assessment.version,
-            details=assessment.details,
-            assumptions=assessment.assumptions,
-            evidence=assessment.evidence,
-            missing_data=assessment.missing_data,
-        )
+        return replace(assessment, status="insufficient_data", value=None)
     annual = float(assessment.value)
     target = max(3500.0, 0.22 * budget_max_eur)
     ratio = annual / target
     value = 100.0 if ratio <= 0.85 else 95.0 if ratio <= 1 else max(0.0, 95 - (ratio - 1) * 42)
-    return ModuleAssessment(
-        status=assessment.status,
-        version=assessment.version,
-        value=value,
-        details={**assessment.details, "fit_score": value},
-        assumptions=assessment.assumptions,
-        evidence=assessment.evidence,
-        missing_data=assessment.missing_data,
-    )
+    return replace(assessment, value=value, details={**assessment.details, "fit_score": value})
 
 
 def _available(value: float) -> ModuleAssessment:
@@ -1147,15 +1130,9 @@ def _with_ranking_confidence(
         stability = clamp_score(scores[0] - scores[1])
     result: list[AdvisorRecommendationItem] = []
     for item in items:
-        profile = numeric_value(item.evidence.get("profile_completeness"))
-        evidence = numeric_value(item.evidence.get("evidence_completeness"))
-        if profile is None:
-            profile = 0.0
-        if evidence is None:
-            evidence = 0.0
         confidence = decision_confidence(
-            profile_completeness=profile,
-            evidence_completeness=evidence,
+            profile_completeness=item.evidence["profile_completeness"],
+            evidence_completeness=item.evidence["evidence_completeness"],
             ranking_stability=stability,
         )
         evidence_data = dict(item.evidence)

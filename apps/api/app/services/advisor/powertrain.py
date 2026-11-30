@@ -9,7 +9,6 @@ from app.schemas.advisor import AdvisorRecommendationRequest
 from app.services.advisor.decision import (
     ModuleAssessment,
     clamp_score,
-    get_field,
     positive_number,
 )
 from app.services.advisor.energy_prices import (
@@ -30,13 +29,13 @@ _LIQUID_TYPES = frozenset(LIQUID_ENERGY_PRICES_EUR_PER_LITER)
 
 
 def powertrain_fit(
-    request: AdvisorRecommendationRequest | Mapping[str, Any],
+    request: AdvisorRecommendationRequest,
     candidate: dict[str, Any],
 ) -> ModuleAssessment:
     spec = candidate.get("spec") or {}
     fuel_type = spec.get("fuel_type")
-    annual_km = get_field(request, "annual_km")
-    usage = get_field(request, "usage") or [get_field(request, "primary_use")]
+    annual_km = request.annual_km
+    usage = request.usage or [request.primary_use]
     usage = {str(value) for value in usage if value}
     missing: list[str] = []
 
@@ -151,10 +150,10 @@ def _base_score(fuel_type: str, usage: set[str], annual_km: float) -> float:
 
 
 def _charging_context(
-    request: AdvisorRecommendationRequest | Mapping[str, Any],
+    request: AdvisorRecommendationRequest,
     candidate: Mapping[str, Any],
 ) -> bool | None:
-    request_context = get_field(request, "charging_context")
+    request_context = request.charging_context
     if request_context is not None:
         return bool(request_context)
     context = (candidate.get("decision_context") or {}).get("charging_context")
