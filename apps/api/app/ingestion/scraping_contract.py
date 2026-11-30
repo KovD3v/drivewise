@@ -7,23 +7,21 @@ import re
 from urllib.parse import urlsplit, urlunsplit
 from uuid import UUID
 
-from pydantic import Field, model_serializer, model_validator
+from pydantic import Field, model_validator
 
 from app.catalog.contract import (
     METRIC_UNITS,
     SUPPORTED_MARKET,
     ContractModel,
-    FactStatus,
     Key,
     Market,
-    MeasurementContext,
     Metric,
     SourceRecord,
     Text,
 )
 from app.ingestion.catalog_v2 import (
-    ListPriceTerms,
-    Number,
+    DecisionProposal,
+    ObservationClaim,
     VariantIdentity,
     VehicleIdentity,
 )
@@ -122,43 +120,38 @@ class ReadEvidence(ContractModel):
     start_line: int = Field(default=1, ge=1)
 
 
-class ObservationProposal(ContractModel):
-    snapshot_id: UUID
-    variant_key: Key | None
-    candidate_variant_keys: list[Key] = Field(default_factory=list)
-    metric: Metric
-    raw_value: Text
-    raw_unit: Text | None
-    value_min: Number
-    value_max: Number
-    unit: Text
-    context: MeasurementContext
-    evidence_excerpt: str = Field(min_length=1, max_length=4000)
-    evidence_locator: Text
-    list_price: ListPriceTerms | None = None
+# A decimal or Italian dot-grouped number; citations and conversions read the same.
+DOTTED_NUMBER = r"\d{1,3}(?:\.\d{3})+(?:,\d+)?"
+NUMBER = rf"(?:{DOTTED_NUMBER}|\d+(?:[.,]\d+)?)"
+# (raw unit casefolded, canonical unit): factor. km/l to l/100km is 100/x.
+CONVERSIONS = {
+    ("cv", "kW"): 0.73549875,
+    ("ps", "kW"): 0.73549875,
+    ("cc", "cm3"): 1,
+    ("l", "cm3"): 1000,
+    ("wh", "kWh"): 0.001,
+    ("wh/km", "kWh/100km"): 0.1,
+    ("m", "mm"): 1000,
+    ("cm", "mm"): 10,
+    ("dm3", "l"): 1,
+    ("litri", "l"): 1,
+}
 
-    @model_serializer(mode="wrap")
-    def _omit_absent_list_price(self, handler):
-        # Observation IDs hash this dump: without terms it stays as before.
-        data = handler(self)
-        if data.get("list_price") is None:
-            data.pop("list_price", None)
-        return data
 
+class ObservationProposal(ObservationClaim):
     @model_validator(mode="after")
     def checked_conversion(self):
         raw_unit = (
             (self.raw_unit or "count").replace(" ", "").replace("³", "3").casefold()
         )
-        number = r"(?:\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)"
-        match = re.fullmatch(rf"({number})(?:\s*[-–]\s*({number}))?", self.raw_value)
+        match = re.fullmatch(rf"({NUMBER})(?:\s*[-–]\s*({NUMBER}))?", self.raw_value)
         if not match:
             raise ValueError("raw_value must be a numeric scalar or ascending range")
 
         def parse_decimal(value: str) -> Decimal:
             if re.fullmatch(r"\d{1,3},\d{3}", value):
                 raise ValueError("ambiguous comma-grouped number; retain a gap")
-            if re.fullmatch(r"\d{1,3}(?:\.\d{3})+(?:,\d+)?", value):
+            if re.fullmatch(DOTTED_NUMBER, value):
                 if (
                     value.count(".") == 1
                     and "," not in value
@@ -175,34 +168,13 @@ class ObservationProposal(ContractModel):
         if lower > upper:
             raise ValueError("raw range is inverted; investigate the source")
         target = METRIC_UNITS[self.metric]
-        if self.unit != target:
-            raise ValueError("normalized unit does not match the metric")
-        if (self.metric == "list_price_eur") != (self.list_price is not None):
-            raise ValueError("list price terms are required exactly for list_price_eur")
         if self.list_price is not None:
             # The raw value is the printed amount; the value is VAT-inclusive.
             if raw_unit not in {"eur", "€"}:
                 raise ValueError("a list price must be printed in EUR")
             if match[2] or lower_raw != self.list_price.printed_amount_eur:
                 raise ValueError("raw value must be the printed list price amount")
-            expected = self.list_price.incl_vat_amount()
-            if self.value_min != expected or self.value_max != expected:
-                raise ValueError(
-                    "list price must equal its VAT-inclusive amount, rounded to cents"
-                )
             return self
-        conversions = {
-            ("cv", "kW"): 0.73549875,
-            ("ps", "kW"): 0.73549875,
-            ("cc", "cm3"): 1,
-            ("l", "cm3"): 1000,
-            ("wh", "kWh"): 0.001,
-            ("wh/km", "kWh/100km"): 0.1,
-            ("m", "mm"): 1000,
-            ("cm", "mm"): 10,
-            ("dm3", "l"): 1,
-            ("litri", "l"): 1,
-        }
         if raw_unit == "km/l" and target == "l/100km":
             if lower == 0:
                 raise ValueError("cannot convert zero km/l")
@@ -211,7 +183,7 @@ class ObservationProposal(ContractModel):
             factor = (
                 1
                 if raw_unit == target.casefold()
-                else conversions.get((raw_unit, target))
+                else CONVERSIONS.get((raw_unit, target))
             )
             if factor is None:
                 raise ValueError("unsupported unit conversion; retain a gap")
@@ -228,16 +200,6 @@ class Extraction(ContractModel):
     variants: list[VariantIdentity] = Field(min_length=1, max_length=100)
     observations: list[ObservationProposal] = Field(max_length=1000)
     gaps: list[Text] = Field(default_factory=list, max_length=100)
-
-
-class DecisionProposal(ContractModel):
-    variant_key: Key
-    metric: Metric
-    context: MeasurementContext
-    status: FactStatus
-    selected_observation_id: UUID | None = None
-    evidence_ids: list[UUID] = Field(default_factory=list)
-    reason: Text
 
 
 class ObservationBatch(ContractModel):

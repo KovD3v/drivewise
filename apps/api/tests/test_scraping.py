@@ -5,6 +5,7 @@ from decimal import Decimal
 import importlib.util
 import json
 import os
+import re
 from io import BytesIO
 from pathlib import Path
 from urllib.error import HTTPError
@@ -18,6 +19,7 @@ from app.ingestion.catalog_v2 import CatalogV2
 from app.ingestion.catalog_v2_writer import verify_artifacts
 from app.ingestion.scraping import Collector, RunPaused, digest, proposal_observation
 from app.ingestion.scraping_contract import (
+    CONVERSIONS,
     Browse,
     Extraction,
     Investigation,
@@ -1022,12 +1024,30 @@ def test_normalization_is_checked_not_trusted_to_llm(
         value_min=float(low),
         value_max=float(high),
     )
+    data["context"].update(procedure="WLTP", cycle="combined")
     proposal = ObservationProposal.model_validate(data)
     assert proposal.value_min == Decimal(str(low))
     assert proposal.value_max == Decimal(str(high))
-    data["value_min"] += 10
+    data["value_min"] = data["value_max"] = high + 10
     with pytest.raises(ValidationError, match="deterministic conversion"):
         ObservationProposal.model_validate(data)
+
+
+def test_prompt_lists_only_conversions_the_validator_applies():
+    prompt = " ".join(scraping.SYSTEM.split())
+    clause = prompt.split("conversions include ", 1)[1].split(". ", 1)[0]
+    pairs = re.findall(r"([\w/]+) to ([\w/]+)(?: \(([^)]+)\))?", clause)
+    assert len(pairs) == 7
+    for sources, target, factor in pairs:
+        target = {"litres": "l"}.get(target, target)
+        if (sources.casefold(), target) == ("km/l", "l/100km"):
+            assert factor == "100/x"
+            continue
+        known = (sources.casefold(), target) in CONVERSIONS
+        for source in [sources] if known else sources.split("/"):
+            assert (source.casefold(), target) in CONVERSIONS
+            if factor:
+                assert float(factor) == CONVERSIONS[source.casefold(), target]
 
 
 @pytest.mark.parametrize(
@@ -1166,6 +1186,8 @@ def cited(excerpt, raw, raw_unit, metric, unit, low, high=None, **extra):
     )
     if metric in {"electric_range_km", "liquid_consumption_l_100km"}:
         data["context"].update(procedure="WLTP", cycle="combined")
+    if metric == "mass_kg":
+        data["context"]["method"] = "Synthetic test mass definition"
     return ObservationProposal.model_validate(data)
 
 

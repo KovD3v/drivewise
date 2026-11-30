@@ -28,6 +28,7 @@ from app.ingestion.scraping_contract import (
     Navigate,
     NoEvidence,
     ObservationBatch,
+    NUMBER,
     ObservationProposal,
     ReadEvidence,
     ScrapingConfig,
@@ -135,10 +136,9 @@ def write_json(path: Path, value) -> None:
         raise
 
 
-_NUMBER = r"(?:\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)"
 # A whole value or range: never part of a longer number or of a range.
 _VALUE_TOKEN = re.compile(
-    rf"(?<!\d)(?<!\d[.,]){_NUMBER}(?:\s*[-–]\s*{_NUMBER})?(?!\d|[.,]\d)"
+    rf"(?<!\d)(?<!\d[.,]){NUMBER}(?:\s*[-–]\s*{NUMBER})?(?!\d|[.,]\d)"
 )
 # A colon or one markdown table cell border may separate a label from its value.
 _GAP = r"\s*[:|]?\s*"

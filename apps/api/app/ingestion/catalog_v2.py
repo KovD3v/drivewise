@@ -215,10 +215,9 @@ class ListPriceTerms(ContractModel):
         return self
 
 
-class SpecObservation(ContractModel):
-    model_config = ConfigDict(json_schema_extra={"x-metric-units": METRIC_UNITS})
+class ObservationClaim(ContractModel):
+    """A measurement as cited; a SpecObservation once it has an ID and extractor."""
 
-    id: UUID
     snapshot_id: UUID
     variant_key: Key | None
     candidate_variant_keys: list[Key] = Field(default_factory=list)
@@ -231,13 +230,13 @@ class SpecObservation(ContractModel):
     context: MeasurementContext
     evidence_excerpt: Annotated[str, Field(min_length=1, max_length=4000)]
     evidence_locator: Text
-    extractor_version: Key
     list_price: ListPriceTerms | None = None
 
     @model_serializer(mode="wrap")
     def _omit_absent_list_price(self, handler):
         # Added after the first published bundles: an observation without terms
         # serializes as before, so re-staging such a bundle keeps its dataset hash.
+        # Scraped observation IDs hash this dump too.
         data = handler(self)
         if data.get("list_price") is None:
             data.pop("list_price", None)
@@ -287,20 +286,22 @@ class SpecObservation(ContractModel):
         return self
 
 
-class FactDecision(ContractModel):
+class SpecObservation(ObservationClaim):
+    model_config = ConfigDict(json_schema_extra={"x-metric-units": METRIC_UNITS})
+
     id: UUID
+    extractor_version: Key
+
+
+# Named for the scraping agent's tool schema: a FactDecision without ID and actor.
+class DecisionProposal(ContractModel):
     variant_key: Key
     metric: Metric
     context: MeasurementContext
     status: FactStatus
     selected_observation_id: UUID | None = None
     evidence_ids: list[UUID] = Field(default_factory=list)
-    supersedes_id: UUID | None = None
     reason: Text
-    actor_kind: Literal["human", "rule", "agent"]
-    actor_id: Key
-    policy_version: Key
-    decided_at: AwareDatetime
 
     @model_validator(mode="after")
     def valid_selection(self) -> Self:
@@ -315,6 +316,19 @@ class FactDecision(ContractModel):
             raise ValueError("selected observation must be included in evidence_ids")
         if self.status == "conflicted" and len(self.evidence_ids) < 2:
             raise ValueError("conflicted decisions require competing observations")
+        return self
+
+
+class FactDecision(DecisionProposal):
+    id: UUID
+    supersedes_id: UUID | None = None
+    actor_kind: Literal["human", "rule", "agent"]
+    actor_id: Key
+    policy_version: Key
+    decided_at: AwareDatetime
+
+    @model_validator(mode="after")
+    def no_self_supersession(self) -> Self:
         if self.supersedes_id == self.id:
             raise ValueError("a decision cannot supersede itself")
         return self
