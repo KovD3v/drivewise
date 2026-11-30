@@ -1,9 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
-import { saveInitialQuery, takeInitialQuery } from '@/lib/initial-query'
 import { renderRoute, serveApi } from '@/test/renderWithRouter'
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); sessionStorage.clear() })
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 const location = (router: ReturnType<typeof renderRoute>) => ({ path: router.state.location.pathname, search: router.state.location.search })
 
@@ -23,10 +22,8 @@ test('choosing a car starts the guided decision', async () => {
   expect(fetch).not.toHaveBeenCalled()
 })
 
-test('a ?q= search still consumes the stored landing query, so it cannot hijack a later visit', async () => {
+test('the landing search in ?q= picks the vehicle type it names', async () => {
   serveApi({ '/vehicles': { body: [] } })
-  saveInitialQuery('Vorrei una moto per iniziare')
   const router = renderRoute('/app/start?q=cerco%20uno%20scooter')
   await waitFor(() => expect(location(router)).toEqual({ path: '/app/catalog', search: { type: 'scooter' } }))
-  expect(takeInitialQuery()).toBeNull()
 })

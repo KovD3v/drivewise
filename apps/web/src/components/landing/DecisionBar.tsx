@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { track } from "@/lib/analytics";
-import { saveInitialQuery } from "@/lib/initial-query";
 import { DecisionBarShell } from "@/components/decision-bar/DecisionBarShell";
 import { HOME_SECTION } from "@/components/site/home-sections";
 
@@ -25,7 +24,6 @@ export function DecisionBar() {
     if (handoff) return;
     const text = value.trim();
     if (text) {
-      saveInitialQuery(text);
       track("landing_decision_bar_submit", { length: text.length });
     } else {
       track("landing_start_cta_click", { source: "decision_bar_empty" });

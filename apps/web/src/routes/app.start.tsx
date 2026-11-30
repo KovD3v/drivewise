@@ -10,7 +10,6 @@ import { StepStage } from "@/components/app/StepStage";
 import { UserMessage } from "@/components/app/UserMessage";
 import { VehicleTypeChoice } from "@/components/app/VehicleTypeChoice";
 import { track } from "@/lib/analytics";
-import { takeInitialQuery } from "@/lib/initial-query";
 import { clearState } from "@/lib/decision-state";
 import { EASE } from "@/lib/motion";
 import { vehicleTypeFromText } from "@/lib/wizard-input";
@@ -43,9 +42,7 @@ function AppStart() {
 
   useEffect(() => {
     track("app_start_view");
-    // Always consume the landing search, even when ?q= wins, so it never hijacks a later visit.
-    const stored = takeInitialQuery();
-    const text = query?.trim() || stored || "";
+    const text = query?.trim() ?? "";
     setInitialQuery(text);
     clearState();
     const inferred = vehicleTypeFromText(text);
