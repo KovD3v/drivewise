@@ -8,7 +8,10 @@ from app.api.dependencies import get_advisor_repository, get_vehicles_repository
 from app.main import app
 from app.repositories.catalog_read import spec_from_row
 from app.schemas.advisor import ModelAnalysisRequest
+from app.services.advisor import messages_it
+from app.services.advisor.energy_prices import energy_rate
 from app.services.advisor.model_analysis import build_model_analysis
+from app.services.advisor.policy import DEFAULT_ANNUAL_KM
 
 
 FIAT_ID = UUID("00000000-0000-4000-8000-000000000001")
@@ -508,13 +511,39 @@ def test_model_analysis_says_where_its_reference_price_comes_from(
     assert len(reference) == 1 and says in reference[0]
 
 
-def test_model_analysis_quotes_the_shared_energy_prices_in_italian():
+@pytest.mark.parametrize("fuel_type", ["diesel", "petrol_lpg"])
+def test_model_analysis_prices_each_fuel_at_its_own_rate(fuel_type):
+    spec_id = UUID("20000000-0000-4000-8000-0000000000c3")
+    vehicle_id = UUID("00000000-0000-4000-8000-0000000000c3")
+    candidate = {
+        "vehicle": {
+            "id": vehicle_id, "make": "Zephra", "model": "Tavo", "model_year": 2026,
+            "body_style": "hatchback", "fuel_type": fuel_type, "market": "IT",
+        },
+        "specs": [
+            {
+                "id": spec_id, "variant_key": "zephra-tavo", "is_default": True,
+                "trim": "Synthetic", "body_style": "hatchback", "fuel_type": fuel_type,
+                "consumption_l_100km": 6.0,
+            }
+        ],
+        "listings": [],
+    }
+    result = build_model_analysis(
+        ModelAnalysisRequest(
+            vehicle_id=vehicle_id, usage_profile=["mixed"], analysis_scope=["tco"]
+        ),
+        [candidate], as_of=datetime.now(timezone.utc),
+    )
+    annual_km = DEFAULT_ANNUAL_KM["mixed"]
+    expected = round(annual_km * 6.0 / 100 * energy_rate(fuel_type).price / 12, 2)
+    assert result.estimated_costs.estimated_monthly_energy_eur == expected
+
+
+def test_model_analysis_quotes_the_ranking_energy_prices():
     result = build_model_analysis(
         ModelAnalysisRequest(vehicle_id=UUID("00000000-0000-4000-8000-0000000000c2")),
         [],
         as_of=datetime.now(timezone.utc),
     )
-    assert (
-        "Il carburante è stimato a 1,92 €/L e l’elettricità a 0,30 €/kWh "
-        "(it-energy-2026-07-16-v1)."
-    ) in result.assumptions
+    assert set(messages_it.energy_assumptions()) <= set(result.assumptions)

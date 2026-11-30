@@ -77,7 +77,3 @@ def energy_rate(fuel_type: str | None) -> EnergyRate | None:
         MIMIT_SOURCE_URL,
     )
 
-
-# Flat liquid-fuel rate for call sites that do not distinguish between
-# petrol/diesel/LPG (e.g. Model Analysis's single-rate cost estimate).
-DEFAULT_FUEL_PRICE_EUR_PER_LITER = LIQUID_ENERGY_PRICES_EUR_PER_LITER["petrol"]

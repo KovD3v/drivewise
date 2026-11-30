@@ -16,10 +16,7 @@ from app.schemas.vehicles import (
     VehicleSummary,
 )
 from app.services.advisor import messages_it
-from app.services.advisor.energy_prices import (
-    DEFAULT_FUEL_PRICE_EUR_PER_LITER,
-    ELECTRICITY_PRICE_EUR_PER_KWH,
-)
+from app.services.advisor.energy_prices import energy_rate
 from app.services.advisor.maintenance import estimate_annual_maintenance
 from app.services.advisor.policy import DEFAULT_ANNUAL_KM, HYBRID_FUEL_TYPES
 
@@ -374,15 +371,13 @@ def _monthly_energy_cost(
     annual_km: int,
 ) -> float | None:
     fuel_type = spec.fuel_type if spec and spec.fuel_type else vehicle.fuel_type
-    if fuel_type == "electric":
-        if spec is None or spec.energy_consumption_kwh_100km is None:
-            return None
-        kwh = annual_km * spec.energy_consumption_kwh_100km / 100
-        return round((kwh * ELECTRICITY_PRICE_EUR_PER_KWH) / 12, 2)
-    if spec and spec.consumption_l_100km is not None:
-        liters = annual_km * spec.consumption_l_100km / 100
-        return round((liters * DEFAULT_FUEL_PRICE_EUR_PER_LITER) / 12, 2)
-    return None
+    rate = energy_rate(fuel_type)
+    if spec is None or rate is None:
+        return None
+    consumption = getattr(spec, rate.consumption_key)
+    if consumption is None:
+        return None
+    return round(annual_km * consumption / 100 * rate.price / 12, 2)
 
 
 def _depreciation_3y(price: float | Decimal | None) -> float | None:

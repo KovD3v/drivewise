@@ -10,7 +10,6 @@ the text cannot drift from the numbers the scorer uses.
 from __future__ import annotations
 
 from app.services.advisor.energy_prices import (
-    DEFAULT_FUEL_PRICE_EUR_PER_LITER,
     ELECTRICITY_PRICE_EUR_PER_KWH,
     ENERGY_ASSUMPTION_VERSION,
     ENERGY_PRICES_OBSERVED_AT,
@@ -117,15 +116,10 @@ def energy_assumptions() -> list[str]:
 
 
 def model_analysis_assumptions() -> list[str]:
-    fuel = f"{DEFAULT_FUEL_PRICE_EUR_PER_LITER:.2f}".replace(".", ",")
-    electricity = f"{ELECTRICITY_PRICE_EUR_PER_KWH:.2f}".replace(".", ",")
     return [
         "L’analisi V1 non usa fonti di mercato in tempo reale.",
         "I chilometri annui sono stimati in modo deterministico dal profilo di utilizzo.",
-        (
-            f"Il carburante è stimato a {fuel} €/L e l’elettricità a "
-            f"{electricity} €/kWh ({ENERGY_ASSUMPTION_VERSION})."
-        ),
+        *energy_assumptions(),
         "La manutenzione è una stima basata su carrozzeria, alimentazione, età e chilometraggio.",
         "La svalutazione a tre anni è stimata al 28% del prezzo disponibile.",
     ]
