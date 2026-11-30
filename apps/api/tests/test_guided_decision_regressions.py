@@ -1,14 +1,22 @@
 from datetime import datetime, timezone
+from typing import get_args
 
 import pytest
 
+from app.catalog.contract import BodyStyle
+from app.schemas.advisor import AdvisorPriority
 from app.schemas.guided_decisions import DecisionProfile
 from app.services.guided_decisions.engine import (
     _advisor_request_from_profile,
     process_guided_decision_turn,
 )
 from app.services.guided_decisions.interpreter import extract_profile_updates
-from app.services.guided_decisions.questions import QUESTION_DEFINITIONS, next_question
+from app.services.guided_decisions.questions import (
+    BODY_STYLE_OPTIONS,
+    PRIORITY_OPTIONS,
+    QUESTION_DEFINITIONS,
+    next_question,
+)
 from test_guided_decisions import (
     DECISION_ID,
     EmptyAdvisorRepository,
@@ -42,14 +50,14 @@ AS_OF = datetime(2026, 9, 7, tzinfo=timezone.utc)
         ("usage", "famiglia", ["family"]),
         ("usage", "famiglia e autostrada", ["family", "highway"]),
         *[
-            (q.key, "2500", 2500)
-            for q in QUESTION_DEFINITIONS
-            if q.key.startswith("garage.")
+            (key, "2500", 2500)
+            for key in QUESTION_DEFINITIONS
+            if key.startswith("garage.")
         ],
         *[
-            (q.key, option, [option] if q.question.type == "multi_select" else option)
-            for q in QUESTION_DEFINITIONS
-            if q.key != "constraint_modes" and q.question.constraints
+            (key, option, [option] if q.question.type == "multi_select" else option)
+            for key, q in QUESTION_DEFINITIONS.items()
+            if key != "constraint_modes" and q.question.constraints
             for option in q.question.constraints.options
         ],
     ],
@@ -313,10 +321,25 @@ def test_garage_dimensions_only_apply_while_parking_in_a_garage():
 
 
 def test_family_primary_use_makes_children_question_applicable():
-    definition = next(item for item in QUESTION_DEFINITIONS if item.key == "children_count")
+    definition = QUESTION_DEFINITIONS["children_count"]
     profile = DecisionProfile(primary_use=_fact("family"))
     assert definition.is_applicable(profile)
     assert not definition.is_applicable(DecisionProfile(primary_use=_fact("city")))
+
+
+def test_hand_ordered_options_are_schema_values():
+    assert sorted(BODY_STYLE_OPTIONS) == sorted(get_args(BodyStyle))
+    assert set(PRIORITY_OPTIONS) <= set(get_args(AdvisorPriority))
+
+
+def test_contextual_number_answer_above_the_question_maximum_is_ignored():
+    for key in ("budget_eur", "annual_km"):
+        maximum = QUESTION_DEFINITIONS[key].question.constraints.maximum
+        _, fields = extract_profile_updates(
+            str(int(maximum) + 1), DecisionProfile(),
+            expected_question_id=key, captured_at=AS_OF,
+        )
+        assert key not in fields
 
 
 @pytest.mark.parametrize(
@@ -324,6 +347,7 @@ def test_family_primary_use_makes_children_question_applicable():
     [
         ("guido soprattutto in extraurbano", ["highway"]),
         ("uso urbano e autostrada", ["city", "highway"]),
+        ("tragitti brevi e trasporto merci", ["city", "work"]),
     ],
 )
 def test_usage_matches_whole_terms(message, expected):

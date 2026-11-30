@@ -341,9 +341,7 @@ def test_plug_in_terms_win_over_generic_hybrid(message):
 
 
 def test_plug_in_is_a_fuel_option():
-    definition = next(
-        item for item in QUESTION_DEFINITIONS if item.key == "preferred_fuel_type"
-    )
+    definition = QUESTION_DEFINITIONS["preferred_fuel_type"]
     assert "plug_in_hybrid_petrol" in definition.question.constraints.options
     profile, _ = _extract("plug_in_hybrid_petrol", "preferred_fuel_type")
     assert profile.preferred_fuel_type.value == "plug_in_hybrid_petrol"

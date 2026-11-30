@@ -69,15 +69,29 @@ CONTEXTUAL_NUMBER_UNITS = {
     "annual_km": {None, "km", "chilometri"},
 }
 
-# Free-text counts and numeric answers outside these bounds are ignored instead
-# of reaching Advisor request validation ("0 passeggeri" or 50M EUR budget).
+# Free-text counts outside these bounds are ignored ("0 passeggeri", "50 figli").
 MIN_PASSENGERS = 1
 MAX_PASSENGERS = 9
 MAX_CHILDREN = 10
-MAX_BUDGET_EUR = 10_000_000
-MAX_ANNUAL_KM = 500_000
 
-GARAGE_DIMENSION_FIELDS = {f"garage.{name}": name for name in GARAGE_DIMENSIONS}
+GARAGE_QUESTION_IDS = {f"garage.{name}" for name in GARAGE_DIMENSIONS}
+
+# Ordered by precedence: the first matching use is the primary one.
+USE_TERMS = {
+    "autostrada": "highway",
+    "extraurbano": "highway",
+    "lunghi viaggi": "highway",
+    "lavoro": "work",
+    "professionale": "work",
+    "trasporto merci": "work",
+    "neopatentato": "new_driver",
+    "prima auto": "new_driver",
+    "citta": "city",
+    "urbano": "city",
+    "tragitti brevi": "city",
+    "famiglia": "family",
+    "familiare": "family",
+}
 
 
 def extract_profile_updates(
@@ -128,7 +142,7 @@ def extract_profile_updates(
         )
 
     budget = _extract_budget(normalized)
-    if budget is not None and 0 < budget <= MAX_BUDGET_EUR:
+    if budget is not None and _within_bounds("budget_eur", budget):
         _set_fact(
             updated_profile,
             "budget_eur",
@@ -139,7 +153,7 @@ def extract_profile_updates(
         )
 
     annual_km = _extract_annual_km(normalized)
-    if annual_km is not None and 0 < annual_km <= MAX_ANNUAL_KM:
+    if annual_km is not None and _within_bounds("annual_km", annual_km):
         _set_fact(
             updated_profile,
             "annual_km",
@@ -205,7 +219,7 @@ def extract_profile_updates(
             updated_fields=updated_fields,
         )
     else:
-        primary_use = _extract_primary_use(normalized)
+        primary_use = _first_matching_value(normalized, USE_TERMS)
         if primary_use is not None:
             _set_fact(
                 updated_profile,
@@ -227,7 +241,7 @@ def extract_profile_updates(
             updated_fields=updated_fields,
         )
 
-    usage = _extract_usage(normalized)
+    usage = _matching_values(normalized, USE_TERMS)
     if usage:
         _set_fact(
             updated_profile,
@@ -334,44 +348,21 @@ def _extract_contextual_answer(
             )
         return
 
-    if expected_question_id in GARAGE_DIMENSION_FIELDS:
-        millimetres = _standalone_millimetres(normalized)
-        if millimetres is None or millimetres < _question_minimum(expected_question_id, 1):
-            return
-        _set_garage_fact(
-            profile,
-            GARAGE_DIMENSION_FIELDS[expected_question_id],
-            millimetres,
-            captured_at,
-            updated_fields=updated_fields,
-        )
-        return
-
-    definition = next(
-        (item for item in QUESTION_DEFINITIONS if item.key == expected_question_id),
-        None,
-    )
+    definition = QUESTION_DEFINITIONS.get(expected_question_id)
     if definition is None:
         return
     question = definition.question
     constraints = question.constraints
     value = None
-    if question.type == "number":
+    if expected_question_id in GARAGE_QUESTION_IDS:
+        value = _standalone_millimetres(normalized)
+    elif definition.is_count:
+        value = _count_value(normalized)
+    elif question.type == "number":
         value, unit = _standalone_quantity(normalized)
         allowed_units = CONTEXTUAL_NUMBER_UNITS.get(expected_question_id)
         if allowed_units is not None and unit not in allowed_units:
             value = None
-        if expected_question_id in {"children_count", "passengers_usual"}:
-            value = _count_value(normalized)
-        if value is not None and constraints is not None:
-            if constraints.minimum is not None and value < constraints.minimum:
-                return
-            if constraints.maximum is not None and value > constraints.maximum:
-                return
-        if expected_question_id == "budget_eur" and value is not None and value > MAX_BUDGET_EUR:
-            return
-        if expected_question_id == "annual_km" and value is not None and value > MAX_ANNUAL_KM:
-            return
     elif question.type == "boolean":
         value = _yes_no(normalized)
     elif constraints is not None and question.type == "single_select":
@@ -393,6 +384,10 @@ def _extract_contextual_answer(
         if options:
             value = options
 
+    if value is not None and question.type == "number" and not _within_bounds(
+        expected_question_id, value
+    ):
+        return
     if value is not None:
         _set_fact(
             profile, expected_question_id, value, captured_at,
@@ -407,7 +402,7 @@ def _extract_contextual_answer(
 
 def _set_fact(
     profile: DecisionProfile,
-    field_name: str,
+    key: str,
     value: Any,
     captured_at: datetime,
     *,
@@ -416,11 +411,14 @@ def _set_fact(
     confirmed: bool = True,
     updated_fields: list[str],
 ) -> None:
-    current = getattr(profile, field_name)
+    """Set a profile fact; a `garage.` key names a field of `profile.garage`."""
+    owner, _, field_name = key.rpartition(".")
+    target = getattr(profile, owner) if owner else profile
+    current = getattr(target, field_name)
     if current is not None and current.value == value:
         return
     setattr(
-        profile,
+        target,
         field_name,
         DecisionFact(
             value=value,
@@ -430,32 +428,7 @@ def _set_fact(
             updated_at=captured_at,
         ),
     )
-    updated_fields.append(field_name)
-
-
-def _set_garage_fact(
-    profile: DecisionProfile,
-    field_name: str,
-    value: int,
-    captured_at: datetime,
-    *,
-    updated_fields: list[str],
-) -> None:
-    current = getattr(profile.garage, field_name)
-    if current is not None and current.value == value:
-        return
-    setattr(
-        profile.garage,
-        field_name,
-        DecisionFact(
-            value=value,
-            confidence=0.96,
-            source="user",
-            confirmed=True,
-            updated_at=captured_at,
-        ),
-    )
-    updated_fields.append(f"garage.{field_name}")
+    updated_fields.append(key)
 
 
 # An amount is at most 25 characters of digits and separators, with single
@@ -498,18 +471,6 @@ def _extract_annual_km(normalized: str) -> int | None:
     return None
 
 
-def _extract_primary_use(normalized: str) -> str | None:
-    if _contains_any(normalized, ("autostrada", "extraurbano", "lunghi viaggi")):
-        return "highway"
-    if _contains_any(normalized, ("lavoro", "professionale", "trasporto merci")):
-        return "work"
-    if _contains_any(normalized, ("neopatentato", "prima auto")):
-        return "new_driver"
-    if _contains_any(normalized, ("citta", "urbano", "tragitti brevi")):
-        return "city"
-    return None
-
-
 _ITALIAN_COUNTS = {
     "zero": 0,
     "uno": 1,
@@ -547,23 +508,6 @@ def _count_value(value: str) -> int | None:
     if value.isascii() and value.isdigit():
         return int(value) if len(value) <= 3 else None
     return _ITALIAN_COUNTS.get(value)
-
-
-def _extract_usage(normalized: str) -> list[str]:
-    terms = (
-        ("famiglia", "family"),
-        ("familiare", "family"),
-        ("citta", "city"),
-        ("urbano", "city"),
-        ("autostrada", "highway"),
-        ("extraurbano", "highway"),
-        ("lunghi viaggi", "highway"),
-        ("lavoro", "work"),
-        ("professionale", "work"),
-        ("neopatentato", "new_driver"),
-        ("prima auto", "new_driver"),
-    )
-    return _matching_values(normalized, dict(terms))
 
 
 def _extract_automatic_required(normalized: str) -> bool | None:
@@ -783,14 +727,13 @@ def _parse_decimal(raw_value: str) -> Decimal | None:
     return None
 
 
-def _question_minimum(question_id: str, default: float) -> float:
-    definition = next(
-        (item for item in QUESTION_DEFINITIONS if item.key == question_id), None
+def _within_bounds(question_id: str, value: float) -> bool:
+    constraints = QUESTION_DEFINITIONS[question_id].question.constraints
+    if constraints is None:
+        return True
+    return (constraints.minimum is None or value >= constraints.minimum) and (
+        constraints.maximum is None or value <= constraints.maximum
     )
-    constraints = definition.question.constraints if definition else None
-    if constraints is None or constraints.minimum is None:
-        return default
-    return constraints.minimum
 
 
 def _normalize(value: str) -> str:
