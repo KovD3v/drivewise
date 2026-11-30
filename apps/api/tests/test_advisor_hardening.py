@@ -73,7 +73,7 @@ def test_rows_are_mapped_by_their_price_basis():
                 "mileage", "condition", "location_region", "source_url",
                 "listed_at", "last_seen_at", "valid_until", "is_active",
                 "listing_source_name", "listing_source_license",
-                "listing_source_ranking_permission", "import_status",
+                "listing_source_ranking_permission",
             )
         ),
         "candidate_price_basis": "list_price",
@@ -98,15 +98,9 @@ def test_legacy_child_rows_are_read_for_v1_specs_only():
     AdvisorRepository(conn).list_candidates(as_of=datetime.now(timezone.utc))
     sql = conn.calls[0][0]
 
-    for alias in (
-        "maintenance_items",
-        "safety_ratings",
-        "safety_features",
-        "technology_comfort_features",
-    ):
-        end = sql.index(f") AS {alias}")
-        fragment = sql[sql.rfind("COALESCE(", 0, end) : end]
-        assert "AND s.catalog_version = 1" in fragment, alias
+    end = sql.index(") AS safety_ratings")
+    fragment = sql[sql.rfind("COALESCE(", 0, end) : end]
+    assert "AND s.catalog_version = 1" in fragment
     provenance_end = sql.index(") AS spec_provenance")
     provenance = sql[sql.rfind("COALESCE(", 0, provenance_end) : provenance_end]
     assert "catalog_version" not in provenance
@@ -374,8 +368,6 @@ def _candidate_row():
         "seats": 4,
         "cargo_volume_liters": 225,
         "generation_name": None,
-        "restyling_label": None,
-        "category": None,
         "length_mm": None,
         "width_mm": None,
         "height_mm": None,
@@ -383,13 +375,7 @@ def _candidate_row():
         "engine_code": None,
         "power_kw": None,
         "transmission_type": None,
-        "acceleration_0_100_s": None,
-        "top_speed_kmh": None,
-        "braking_100_0_m": None,
-        "maintenance_items": [],
         "safety_ratings": [],
-        "safety_features": [],
-        "technology_comfort_features": [],
         "spec_provenance": [],
         "listing_id": UUID("30000000-0000-4000-8000-000000000101"),
         "source_id": UUID("10000000-0000-4000-8000-000000000101"),
@@ -407,5 +393,4 @@ def _candidate_row():
         "listing_source_name": "Reviewed catalog",
         "listing_source_license": "Synthetic test data",
         "listing_source_ranking_permission": "permitted",
-        "import_status": "completed",
     }

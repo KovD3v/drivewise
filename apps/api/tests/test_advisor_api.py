@@ -90,12 +90,7 @@ def exact_pair(
             "valid_until": "2026-08-15T00:00:00Z",
             "is_active": True,
         },
-        "reviewed": True,
-        "source": {
-            "name": "Reviewed catalog",
-            "license": "Synthetic test data",
-            "ranking_permission": "permitted",
-        },
+        "source": {"ranking_permission": "permitted"},
         "provenance": [
             {
                 "metric": metric,
@@ -385,8 +380,6 @@ def test_candidate_maps_source_aware_decision_context():
         "seats": 4,
         "cargo_volume_liters": 225,
         "generation_name": "Fourth generation",
-        "restyling_label": "2024 update",
-        "category": "city_car",
         "length_mm": 4189,
         "width_mm": 1859,
         "height_mm": 1551,
@@ -394,24 +387,12 @@ def test_candidate_maps_source_aware_decision_context():
         "engine_code": "GSE-T3",
         "power_kw": 96.0,
         "transmission_type": "manual",
-        "acceleration_0_100_s": 10.5,
-        "top_speed_kmh": 180,
-        "braking_100_0_m": 38.0,
-        "maintenance_items": [],
         "safety_ratings": [
             {
                 "overall_stars": 5,
                 "source_url": "https://example.test/safety/panda",
             }
         ],
-        "safety_features": [
-            {
-                "category": "adas",
-                "name": "Autonomous emergency braking",
-                "source_url": "https://example.test/adas/panda",
-            }
-        ],
-        "technology_comfort_features": [],
         "listing_id": UUID("30000000-0000-4000-8000-000000000001"),
         "source_id": SOURCE_ID,
         "listing_ref": "panda-new-1",
@@ -428,7 +409,6 @@ def test_candidate_maps_source_aware_decision_context():
         "listing_source_name": "Reviewed catalog",
         "listing_source_license": "Synthetic test data",
         "listing_source_ranking_permission": "permitted",
-        "import_status": "completed",
         "spec_provenance": [
             {
                 "source_name": "Reviewed catalog",
@@ -473,7 +453,6 @@ def test_candidate_maps_source_aware_decision_context():
     assert tco.details["annual_eur"]["tax"] == 247.68
     assert context["safety"]["ratings"][0]["overall_stars"] == 5
     assert context["safety"]["ratings"][0]["source_url"].startswith("https://")
-    assert context["safety"]["features"][0]["category"] == "adas"
 
     from app.services.advisor.constraints import evaluate_constraints
 
@@ -511,23 +490,14 @@ def test_candidate_maps_source_aware_decision_context():
     candidate.pop("decision_context")
     assert evaluate_constraints(request, candidate).status == "insufficient_data"
 
-    row.update(
-        maintenance_items=None,
-        safety_ratings=None,
-        safety_features=None,
-        technology_comfort_features=None,
-        spec_provenance=None,
-    )
+    row.update(safety_ratings=None, spec_provenance=None)
     empty_candidate = AdvisorRepository(RecordingConnection([row])).list_candidates(
         as_of=AS_OF
     )[0]
     empty_context = empty_candidate["decision_context"]
     assert empty_context["dimensions"]["length_mm"] is None
     assert empty_context["powertrain"]["power_kw"] is None
-    assert empty_context["maintenance"] == []
     assert empty_context["safety"]["ratings"] == []
-    assert empty_context["safety"]["features"] == []
-    assert empty_context["technology_comfort"] == []
 
 
 def test_post_advisor_response_aggregates_item_missing_data_without_dead_item_fields(
@@ -566,14 +536,7 @@ def test_candidate_query_keeps_source_aware_children_correlated_and_permitted():
 
     aggregates = (
         ("spec_provenance", "catalog_read_provenance", "provenance"),
-        ("maintenance_items", "vehicle_maintenance_items", "item"),
         ("safety_ratings", "vehicle_safety_ratings", "rating"),
-        ("safety_features", "vehicle_features", "feature"),
-        (
-            "technology_comfort_features",
-            "vehicle_features",
-            "feature",
-        ),
     )
     for alias, child_table, child_alias in aggregates:
         fragment = aggregate_fragment(alias)
@@ -582,19 +545,11 @@ def test_candidate_query_keeps_source_aware_children_correlated_and_permitted():
         assert f"{child_alias}_source.ranking_permission = 'permitted'" in fragment
         assert "'[]'::jsonb" in fragment
         assert f") AS {alias}" in fragment
-    assert "feature.category IN ('adas', 'safety')" in aggregate_fragment(
-        "safety_features"
-    )
-    assert "feature.category IN ('technology', 'comfort')" in aggregate_fragment(
-        "technology_comfort_features"
-    )
     outer_query = sql[sql.index("FROM listings AS l") :]
     for child_table in (
         "vehicle_spec_provenance",
         "catalog_read_provenance",
-        "vehicle_maintenance_items",
         "vehicle_safety_ratings",
-        "vehicle_features",
     ):
         assert f"JOIN {child_table}" not in outer_query
 

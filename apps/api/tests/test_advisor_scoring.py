@@ -38,7 +38,6 @@ def candidate(
     consumption: float | None = 5.0,
     electric_consumption: float | None = None,
     ev_range: int | None = None,
-    reviewed: bool = True,
 ) -> dict[str, Any]:
     model_name = model or f"Model {index:02d}"
     family = model_family_key or f"it-acme-model-{index:02d}"
@@ -98,12 +97,7 @@ def candidate(
             "valid_until": "2026-08-16T00:00:00Z",
             "is_active": True,
         },
-        "reviewed": reviewed,
-        "source": {
-            "name": "Reviewed catalog",
-            "license": "Synthetic test data",
-            "ranking_permission": "permitted",
-        },
+        "source": {"ranking_permission": "permitted"},
         "provenance": [
             {
                 "metric": metric,
@@ -436,7 +430,10 @@ def test_gold_11_strict_eligibility_reports_one_exact_reason_per_offer():
             ranking_permission="manual_validation_only"
         ),
     )
-    changed("unreviewed_source", lambda value: value.update(reviewed=False))
+    changed(
+        "unreviewed_source",
+        lambda value: value["offer"].update(source_url="http://example.test/offers/1"),
+    )
     changed(
         "unresolved_spec",
         lambda value: value["offer"].update(
@@ -450,13 +447,6 @@ def test_gold_11_strict_eligibility_reports_one_exact_reason_per_offer():
 
     def missing_provenance(value):
         value.update(
-            reviewed=False,
-            source={
-                "name": "Reviewed",
-                "license": "CC-BY",
-                "ranking_permission": "permitted",
-            },
-            import_status="completed",
             provenance=[
                 {
                     "metric": "trim",

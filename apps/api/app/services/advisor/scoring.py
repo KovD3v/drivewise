@@ -418,7 +418,7 @@ def _offer_reason(
     source = candidate.get("source") or {}
     if source.get("ranking_permission") != "permitted":
         return "source_not_permitted"
-    if not _is_reviewed(candidate, offer):
+    if not is_https_url(offer.get("source_url")):
         return "unreviewed_source"
 
     if (
@@ -451,22 +451,6 @@ def _list_price_reason(
     ):
         return "missing_list_price"
     return None
-
-
-def _is_reviewed(candidate: dict[str, Any], offer: dict[str, Any]) -> bool:
-    source = candidate.get("source") or {}
-    if source.get("ranking_permission") != "permitted":
-        return False
-    if not is_https_url(offer.get("source_url")):
-        return False
-    if candidate.get("reviewed") is True:
-        return True
-    import_status = candidate.get("import_status")
-    return (
-        _nonblank(source.get("name"))
-        and _nonblank(source.get("license"))
-        and import_status == "completed"
-    )
 
 
 def _has_spec_provenance(
@@ -847,13 +831,13 @@ def _assess_candidate(
         "known_issues": _safe_assessment(
             ISSUES_VERSION,
             lambda: known_issue_penalty(
-                candidate, context.get("known_issues") or candidate.get("known_issues") or []
+                candidate, context.get("known_issues") or []
             ),
         ),
         "recalls": _safe_assessment(
             RECALLS_VERSION,
             lambda: recall_penalty(
-                candidate, context.get("recalls") or candidate.get("recalls") or []
+                candidate, context.get("recalls") or []
             ),
         ),
     }

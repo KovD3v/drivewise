@@ -156,16 +156,7 @@ def _charging_context(
     request_context = get_field(request, "charging_context")
     if request_context is not None:
         return bool(request_context)
-    context = candidate.get("charging_context")
-    if context is None:
-        decision_context = candidate.get("decision_context") or {}
-        context = decision_context.get("charging_context")
-        if context is None:
-            context = (decision_context.get("powertrain") or {}).get(
-                "charging_context"
-            )
-    if context is None:
-        context = (candidate.get("spec") or {}).get("charging_context")
+    context = (candidate.get("decision_context") or {}).get("charging_context")
     if isinstance(context, Mapping):
         return any(bool(value) for value in context.values())
     return bool(context) if context is not None else None

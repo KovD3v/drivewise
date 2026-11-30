@@ -65,17 +65,12 @@ def _vehicle_spec_columns(identity: str, base_price: str) -> str:
 
 
 _CANDIDATE_SPEC_COLUMNS = _vehicle_spec_columns("v", "v.base_price_eur") + """              s.generation_name,
-              s.restyling_label,
-              s.category,
               s.length_mm,
               s.width_mm,
               s.height_mm,
               s.curb_weight_kg,
               s.power_kw,
               s.transmission_type,
-              s.acceleration_0_100_s,
-              s.top_speed_kmh,
-              s.braking_100_0_m,
 """
 
 _OFFER_COLUMNS = """              l.id AS listing_id,
@@ -96,7 +91,6 @@ _OFFER_COLUMNS = """              l.id AS listing_id,
 _CANDIDATE_LISTING_COLUMNS = _OFFER_COLUMNS + """              listing_source.name AS listing_source_name,
               listing_source.license AS listing_source_license,
               listing_source.ranking_permission AS listing_source_ranking_permission,
-              import_run.status AS import_status,
 """
 
 
@@ -114,8 +108,8 @@ def _null_columns(columns_sql: str) -> str:
 _NULL_LISTING_COLUMNS = _null_columns(_CANDIDATE_LISTING_COLUMNS)
 _NULL_LIST_PRICE_COLUMNS = _null_columns(LIST_PRICE_COLUMNS)
 
-# Maintenance, safety and feature rows are v1 tables: a spec adopted by catalog v2
-# reads them no longer, so stale v1 rows cannot score a reviewed v2 variant.
+# Safety ratings are a v1 table: a spec adopted by catalog v2 reads them no longer,
+# so stale v1 rows cannot score a reviewed v2 variant.
 _CANDIDATE_CHILDREN = """              COALESCE(
                 (
                   SELECT jsonb_agg(
@@ -137,30 +131,6 @@ _CANDIDATE_CHILDREN = """              COALESCE(
                 ),
                 '[]'::jsonb
               ) AS spec_provenance
-              ,COALESCE(
-                (
-                  SELECT jsonb_agg(
-                    jsonb_build_object(
-                      'id', item.id,
-                      'operation_code', item.operation_code,
-                      'title', item.title,
-                      'interval_km', item.interval_km,
-                      'interval_months', item.interval_months,
-                      'notes', item.notes,
-                      'source_id', item.source_id,
-                      'source_name', item_source.name,
-                      'source_url', item.source_url,
-                      'observed_at', item.observed_at
-                    ) ORDER BY item.operation_code, item.id
-                  )
-                  FROM vehicle_maintenance_items AS item
-                  JOIN sources AS item_source ON item_source.id = item.source_id
-                  WHERE item.spec_id = s.id
-                    AND s.catalog_version = 1
-                    AND item_source.ranking_permission = 'permitted'
-                ),
-                '[]'::jsonb
-              ) AS maintenance_items
               ,COALESCE(
                 (
                   SELECT jsonb_agg(
@@ -187,56 +157,6 @@ _CANDIDATE_CHILDREN = """              COALESCE(
                 ),
                 '[]'::jsonb
               ) AS safety_ratings
-              ,COALESCE(
-                (
-                  SELECT jsonb_agg(
-                    jsonb_build_object(
-                      'id', feature.id,
-                      'feature_key', feature.feature_key,
-                      'category', feature.category,
-                      'name', feature.name,
-                      'availability', feature.availability,
-                      'notes', feature.notes,
-                      'source_id', feature.source_id,
-                      'source_name', feature_source.name,
-                      'source_url', feature.source_url,
-                      'observed_at', feature.observed_at
-                    ) ORDER BY feature.feature_key, feature.id
-                  )
-                  FROM vehicle_features AS feature
-                  JOIN sources AS feature_source ON feature_source.id = feature.source_id
-                  WHERE feature.spec_id = s.id
-                    AND s.catalog_version = 1
-                    AND feature.category IN ('adas', 'safety')
-                    AND feature_source.ranking_permission = 'permitted'
-                ),
-                '[]'::jsonb
-              ) AS safety_features
-              ,COALESCE(
-                (
-                  SELECT jsonb_agg(
-                    jsonb_build_object(
-                      'id', feature.id,
-                      'feature_key', feature.feature_key,
-                      'category', feature.category,
-                      'name', feature.name,
-                      'availability', feature.availability,
-                      'notes', feature.notes,
-                      'source_id', feature.source_id,
-                      'source_name', feature_source.name,
-                      'source_url', feature.source_url,
-                      'observed_at', feature.observed_at
-                    ) ORDER BY feature.category, feature.feature_key, feature.id
-                  )
-                  FROM vehicle_features AS feature
-                  JOIN sources AS feature_source ON feature_source.id = feature.source_id
-                  WHERE feature.spec_id = s.id
-                    AND s.catalog_version = 1
-                    AND feature.category IN ('technology', 'comfort')
-                    AND feature_source.ranking_permission = 'permitted'
-                ),
-                '[]'::jsonb
-              ) AS technology_comfort_features
 """
 
 # One request-independent definition of an eligible offer: each gate under the code
@@ -767,22 +687,12 @@ def _candidate_from_row(row: dict[str, Any]) -> dict[str, Any]:
         "vehicle": _vehicle_from_row(row),
         "spec": spec,
         "offer": offer,
-        "source": {
-            "name": row["listing_source_name"],
-            "license": row["listing_source_license"],
-            "ranking_permission": row["listing_source_ranking_permission"],
-        },
-        "import_status": row["import_status"],
+        "source": {"ranking_permission": row["listing_source_ranking_permission"]},
         "price_basis": "offer",
-        "reviewed": True,
         "provenance": _offer_provenance(row, offer) + _metric_provenance(row, spec),
     }
     candidate["decision_context"] = {
-        "identity": {
-            "generation_name": row["generation_name"],
-            "restyling_label": row["restyling_label"],
-            "category": row["category"],
-        },
+        "identity": {"generation_name": row["generation_name"]},
         "dimensions": {
             "length_mm": trusted_dimensions["length_mm"],
             "body_width_mm": trusted_dimensions["width_mm"],
@@ -796,17 +706,7 @@ def _candidate_from_row(row: dict[str, Any]) -> dict[str, Any]:
             "fuel_type": row["spec_fuel_type"],
             "transmission_type": spec["transmission_type"],
         },
-        "performance": {
-            "acceleration_0_100_s": row["acceleration_0_100_s"],
-            "top_speed_kmh": row["top_speed_kmh"],
-            "braking_100_0_m": row["braking_100_0_m"],
-        },
-        "maintenance": row["maintenance_items"] or [],
-        "safety": {
-            "ratings": row["safety_ratings"] or [],
-            "features": row["safety_features"] or [],
-        },
-        "technology_comfort": row["technology_comfort_features"] or [],
+        "safety": {"ratings": row["safety_ratings"] or []},
     }
     return candidate
 
@@ -870,7 +770,6 @@ def _list_price_candidate_from_row(row: dict[str, Any]) -> dict[str, Any]:
     candidate.update(
         offer=None,
         source=None,
-        import_status=None,
         price_basis="list_price",
         list_price=list_price_block(row),
     )
