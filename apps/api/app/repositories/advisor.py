@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from collections.abc import Iterable
-from typing import Any, get_args
+from typing import TYPE_CHECKING, Any, get_args
 from uuid import UUID, uuid4
 
 from psycopg.types.json import Jsonb
@@ -33,7 +33,9 @@ from app.services.advisor.policy import (
     SCORING_VERSION,
     ExclusionReason,
 )
-from app.services.advisor.scoring import AdvisorScoringResult
+
+if TYPE_CHECKING:
+    from app.services.advisor.scoring import AdvisorScoringResult
 
 
 def _sql_values(literal: Any) -> str:
