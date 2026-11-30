@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { AppHeader } from "@/components/app/AppHeader";
 
-export const messageActionClass =
-  "mt-8 inline-flex h-12 items-center rounded-full bg-primary px-7 text-[0.95rem] font-medium text-primary-foreground transition-colors hover:bg-primary-hover";
+export const messageButtonClass =
+  "inline-flex h-12 items-center rounded-full bg-primary px-7 text-[0.95rem] font-medium text-primary-foreground transition-colors hover:bg-primary-hover";
+export const messageActionClass = `mt-8 ${messageButtonClass}`;
 
 /** A full page that only says one thing: a missing page, an empty state or a failed load. */
 export function MessagePage({

@@ -81,7 +81,21 @@ function ReportPage() {
   const error = decision.status === "failed" ? decision.error : "";
   const ranking = decision.status === "ready" ? decision.report.groups : [];
   const confidence = decision.status === "ready" ? decision.report.confidence : null;
-  if (error || (profile && ranking.length === 0)) return <div className="min-h-screen bg-background"><AppHeader label="Decision Report" /><main className="mx-auto max-w-2xl px-8 py-24"><h1 className="font-heading text-3xl">Report non disponibile</h1><p role="alert" className="mt-5">{error || 'Nessun veicolo del catalogo corrisponde al profilo.'}</p><Link to="/app/start" className="mt-6 inline-block underline">Rivedi la Scelta Guidata</Link></main></div>;
+  if (error || (profile && ranking.length === 0)) {
+    return (
+      <MessagePage
+        label="Riepilogo della scelta"
+        headerMaxWidth="max-w-[70rem]"
+        title="Report non disponibile"
+        body={error || "Nessun veicolo del catalogo corrisponde al profilo."}
+        bodyRole="alert"
+      >
+        <Link to="/app/start" className={messageActionClass}>
+          Rivedi la Scelta Guidata
+        </Link>
+      </MessagePage>
+    );
+  }
   // A ranking only exists for a guided car decision, which always carries the API confidence.
   if (!profile || confidence === null) return <ReportMissing />;
 

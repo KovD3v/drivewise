@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, screen } from '@testing-library/react'
 import carDetail from '@/test/fixtures/car-detail.synthetic.json'
-import { renderRoute, serveApi } from '@/test/renderWithRouter'
+import { linkTarget, renderRoute, serveApi } from '@/test/renderWithRouter'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
@@ -25,4 +25,13 @@ test.each([
   renderRoute(`/app/compare?${search}`)
   expect(await screen.findByText('Veicolo o versione non trovati nel catalogo DriveWise.')).toBeInTheDocument()
   expect(screen.queryByText('Posti')).not.toBeInTheDocument()
+  expect(linkTarget(screen.getByText('Torna alla Scelta Guidata').closest('a')!).path).toBe('/app/start')
+})
+
+test('a catalogue failure says so and leads back to the guided decision', async () => {
+  serveApi({ '/vehicles/': { status: 500, body: { detail: 'Catalogue down' } } })
+  renderRoute(`/app/compare?vehicle=${carDetail.id}`)
+  expect(await screen.findByRole('alert')).toBeInTheDocument()
+  expect(screen.getByText('Confronto non disponibile.')).toBeInTheDocument()
+  expect(linkTarget(screen.getByText('Torna alla Scelta Guidata').closest('a')!).path).toBe('/app/start')
 })

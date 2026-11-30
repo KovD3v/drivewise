@@ -1,4 +1,4 @@
-import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, useNavigate, type ErrorComponentProps } from "@tanstack/react-router";
 import { AppHeader } from "@/components/app/AppHeader";
 import { MessagePage, messageActionClass } from "@/components/app/MessagePage";
 import { Card, KeyValue } from "@/components/vehicle/primitives";
@@ -53,17 +53,41 @@ export const Route = createFileRoute("/app/compare")({
   },
   head: () => pageHead({ title, description, noindex: true }),
   component: ComparePage,
-  errorComponent: ({ error }) => (
-    <div role="alert" className="p-10 text-center text-sm text-muted-foreground">
-      {error instanceof Error ? error.message : "Confronto non disponibile."}
-    </div>
-  ),
-  notFoundComponent: () => (
-    <div className="p-10 text-center text-sm text-muted-foreground">
-      Veicolo o versione non trovati nel catalogo DriveWise.
-    </div>
-  ),
+  errorComponent: CompareUnavailable,
+  notFoundComponent: CompareNotFound,
 });
+
+// TanStack splits each route slot into its own chunk; a slot function must not be referenced elsewhere.
+function CompareUnavailable({ error }: ErrorComponentProps) {
+  return (
+    <MessagePage
+      label="Confronto"
+      headerMaxWidth="max-w-[70rem]"
+      title="Confronto non disponibile."
+      body={error instanceof Error ? error.message : "Non riusciamo a leggere il catalogo DriveWise in questo momento."}
+      bodyRole="alert"
+    >
+      <Link to="/app/start" className={messageActionClass}>
+        Torna alla Scelta Guidata
+      </Link>
+    </MessagePage>
+  );
+}
+
+function CompareNotFound() {
+  return (
+    <MessagePage
+      label="Confronto"
+      headerMaxWidth="max-w-[70rem]"
+      title="Veicolo non trovato."
+      body="Veicolo o versione non trovati nel catalogo DriveWise."
+    >
+      <Link to="/app/start" className={messageActionClass}>
+        Torna alla Scelta Guidata
+      </Link>
+    </MessagePage>
+  );
+}
 
 function ComparePage() {
   const { first, second, options } = Route.useLoaderData();

@@ -10,7 +10,7 @@ import {
 
 import { PageTransition } from '@/components/transition/PageTransition'
 import { useRememberContactSource } from '@/components/legal/use-contact-context'
-import { MessagePage } from '@/components/app/MessagePage'
+import { MessagePage, messageButtonClass } from '@/components/app/MessagePage'
 import { DemoNotice } from '@/components/app/DemoNotice'
 
 import appStyles from '../styles.css?url'
@@ -61,10 +61,7 @@ export function NotFoundPage() {
       body="La pagina richiesta non esiste o è stata spostata."
     >
       <nav className="mt-8 flex flex-wrap justify-center gap-3" aria-label="Navigazione 404">
-        <Link
-          to="/"
-          className="inline-flex h-12 items-center rounded-full bg-primary px-7 text-[0.95rem] font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
-        >
+        <Link to="/" className={messageButtonClass}>
           Home
         </Link>
         <Link
