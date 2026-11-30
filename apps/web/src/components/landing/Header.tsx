@@ -86,8 +86,8 @@ export function Header({ homeNavigation = false }: { homeNavigation?: boolean })
           <div className="flex items-center gap-2.5 border-l border-border/70 pl-6">
             <AppTransitionLink
               to="/app/me"
-              ariaLabel="Vai a My DriveWise"
-              steps={["Accesso al tuo profilo...", "Caricamento dashboard...", "Pronto."]}
+              aria-label="Vai a My DriveWise"
+              steps="openDashboard"
               className={cn(
                 "group inline-flex h-9 items-center gap-2 rounded-full pr-3.5 pl-1.5",
                 "border border-border/70 bg-card/60 backdrop-blur-md",
@@ -149,7 +149,7 @@ export function Header({ homeNavigation = false }: { homeNavigation?: boolean })
             ))}
             <AppTransitionLink
               to="/app/me"
-              steps={["Accesso al tuo profilo...", "Caricamento dashboard...", "Pronto."]}
+              steps="openDashboard"
               onNavigate={() => setOpen(false)}
               className={cn(
                 "flex items-center gap-3 rounded-xl px-2 py-3 text-[0.95rem] text-foreground",

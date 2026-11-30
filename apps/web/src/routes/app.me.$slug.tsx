@@ -48,7 +48,7 @@ function FeatureDetail() {
         <p className="mb-5 text-xs text-muted-foreground">Area personale demo: dati di esempio e salvataggi solo in questo browser.</p>
         <AppTransitionLink
           to="/app/me"
-          steps={["Ritorno a My DriveWise...", "Caricamento dashboard...", "Pronto."]}
+          steps="backToDashboard"
           className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="size-4" />
