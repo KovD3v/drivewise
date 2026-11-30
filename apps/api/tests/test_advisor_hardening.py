@@ -1,5 +1,6 @@
 """F-16 bounds, F-26 candidate snapshot and Model Analysis parity."""
 
+from datetime import datetime, timezone
 from uuid import UUID
 
 import pytest
@@ -46,7 +47,7 @@ class RecordingConnection:
 def test_offer_and_list_price_branches_share_one_statement():
     conn = RecordingConnection()
 
-    assert AdvisorRepository(conn).list_candidates() == []
+    assert AdvisorRepository(conn).list_candidates(as_of=datetime.now(timezone.utc)) == []
 
     assert len(conn.calls) == 1
     sql, params = conn.calls[0]
@@ -83,7 +84,7 @@ def test_rows_are_mapped_by_their_price_basis():
     conn = RecordingConnection()
     conn.rows = [offer_row, list_price_row]
 
-    offer, list_price = AdvisorRepository(conn).list_candidates()
+    offer, list_price = AdvisorRepository(conn).list_candidates(as_of=datetime.now(timezone.utc))
 
     assert offer["price_basis"] == "offer"
     assert offer["offer"]["id"] == shared["listing_id"]
@@ -94,7 +95,7 @@ def test_rows_are_mapped_by_their_price_basis():
 
 def test_legacy_child_rows_are_read_for_v1_specs_only():
     conn = RecordingConnection()
-    AdvisorRepository(conn).list_candidates()
+    AdvisorRepository(conn).list_candidates(as_of=datetime.now(timezone.utc))
     sql = conn.calls[0][0]
 
     for alias in (
@@ -113,7 +114,7 @@ def test_legacy_child_rows_are_read_for_v1_specs_only():
 
 def test_model_analysis_query_drops_used_offers_without_mileage():
     conn = RecordingConnection()
-    AdvisorRepository(conn).list_model_analysis_candidates()
+    AdvisorRepository(conn).list_model_analysis_candidates(as_of=datetime.now(timezone.utc))
     sql = conn.calls[0][0]
     start = sql.index("LEFT JOIN catalog_usable_listings")
     join = sql[start : sql.index("WHERE", start)]
@@ -193,7 +194,7 @@ def _analyse(spec_id, candidate=None):
             analysis_scope=["price"],
         ),
         [candidate or _candidate()],
-        _resolved_default_spec(),
+        _resolved_default_spec(), as_of=datetime.now(timezone.utc),
     )
 
 

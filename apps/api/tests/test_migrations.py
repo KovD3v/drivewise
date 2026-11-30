@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 import os
 import re
 from pathlib import Path
@@ -412,7 +413,10 @@ def test_migrations_apply_to_configured_test_database():
             primary_use="city",
             priorities=["price"],
         )
-        result = score_recommendations(request, advisor_repository.list_candidates())
+        as_of = datetime.now(timezone.utc)
+        result = score_recommendations(
+            request, advisor_repository.list_candidates(as_of=as_of), as_of=as_of
+        )
         items = result.items
         run_id = advisor_repository.create_run(request.model_dump(mode="json"))
         advisor_repository.save_items(run_id, result.groups)

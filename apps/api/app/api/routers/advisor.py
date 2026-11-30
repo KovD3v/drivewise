@@ -123,7 +123,7 @@ def create_model_analysis(
 
     return build_model_analysis(
         request,
-        advisor_repository.list_model_analysis_candidates(),
+        advisor_repository.list_model_analysis_candidates(as_of=as_of),
         resolve_response,
         as_of=as_of,
     )

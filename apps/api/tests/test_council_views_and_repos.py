@@ -1,5 +1,6 @@
 """Migration 0015 (v2 read-view pivot), the migration lock and repository hardening."""
 
+from datetime import datetime, timezone
 import os
 import threading
 import time
@@ -236,7 +237,7 @@ def test_read_specs_publish_v2_dimensions_and_power(db, tmp_path):
 
 def test_advisor_reads_the_same_v2_dimensions_and_power_as_the_detail(db, tmp_path):
     publish_dimensioned(db, tmp_path)
-    candidates = AdvisorRepository(db).list_candidates()
+    candidates = AdvisorRepository(db).list_candidates(as_of=datetime.now(timezone.utc))
     ice = next(c for c in candidates if c["spec"]["variant_key"] == "metro-g1-ice")
     context = ice["decision_context"]
     assert context["dimensions"]["length_mm"] == 4010

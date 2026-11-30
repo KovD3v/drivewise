@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime
 from decimal import Decimal
 from statistics import mean
 from typing import Any
@@ -29,9 +29,9 @@ def build_model_analysis(
     candidates: list[dict[str, Any]],
     resolve_response: VehicleResolveResponse | None = None,
     *,
-    as_of: datetime | None = None,
+    as_of: datetime,
 ) -> ModelAnalysisResponse:
-    analysis_year = (as_of or datetime.now(timezone.utc)).year
+    analysis_year = as_of.year
     assumptions = messages_it.model_analysis_assumptions()
     warnings: list[str] = []
     missing_data: list[str] = []

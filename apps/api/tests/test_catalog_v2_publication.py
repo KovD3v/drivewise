@@ -2,7 +2,7 @@ import copy
 import hashlib
 import json
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
@@ -419,7 +419,7 @@ def test_adoption_preserves_ids_and_blocks_legacy_writes(conn, tmp_path):
 
 def test_analysis_does_not_invent_unknown_age_or_use_unreviewed_seed(conn, tmp_path):
     publish(conn, bundle(tmp_path), tmp_path)
-    candidates = AdvisorRepository(conn).list_model_analysis_candidates()
+    candidates = AdvisorRepository(conn).list_model_analysis_candidates(as_of=datetime.now(timezone.utc))
     assert all(not c["listings"] for c in candidates)
     assert all(s["consumption_l_100km"] is None for c in candidates for s in c["specs"])
     unknown = next(c for c in candidates if c["vehicle"]["model_year"] is None)
@@ -524,13 +524,13 @@ def test_permitted_facts_feed_both_consumers_and_revocation_removes_them(
         == expected_identity
     )
     repo = AdvisorRepository(conn)
-    candidates = repo.list_candidates()
+    candidates = repo.list_candidates(as_of=datetime.now(timezone.utc))
     assert len(candidates) == 1
     assert identity(candidates[0]["spec"]) == expected_identity
     assert candidates[0]["spec"]["consumption_l_100km"] == 4.5
     result = score_recommendations(
         AdvisorRecommendationRequest(budget_max_eur=15000, primary_use="city"),
-        candidates,
+        candidates, as_of=datetime.now(timezone.utc),
     )
     items = result.items
     assert len(items) == 1 and items[0].vehicle.catalog_version == 2
@@ -546,30 +546,33 @@ def test_permitted_facts_feed_both_consumers_and_revocation_removes_them(
     assert any(p["decision_id"] for p in saved["provenance"] if p["metric"] == "seats")
     analysis = next(
         c
-        for c in repo.list_model_analysis_candidates()
+        for c in repo.list_model_analysis_candidates(as_of=datetime.now(timezone.utc))
         if c["vehicle"]["id"] == spec["vehicle_id"]
     )
     assert analysis["listings"][0]["price_eur"] == 10000
     assert identity(analysis["specs"][0]) == expected_identity
     assert analysis["specs"][0]["consumption_l_100km"] == 4.5
+    later = datetime.now(timezone.utc) + timedelta(days=40)
+    assert all(not c["listings"] for c in repo.list_model_analysis_candidates(as_of=later))
     conn.execute(
         "UPDATE listings SET last_seen_at = now() - interval '40 days', first_seen_at = now() - interval '50 days' WHERE id = %s",
         (listing_id,),
     )
-    assert not repo.list_candidates()
-    assert all(not c["listings"] for c in repo.list_model_analysis_candidates())
+    assert not repo.list_candidates(as_of=datetime.now(timezone.utc))
+    analysis = repo.list_model_analysis_candidates(as_of=datetime.now(timezone.utc))
+    assert all(not c["listings"] for c in analysis)
     conn.execute(
         "UPDATE sources SET ranking_permission = 'not_permitted' WHERE id = %s",
         (source_id,),
     )
     analysis = next(
         c
-        for c in repo.list_model_analysis_candidates()
+        for c in repo.list_model_analysis_candidates(as_of=datetime.now(timezone.utc))
         if c["vehicle"]["id"] == spec["vehicle_id"]
     )
     assert analysis["specs"][0]["consumption_l_100km"] is None
     assert analysis["specs"][0]["fuel_type"] is None
-    assert not repo.list_candidates()
+    assert not repo.list_candidates(as_of=datetime.now(timezone.utc))
 
 
 def test_publish_rechecks_artifacts_and_identity_collision_rolls_back(conn, tmp_path):
@@ -861,13 +864,14 @@ def test_car_decision_flows_never_return_two_wheelers(conn, tmp_path, vehicle_ty
     spec = publish_offer_ready(conn, tmp_path, vehicle_type)
     is_car = vehicle_type == "car"
     repo = AdvisorRepository(conn)
-    candidates = repo.list_candidates()
+    candidates = repo.list_candidates(as_of=datetime.now(timezone.utc))
     assert [c["vehicle"]["id"] for c in candidates] == (
         [spec["vehicle_id"]] if is_car else []
     )
-    excluded = repo.count_excluded_candidates()
+    excluded = repo.count_excluded_candidates(as_of=datetime.now(timezone.utc))
     assert excluded.get("unsupported_vehicle_type", 0) == (0 if is_car else 1)
-    analysis_ids = {c["vehicle"]["id"] for c in repo.list_model_analysis_candidates()}
+    analysis = repo.list_model_analysis_candidates(as_of=datetime.now(timezone.utc))
+    analysis_ids = {c["vehicle"]["id"] for c in analysis}
     assert (spec["vehicle_id"] in analysis_ids) is is_car
     vehicles = VehiclesRepository(conn)
     app.dependency_overrides[get_vehicles_repository] = lambda: vehicles
@@ -963,7 +967,7 @@ def insert_offer(conn, spec, *, age_days=0):
 def test_variant_without_offer_is_ranked_at_its_list_price(conn, tmp_path):
     spec = publish_list_price_ready(conn, tmp_path)
     repo = AdvisorRepository(conn)
-    candidates = repo.list_candidates()
+    candidates = repo.list_candidates(as_of=datetime.now(timezone.utc))
     assert [(c["spec"]["id"], c["price_basis"]) for c in candidates] == [
         (spec["id"], "list_price")
     ]
@@ -972,7 +976,7 @@ def test_variant_without_offer_is_ranked_at_its_list_price(conn, tmp_path):
     assert candidates[0]["list_price"]["trim_label"] == "Synthetic Trim 50/68"
     assert candidates[0]["list_price"]["decision_id"] is not None
     request = AdvisorRecommendationRequest(budget_max_eur=15000, primary_use="city")
-    result = score_recommendations(request, candidates)
+    result = score_recommendations(request, candidates, as_of=datetime.now(timezone.utc))
     items = result.items
     assert [(i.price_basis, i.offer, i.list_price.price_eur) for i in items] == [
         ("list_price", None, 12200.01)
@@ -1006,10 +1010,10 @@ def test_variant_without_offer_is_ranked_at_its_list_price(conn, tmp_path):
 
     # A stale offer is not eligible, so the list price still stands in for it.
     insert_offer(conn, spec, age_days=40)
-    assert [c["price_basis"] for c in repo.list_candidates()] == ["list_price"]
+    assert [c["price_basis"] for c in repo.list_candidates(as_of=datetime.now(timezone.utc))] == ["list_price"]
     # An eligible offer replaces the list-price candidate: current behaviour.
     insert_offer(conn, spec)
-    candidates = repo.list_candidates()
+    candidates = repo.list_candidates(as_of=datetime.now(timezone.utc))
     assert [c["price_basis"] for c in candidates] == ["offer"]
     assert candidates[0]["offer"]["price_eur"] == 11000
 
@@ -1017,17 +1021,17 @@ def test_variant_without_offer_is_ranked_at_its_list_price(conn, tmp_path):
 def test_list_price_from_an_unreviewed_source_is_excluded_and_counted(conn, tmp_path):
     publish_list_price_ready(conn, tmp_path, permission="manual_validation_only")
     repo = AdvisorRepository(conn)
-    assert repo.list_candidates() == []
-    excluded = repo.count_excluded_candidates()
+    assert repo.list_candidates(as_of=datetime.now(timezone.utc)) == []
+    excluded = repo.count_excluded_candidates(as_of=datetime.now(timezone.utc))
     # The other synthetic cars have no list price at all.
     assert excluded["missing_list_price"] >= 1
     conn.execute(
         "UPDATE sources SET ranking_permission = 'permitted' WHERE source_key = 'synthetic-v2'"
     )
-    permitted = repo.count_excluded_candidates()
+    permitted = repo.count_excluded_candidates(as_of=datetime.now(timezone.utc))
     # Seed offers from unreviewed sources keep their own count; the variant leaves it.
     assert permitted.get("source_not_permitted", 0) == excluded["source_not_permitted"] - 1
-    assert [c["price_basis"] for c in repo.list_candidates()] == ["list_price"]
+    assert [c["price_basis"] for c in repo.list_candidates(as_of=datetime.now(timezone.utc))] == ["list_price"]
 
 
 def publish_phev_ready(conn, tmp_path, data=None):
@@ -1072,14 +1076,14 @@ def test_plug_in_hybrids_get_the_advisor_fuel_names_and_petrol_ones_rank(
         "metro-g2-phev-diesel": "plug_in_hybrid_diesel",
     }
     repo = AdvisorRepository(conn)
-    candidates = repo.list_candidates()
+    candidates = repo.list_candidates(as_of=datetime.now(timezone.utc))
     assert [(c["spec"]["variant_key"], c["spec"]["fuel_type"]) for c in candidates] == [
         ("metro-g2-phev", "plug_in_hybrid_petrol")
     ]
-    assert repo.count_excluded_candidates()["unsupported_fuel_type"] == 1
+    assert repo.count_excluded_candidates(as_of=datetime.now(timezone.utc))["unsupported_fuel_type"] == 1
     items = score_recommendations(
         AdvisorRecommendationRequest(budget_max_eur=15000, primary_use="city"),
-        candidates,
+        candidates, as_of=datetime.now(timezone.utc),
     ).items
     assert [i.selected_spec.variant_key for i in items] == ["metro-g2-phev"]
 
@@ -1118,9 +1122,9 @@ def test_exclusion_counts_count_alternatives_not_vehicles(conn, tmp_path):
         "SELECT * FROM vehicle_specs WHERE variant_key = 'metro-g1-ice'"
     ).fetchone()
     repo = AdvisorRepository(conn)
-    before = repo.count_excluded_candidates()
+    before = repo.count_excluded_candidates(as_of=datetime.now(timezone.utc))
     insert_offer(conn, spec, age_days=40)
-    after = repo.count_excluded_candidates()
+    after = repo.count_excluded_candidates(as_of=datetime.now(timezone.utc))
     assert after.get("stale_offer", 0) == before.get("stale_offer", 0) + 1
     # The same variant still counts once for its missing list price: every v2 car
     # variant of the fixture lacks one, this one included.

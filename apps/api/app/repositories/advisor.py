@@ -402,11 +402,7 @@ class AdvisorRepository:
     def __init__(self, conn) -> None:
         self.conn = conn
 
-    def list_candidates(
-        self,
-        *,
-        as_of: datetime | None = None,
-    ) -> list[dict[str, Any]]:
+    def list_candidates(self, *, as_of: datetime) -> list[dict[str, Any]]:
         """Offer candidates, then variants with no eligible offer at list price (ADR-013).
 
         Both branches run in one statement, so they share one snapshot: an offer
@@ -490,11 +486,7 @@ class AdvisorRepository:
             for row in rows
         ]
 
-    def count_excluded_candidates(
-        self,
-        *,
-        as_of: datetime | None = None,
-    ) -> dict[str, int]:
+    def count_excluded_candidates(self, *, as_of: datetime) -> dict[str, int]:
         evaluation_time = _as_utc(as_of)
         fresh_since = evaluation_time - timedelta(days=FRESHNESS_DAYS)
         rows = self.conn.execute(
@@ -594,8 +586,8 @@ class AdvisorRepository:
             counts[row["reason"]] = counts.get(row["reason"], 0) + row["excluded_count"]
         return counts
 
-    def list_model_analysis_candidates(self) -> list[dict[str, Any]]:
-        evaluation_time = datetime.now(timezone.utc)
+    def list_model_analysis_candidates(self, *, as_of: datetime) -> list[dict[str, Any]]:
+        evaluation_time = _as_utc(as_of)
         rows = self.conn.execute(
             _vehicle_spec_columns("s", "NULL::numeric")
             + _OFFER_COLUMNS
@@ -980,9 +972,7 @@ def _trusted_metric(
     return None
 
 
-def _as_utc(value: datetime | None) -> datetime:
-    if value is None:
-        return datetime.now(timezone.utc)
+def _as_utc(value: datetime) -> datetime:
     if value.tzinfo is None:
         return value.replace(tzinfo=timezone.utc)
     return value.astimezone(timezone.utc)

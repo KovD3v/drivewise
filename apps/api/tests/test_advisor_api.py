@@ -343,7 +343,7 @@ def test_model_analysis_repository_uses_broad_exact_spec_query():
     conn = RecordingConnection()
     repository = AdvisorRepository(conn)
 
-    assert repository.list_model_analysis_candidates() == []
+    assert repository.list_model_analysis_candidates(as_of=datetime.now(timezone.utc)) == []
     sql, params = conn.calls[0]
     assert len(params) == 2
     assert "LEFT JOIN catalog_analysis_specs" in sql

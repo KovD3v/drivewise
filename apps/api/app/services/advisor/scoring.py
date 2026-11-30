@@ -222,7 +222,7 @@ def score_recommendations(
     request: AdvisorRecommendationRequest,
     candidates: list[dict[str, Any]],
     *,
-    as_of: datetime | None = None,
+    as_of: datetime,
     initial_excluded_counts: dict[str, int] | None = None,
     pending_garage: Mapping[str, float] | None = None,
 ) -> AdvisorScoringResult:
@@ -233,7 +233,7 @@ def score_recommendations(
     that a known measure already rules out is excluded; every other vehicle
     stays ``insufficient_data`` until the garage fit can be evaluated.
     """
-    evaluation_time = _as_aware_datetime(as_of) or datetime.now(timezone.utc)
+    evaluation_time = _as_aware_datetime(as_of)
     excluded = Counter(initial_excluded_counts or {})
     weights = _normalized_weights(request)
     scored_by_group: dict[str, list[AdvisorRecommendationItem]] = {

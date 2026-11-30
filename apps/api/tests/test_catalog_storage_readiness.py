@@ -5,6 +5,7 @@ price and URL is invented (ADR-011); the evidence kind is `sourced` only so that
 permission switch, the one thing under test, decides what the read catalogue shows.
 """
 
+from datetime import datetime, timezone
 import copy
 import hashlib
 from decimal import Decimal
@@ -296,7 +297,7 @@ def test_a_synthetic_bundle_is_published_only_once_its_sources_are_permitted(
         "SELECT body_style FROM catalog_analysis_specs WHERE variant_key = 'tavo-petrol'"
     ).fetchone()
     assert analysis["body_style"] is None
-    assert AdvisorRepository(conn).list_candidates() == []
+    assert AdvisorRepository(conn).list_candidates(as_of=datetime.now(timezone.utc)) == []
 
     conn.execute(
         "UPDATE sources SET ranking_permission = 'permitted' "
@@ -373,7 +374,7 @@ def test_a_synthetic_bundle_is_published_only_once_its_sources_are_permitted(
     assert facts[("tavo-petrol", "seats")]["published_basis"] == "exact"
 
     # Both car variants rank, each at its list price and its published consumption.
-    candidates = AdvisorRepository(conn).list_candidates()
+    candidates = AdvisorRepository(conn).list_candidates(as_of=datetime.now(timezone.utc))
     by_variant = {c["spec"]["variant_key"]: c for c in candidates}
     assert set(by_variant) == {"tavo-petrol", "tavo-electric"}
     assert by_variant["tavo-petrol"]["spec"]["consumption_l_100km"] == Decimal("5.9")
@@ -384,7 +385,7 @@ def test_a_synthetic_bundle_is_published_only_once_its_sources_are_permitted(
     # Ranking keeps one variant per model family, so each is scored on its own.
     request = AdvisorRecommendationRequest(budget_max_eur=35000, primary_use="family")
     items = {
-        key: score_recommendations(request, [candidate]).items
+        key: score_recommendations(request, [candidate], as_of=datetime.now(timezone.utc)).items
         for key, candidate in by_variant.items()
     }
     assert {key: len(found) for key, found in items.items()} == {
@@ -441,7 +442,8 @@ def test_a_later_bundle_fills_an_unknown_body_style_with_its_evidence(
     conn.execute(
         "UPDATE sources SET ranking_permission = 'permitted' WHERE source_key = 'coachwork-notes'"
     )
-    assert {c["spec"]["variant_key"] for c in AdvisorRepository(conn).list_candidates()} == {
+    candidates = AdvisorRepository(conn).list_candidates(as_of=datetime.now(timezone.utc))
+    assert {c["spec"]["variant_key"] for c in candidates} == {
         "tavo-petrol",
         "tavo-electric",
     }

@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from uuid import UUID
 
 import pytest
@@ -165,7 +166,7 @@ class FakeAdvisorRepository:
     def __init__(self, candidates: list[dict]) -> None:
         self.candidates = candidates
 
-    def list_model_analysis_candidates(self):
+    def list_model_analysis_candidates(self, *, as_of):
         return self.candidates
 
 
@@ -437,7 +438,7 @@ def test_model_analysis_uses_exact_selected_variant_for_price_energy_and_checks(
             usage_profile=["mixed"],
             analysis_scope=["price", "maintenance", "red_flags", "tco"],
         ),
-        [candidate],
+        [candidate], as_of=datetime.now(timezone.utc),
     )
     assert electric.resolved_spec is not None
     assert electric.resolved_spec.id == electric_spec_id
@@ -455,7 +456,7 @@ def test_model_analysis_uses_exact_selected_variant_for_price_energy_and_checks(
             usage_profile=["mixed"],
             analysis_scope=["price", "maintenance", "red_flags", "tco"],
         ),
-        [candidate],
+        [candidate], as_of=datetime.now(timezone.utc),
     )
     assert default_variant.resolved_spec is not None
     assert default_variant.resolved_spec.id == petrol_spec["id"]
@@ -495,7 +496,7 @@ def test_model_analysis_says_where_its_reference_price_comes_from(
     }
     result = build_model_analysis(
         ModelAnalysisRequest(vehicle_id=vehicle_id, analysis_scope=["price"]),
-        [candidate],
+        [candidate], as_of=datetime.now(timezone.utc),
     )
     assert result.estimated_costs.market_reference_price_eur == expected_price
     reference = [line for line in result.assumptions if "prezzo di riferimento" in line.lower()]
@@ -504,7 +505,9 @@ def test_model_analysis_says_where_its_reference_price_comes_from(
 
 def test_model_analysis_quotes_the_shared_energy_prices_in_italian():
     result = build_model_analysis(
-        ModelAnalysisRequest(vehicle_id=UUID("00000000-0000-4000-8000-0000000000c2")), []
+        ModelAnalysisRequest(vehicle_id=UUID("00000000-0000-4000-8000-0000000000c2")),
+        [],
+        as_of=datetime.now(timezone.utc),
     )
     assert (
         "Il carburante è stimato a 1,92 €/L e l’elettricità a 0,30 €/kWh "
