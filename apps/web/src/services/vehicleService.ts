@@ -9,35 +9,34 @@ import {
   isApiNotFoundError,
   type AdvisorMetricProvenance,
   type ListPrice,
+  type ScalarBasis,
   type SourceProvenance,
   type VehicleDetail,
   type VehicleSummary,
+  type VehicleType,
 } from "@/api/drivewise";
-import type { Credit, ScalarBasis } from "@/components/vehicle/source-facts";
 
-export type { Credit };
-
-export type VehicleTypeKey = "car" | "motorcycle" | "scooter";
+/** One licensed source behind the facts on a screen. */
+export type Credit = { name: string; url: string | null; license: string | null };
 
 /** Base price of a legacy catalogue row. Never a list price and never an offer. */
-export type Pricing = { new_price_estimate: number | null; currency: string | null };
-export type Powertrain = { fuel?: string | null };
+type Pricing = { new_price_estimate: number | null };
+type Powertrain = { fuel?: string | null };
 
-export type CarDimensions = {
+type CarDimensions = {
   length_mm?: number | null;
-  width_with_mirrors_mm?: number | null;
   height_mm?: number | null;
   boot_liters?: number | null;
 };
 
-export type TwoWheelFacts = {
+type TwoWheelFacts = {
   seat_height_mm: number | null;
   wet_weight_kg: number | null;
   fuel_tank_capacity_liters: number | null;
   underseat_storage_liters: number | null;
 };
 
-export type Consumption = {
+type Consumption = {
   liquid_l_100km: number | null;
   liquid_basis: ScalarBasis;
   energy_kwh_100km: number | null;
@@ -46,7 +45,7 @@ export type Consumption = {
 
 export type Vehicle = {
   id: string;
-  vehicle_type: VehicleTypeKey;
+  vehicle_type: VehicleType;
   brand: string;
   model: string;
   category: string;
@@ -87,7 +86,7 @@ type SpecInput = {
 };
 
 /** A list item, a detail or a ranked vehicle; detail and ranking add one spec. */
-export type ApiVehicleInput = Omit<VehicleSummary, "vehicle_type"> & {
+type ApiVehicleInput = Omit<VehicleSummary, "vehicle_type"> & {
   vehicle_type?: VehicleSummary["vehicle_type"];
   provenance?: SourceProvenance[];
   specs?: SpecInput[];
@@ -124,7 +123,7 @@ export function fromApiVehicle(v: ApiVehicleInput, specId?: string): Vehicle {
     brand: v.make,
     model: v.model,
     category: v.body_style ?? UNKNOWN_CATEGORY,
-    pricing: { new_price_estimate: v.base_price_eur, currency: "EUR" },
+    pricing: { new_price_estimate: v.base_price_eur },
     list_price: spec?.list_price ?? null,
     // Catalog v2 keeps the fuel on the version; a legacy row keeps it on the vehicle.
     powertrain: { fuel: v.fuel_type ?? spec?.fuel_type ?? null },
@@ -149,7 +148,7 @@ export function fromApiVehicle(v: ApiVehicleInput, specId?: string): Vehicle {
 
 const PAGE = 100;
 
-export async function getVehiclesByType(type: VehicleTypeKey): Promise<Vehicle[]> {
+export async function getVehiclesByType(type: VehicleType): Promise<Vehicle[]> {
   const result: Vehicle[] = [];
   for (let offset = 0; ; offset += PAGE) {
     const page = await fetchVehicles({ vehicle_type: type, limit: PAGE, offset });

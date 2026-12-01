@@ -1,4 +1,5 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useRef, type CSSProperties, type ReactNode } from "react";
+import { usePauseOffscreen } from "@/components/motion/use-pause-offscreen";
 import { PastelCar, PastelMoto, PastelScooter } from "./PastelVehicles";
 
 /**
@@ -97,13 +98,7 @@ type Vars = CSSProperties & Record<`--${string}`, string | number>;
 export function DecisionPipeline({ className = "" }: { className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const io = new IntersectionObserver(([e]) => el.classList.toggle("dp-paused", !e?.isIntersecting));
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
+  usePauseOffscreen(ref);
 
   return (
     <div
@@ -114,16 +109,13 @@ export function DecisionPipeline({ className = "" }: { className?: string }) {
     >
       <style>{CSS}</style>
       <div className="dp-stage">
-        {/* fondo */}
         <div className="dp-bg" aria-hidden />
 
-        {/* intestazione */}
         <div className="dp-head" aria-hidden>
           <span className="dp-live" />
           DriveWise Motore decisionale
         </div>
 
-        {/* linee della pipeline */}
         <svg className="dp-lines" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden>
           {LANES.map((y) => (
             <path key={y} d={`M0 ${y * 9} C 280 ${y * 9}, 400 470, 560 470`} />
@@ -131,7 +123,6 @@ export function DecisionPipeline({ className = "" }: { className?: string }) {
           <path className="dp-out" d="M1125 440 H1172" />
         </svg>
 
-        {/* flusso di dati */}
         <div className="dp-flow" aria-hidden="true">
           {DATA.map((d, i) => {
             const lane = LANES[i % LANES.length] ?? 50;
@@ -154,7 +145,6 @@ export function DecisionPipeline({ className = "" }: { className?: string }) {
         {/* scene: una per veicolo */}
         {VEHICLES.map((veh, i) => (
           <div key={veh.key} className="dp-scene" data-i={i} style={{ "--delay": `${i * 6}s` } as Vars} aria-hidden>
-            {/* contatore */}
             <div className="dp-count">
               <strong style={{ "--to": 120 } as Vars} />
               <span>
@@ -164,7 +154,6 @@ export function DecisionPipeline({ className = "" }: { className?: string }) {
               </span>
             </div>
 
-            {/* veicolo */}
             <div className="dp-veh">
               <div className="dp-podium" />
               <div className="dp-img" style={{ "--ar": veh.aspect } as Vars}>
@@ -269,7 +258,6 @@ const CSS = `
 .dp-card b{ font-size:1.02cqw; font-weight:700; line-height:1.2; }
 .dp-mint{--tone:var(--mint)} .dp-sky{--tone:var(--sky)} .dp-peach{--tone:var(--peach)} .dp-lavender{--tone:var(--lavender)} .dp-butter{--tone:var(--butter)}
 
-/* scene */
 .dp-scene{ position:absolute; inset:0; opacity:0; animation:dp-scene 18s ease-in-out infinite both; animation-delay:var(--delay); }
 .dp-scene *{ animation-delay:var(--delay); }
 
@@ -317,9 +305,6 @@ const CSS = `
   background:var(--mint); color:var(--mint-ink); }
 .dp-card-out li.dp-trade{ background:#FFF7F2; }
 .dp-card-out li.dp-trade i{ background:var(--peach); color:var(--peach-ink); }
-
-/* pausa fuori schermo */
-.dp-paused, .dp-paused *, .dp-paused *::after{ animation-play-state:paused !important; }
 
 /* ------------ keyframes (ciclo 18 s, ogni scena vive nel primo terzo) ------------ */
 @keyframes dp-pulse{ 0%,100%{opacity:1} 50%{opacity:.35} }

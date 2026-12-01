@@ -1,21 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { LegalPage, type LegalSection } from "@/components/legal/LegalLayout";
+import { pageHead } from "@/lib/page-head";
 
 const title = "Privacy | DriveWise";
 const description =
   "Come DriveWise raccoglie, usa e protegge i dati della Scelta Guidata: trasparenza su IA, cookie e diritti GDPR.";
 
 export const Route = createFileRoute("/privacy")({
-  head: () => ({
-    meta: [
-      { title },
-      { name: "description", content: description },
-      { property: "og:title", content: title },
-      { property: "og:description", content: description },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
+  head: () => pageHead({ title, description }),
   component: PrivacyPage,
 });
 

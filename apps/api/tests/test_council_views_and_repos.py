@@ -1,5 +1,6 @@
 """Migration 0015 (v2 read-view pivot), the migration lock and repository hardening."""
 
+from datetime import datetime, timezone
 import os
 import threading
 import time
@@ -8,19 +9,18 @@ from uuid import uuid4
 
 import psycopg
 import pytest
-from psycopg import sql
-from psycopg.rows import dict_row
 
 from app.db import migrations
 from app.db.migrations import MIGRATIONS_PATH, run_migrations
 from app.repositories.advisor import AdvisorRepository
+from app.repositories.catalog_read import contains_pattern
 from app.repositories.documents import DocumentsRepository
 from app.repositories.filters import DocumentFilters, ListingFilters, VehicleFilters
 from app.repositories.listings import ListingsRepository
-from app.repositories.vehicles import VehiclesRepository, contains_pattern
+from app.repositories.vehicles import VehiclesRepository
 from app.schemas.listings import ListingWithVehicle
 from app.schemas.vehicles import VehicleDetail
-from test_catalog_v2_publication import (
+from conftest import (
     add_fact,
     add_list_price,
     bundle,
@@ -30,26 +30,8 @@ from test_catalog_v2_publication import (
 
 
 @pytest.fixture
-def db():
-    url = os.getenv("TEST_DATABASE_URL")
-    if not url:
-        pytest.skip("TEST_DATABASE_URL is not configured")
-    run_migrations(url)
-    with psycopg.connect(url, row_factory=dict_row, autocommit=True) as connection:
-        with connection.transaction(force_rollback=True):
-            schema = f"council_views_{uuid4().hex}"
-            connection.execute(
-                sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema))
-            )
-            connection.execute(
-                sql.SQL("SET LOCAL search_path TO {}, public").format(
-                    sql.Identifier(schema)
-                )
-            )
-            for migration in sorted(MIGRATIONS_PATH.glob("*.sql")):
-                if not migration.name.startswith("0001"):
-                    connection.execute(migration.read_text())
-            yield connection
+def db(conn):
+    return conn
 
 
 def permitted_bundle(tmp_path):
@@ -225,17 +207,18 @@ def test_read_specs_publish_v2_dimensions_and_power(db, tmp_path):
     assert rows["metro-g2-hev"]["power_kw"] is None
     assert rows["metro-g2-phev"]["power_kw"] == Decimal("180")
 
-    detail = VehiclesRepository(db).get_vehicle(vehicle_id(db, "metro-g1-2026"))
-    VehicleDetail.model_validate(detail)
-    spec = next(s for s in detail["specs"] if s["variant_key"] == "metro-g1-ice")
-    assert spec["dimensions"]["width_mm"] == 1750
-    assert spec["powertrain"]["power_kw"] == Decimal("74")
-    assert spec["powertrain"]["displacement_cc"] == 999
+    detail = VehicleDetail.model_validate(
+        VehiclesRepository(db).get_vehicle(vehicle_id(db, "metro-g1-2026"))
+    )
+    spec = next(s for s in detail.specs if s.variant_key == "metro-g1-ice")
+    assert spec.dimensions.width_mm == 1750
+    assert spec.powertrain.power_kw == 74
+    assert spec.powertrain.displacement_cc == 999
 
 
 def test_advisor_reads_the_same_v2_dimensions_and_power_as_the_detail(db, tmp_path):
     publish_dimensioned(db, tmp_path)
-    candidates = AdvisorRepository(db).list_candidates()
+    candidates = AdvisorRepository(db).list_candidates(as_of=datetime.now(timezone.utc))
     ice = next(c for c in candidates if c["spec"]["variant_key"] == "metro-g1-ice")
     context = ice["decision_context"]
     assert context["dimensions"]["length_mm"] == 4010
@@ -297,77 +280,32 @@ def test_user_wildcards_match_literally(db, tmp_path):
     assert repo.list_vehicles(VehicleFilters(model="\\")) == []
 
 
-class RecordingConnection:
-    def __init__(self) -> None:
-        self.query = ""
-        self.params: list[object] = []
-
-    def execute(self, query, params=None):
-        self.query, self.params = query, params
-        return self
-
-    def fetchall(self):
-        return []
-
-    def __iter__(self):
-        return iter([])
-
-
 def test_contains_pattern_escapes_like_wildcards():
     assert contains_pattern("ab") == "%ab%"
     assert contains_pattern("50%_off\\x") == "%50\\%\\_off\\\\x%"
 
 
-def test_repositories_escape_every_user_pattern():
-    vehicles = RecordingConnection()
-    VehiclesRepository(vehicles).list_vehicles(VehicleFilters(make="a_b", model="c%"))
-    assert "v.make ILIKE %s ESCAPE '\\'" in vehicles.query
-    assert "v.model ILIKE %s ESCAPE '\\'" in vehicles.query
-    assert vehicles.params[:2] == ["%a\\_b%", "%c\\%%"]
+def test_repositories_escape_every_user_pattern(db):
+    vehicles = VehiclesRepository(db)
+    assert vehicles.list_vehicles(VehicleFilters(make="iat"))
+    assert vehicles.list_vehicles(VehicleFilters(make="_iat")) == []
+    assert vehicles.list_vehicles(VehicleFilters(model="%")) == []
 
-    listings = RecordingConnection()
-    ListingsRepository(listings).list_listings(
-        ListingFilters(make="a_b", model="c%", location_region="x_y")
+    listings = ListingsRepository(db)
+    assert listings.list_listings(ListingFilters(make="iat", location_region="iemont"))
+    assert listings.list_listings(ListingFilters(make="_iat")) == []
+    assert listings.list_listings(ListingFilters(model="%")) == []
+    assert listings.list_listings(ListingFilters(location_region="_iemont")) == []
+
+    documents = DocumentsRepository(db)
+    assert documents.list_documents(DocumentFilters(q="Panda"))
+    assert documents.list_documents(DocumentFilters(q="%")) == []
+    assert documents.search_document_candidates(
+        query="anda", tokens=("anda",), document_type=None, limit=5
     )
-    for column in ("v.make", "v.model", "l.location_region"):
-        assert f"{column} ILIKE %s ESCAPE '\\'" in listings.query
-    assert listings.params[:3] == ["%a\\_b%", "%c\\%%", "%x\\_y%"]
-
-    documents = RecordingConnection()
-    DocumentsRepository(documents).list_documents(DocumentFilters(q="10%"))
-    assert documents.query.count("ESCAPE '\\'") == 2
-    assert documents.params[:2] == ["%10\\%%", "%10\\%%"]
-
-    search = RecordingConnection()
-    DocumentsRepository(search).search_document_candidates(
-        query="a_b", tokens=("a_b",), document_type=None, limit=5
-    )
-    assert search.query.count("ESCAPE '\\'") == 4
-    assert search.params == ["%a\\_b%"] * 4 + [5]
-
-
-def test_migration_runner_takes_the_lock_before_reading_the_ledger(monkeypatch):
-    statements: list[str] = []
-
-    class FakeConnection:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_):
-            return False
-
-        def execute(self, query, params=None):
-            statements.append(query.strip())
-            return self
-
-        def fetchall(self):
-            return []
-
-    monkeypatch.setattr(migrations, "load_migrations", lambda: [])
-    monkeypatch.setattr(migrations.psycopg, "connect", lambda _url: FakeConnection())
-    migrations.run_migrations("postgresql://unused")
-    assert statements[0] == "SELECT pg_advisory_xact_lock(%s)"
-    assert statements[1].startswith("CREATE TABLE IF NOT EXISTS drivewise_schema_migrations")
+    assert documents.search_document_candidates(
+        query="_anda", tokens=("_anda",), document_type=None, limit=5
+    ) == []
 
 
 def test_concurrent_runner_waits_for_the_migration_lock():

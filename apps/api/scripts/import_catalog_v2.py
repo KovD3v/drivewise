@@ -1,26 +1,24 @@
 """Stage an artifact-backed bundle, or explicitly publish a staged batch."""
 
 import argparse
-import os
 import sys
 from pathlib import Path
 from uuid import UUID
 
 import psycopg
-from psycopg.rows import dict_row
 from pydantic import ValidationError
 
-from app.core.config import PROJECT_ROOT, load_env_file
-from app.core.database_url import contains_placeholder_database_url
-from app.ingestion.catalog import CatalogValidationError
+from app.core.config import PROJECT_ROOT
+from app.core.database_url import connect, script_database_url
+from app.catalog.contract import CatalogValidationError
 from app.ingestion.catalog_v2 import load_catalog_v2
 from app.ingestion.catalog_v2_writer import (
     SyntheticSourceError,
     check_synthetic_sources,
     publish_catalog_v2,
     stage_catalog_v2,
-    verify_artifacts,
 )
+from app.ingestion.files import verify_artifacts
 
 
 def main(argv=None, env_path=PROJECT_ROOT / ".env") -> int:
@@ -50,16 +48,13 @@ def main(argv=None, env_path=PROJECT_ROOT / ".env") -> int:
             verify_artifacts(payload, args.artifact_root)
             print("Catalog v2 and artifact hashes are valid.")
             return 0
-        load_env_file(env_path)
-        database_url = os.getenv("DATABASE_URL", "").strip()
-        if not database_url or contains_placeholder_database_url(database_url):
-            print(
-                "Configure DATABASE_URL before staging or publishing.", file=sys.stderr
-            )
+        refusal = "Configure DATABASE_URL before staging or publishing."
+        database_url = script_database_url(
+            env_path, missing=refusal, placeholder=refusal
+        )
+        if database_url is None:
             return 1
-        with psycopg.connect(
-            database_url, row_factory=dict_row, autocommit=True
-        ) as conn:
+        with connect(database_url, autocommit=True) as conn:
             if args.stage:
                 batch_id = stage_catalog_v2(
                     conn, payload, artifact_root=args.artifact_root

@@ -1,13 +1,14 @@
-import { Reveal, RevealItem } from "./Reveal";
-import { RevealText } from "./DesignEffects";
+import { Reveal, RevealItem } from "@/components/motion/Reveal";
+import { RevealText } from "@/components/motion/DesignEffects";
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { Play } from "lucide-react";
-import { CtaButton } from "./CtaButton";
+import { CtaButton } from "@/components/site/CtaButton";
 import { DecisionBar } from "./DecisionBar";
 import { DecisionNetwork } from "./DecisionNetwork";
 import { HeroStory } from "./HeroStory";
 import { track } from "@/lib/analytics";
+import { HOME_SECTION } from "@/components/site/home-sections";
 
 const SUBTITLE = "La scelta giusta di auto, moto e scooter, spiegata.";
 
@@ -29,7 +30,7 @@ export function Hero() {
 
   return (
     <section
-      id="top"
+      id={HOME_SECTION.top}
       className="relative scroll-mt-24 flex flex-col overflow-clip pt-32 pb-12 sm:pt-36 md:pb-16"
     >
       <div
@@ -77,7 +78,7 @@ export function Hero() {
               Inizia la scelta guidata
             </CtaButton>
             <CtaButton
-              href="#demo"
+              href={`#${HOME_SECTION.demo}`}
               variant="ghost"
               size="lg"
               onClick={() => track("landing_example_click")}

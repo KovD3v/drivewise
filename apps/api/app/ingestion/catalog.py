@@ -1,16 +1,13 @@
 import hashlib
 import json
-import re
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Literal
-from urllib.parse import urlparse
 from uuid import UUID, uuid4, uuid5
 
 from pydantic import (
     BaseModel,
-    ConfigDict,
     Field,
     ValidationError,
     field_validator,
@@ -18,9 +15,20 @@ from pydantic import (
 )
 from psycopg.types.json import Jsonb
 
+from app.catalog.contract import (
+    SUPPORTED_MARKET,
+    BodyStyle,
+    CatalogValidationError,
+    FuelType,
+    OfferCondition,
+    SourceRecord,
+    StrictModel,
+    validate_key,
+    validate_url,
+)
+
 
 SCHEMA_VERSION = 1
-KEY_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 SOURCE_NAMESPACE = UUID("c122e817-2f48-4ea9-8648-b115bc791fb5")
 VEHICLE_NAMESPACE = UUID("e98062b5-c1e1-43bc-95d3-d5fb5ef042bc")
 VARIANT_NAMESPACE = UUID("71b24cbd-74bb-4642-8a10-529085772138")
@@ -30,32 +38,6 @@ MAINTENANCE_ITEM_NAMESPACE = UUID("b4cbf797-413c-4ee5-b152-1e483fa73572")
 SAFETY_RATING_NAMESPACE = UUID("ac53e762-849a-49fa-9ef1-3dc003379119")
 FEATURE_NAMESPACE = UUID("422e3e4d-2895-49a5-9b3a-fc2e93c31e21")
 MEDIA_ASSET_NAMESPACE = UUID("d18a36ee-6e46-4379-90d1-93cbb1ed30b9")
-CatalogFuelType = Literal[
-    "diesel",
-    "electric",
-    "full_hybrid_petrol",
-    "hybrid_petrol",
-    "mild_hybrid_petrol",
-    "petrol",
-    "petrol_lpg",
-    "plug_in_hybrid_petrol",
-]
-CatalogBodyStyle = Literal[
-    "city_car",
-    "small_hatchback",
-    "hatchback",
-    "crossover",
-    "sedan",
-    "wagon",
-    "suv",
-    "mpv",
-    "van",
-]
-RankingPermission = Literal[
-    "permitted",
-    "not_permitted",
-    "manual_validation_only",
-]
 VEHICLE_PROVENANCE_FIELDS = (
     "canonical_key",
     "model_family_key",
@@ -117,40 +99,6 @@ PROFILE_COLLECTION_FIELDS = (
 )
 
 
-class CatalogValidationError(ValueError):
-    pass
-
-
-class StrictModel(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-
-class SourceRecord(StrictModel):
-    source_key: str = Field(min_length=1, max_length=120)
-    name: str = Field(min_length=1, max_length=200)
-    source_type: Literal["manual_seed", "public_dataset", "curated_internal"]
-    market: str = Field(default="IT", min_length=2, max_length=8)
-    ranking_permission: RankingPermission
-    url: str
-    license: str = Field(min_length=1, max_length=500)
-    notes: str | None = Field(default=None, max_length=2000)
-
-    @field_validator("source_key")
-    @classmethod
-    def validate_source_key(cls, value: str) -> str:
-        return _validate_key(value, "source_key")
-
-    @field_validator("market")
-    @classmethod
-    def normalize_market(cls, value: str) -> str:
-        return value.strip().upper()
-
-    @field_validator("url")
-    @classmethod
-    def validate_url(cls, value: str) -> str:
-        return _validate_url(value)
-
-
 class ProvenanceClaim(StrictModel):
     source_key: str = Field(min_length=1, max_length=120)
     source_url: str
@@ -160,7 +108,7 @@ class ProvenanceClaim(StrictModel):
     @field_validator("source_key")
     @classmethod
     def validate_source_key(cls, value: str) -> str:
-        return _validate_key(value, "source_key")
+        return validate_key(value, "source_key")
 
     @field_validator("source_url")
     @classmethod
@@ -190,7 +138,7 @@ class ProvenancedRecord(StrictModel):
     @field_validator("source_key")
     @classmethod
     def validate_source_key(cls, value: str) -> str:
-        return _validate_key(value, "source_key")
+        return validate_key(value, "source_key")
 
     @field_validator("source_url")
     @classmethod
@@ -213,12 +161,12 @@ class ChildSourceRecord(StrictModel):
     @field_validator("source_key")
     @classmethod
     def validate_source_key(cls, value: str) -> str:
-        return _validate_key(value, "source_key")
+        return validate_key(value, "source_key")
 
     @field_validator("source_url")
     @classmethod
     def validate_source_url(cls, value: str) -> str:
-        url = _validate_url(value)
+        url = validate_url(value)
         if not url.startswith("https://"):
             raise ValueError("child source URL must use https")
         return url
@@ -282,7 +230,7 @@ class MediaRecord(ChildSourceRecord):
     @field_validator("url")
     @classmethod
     def require_https(cls, value: str) -> str:
-        url = _validate_url(value)
+        url = validate_url(value)
         if not url.startswith("https://"):
             raise ValueError("media URL must use https")
         return url
@@ -294,13 +242,13 @@ class VehicleRecord(ProvenancedRecord):
     make: str = Field(min_length=1, max_length=100)
     model: str = Field(min_length=1, max_length=120)
     model_year: int = Field(strict=True, ge=1980, le=2100)
-    market: str = Field(default="IT", min_length=2, max_length=8)
+    market: str = Field(default=SUPPORTED_MARKET, min_length=2, max_length=8)
     provenance_claims: list[ProvenanceClaim] = Field(default_factory=list)
 
     @field_validator("canonical_key", "model_family_key")
     @classmethod
     def validate_keys(cls, value: str, info) -> str:
-        return _validate_key(value, info.field_name)
+        return validate_key(value, info.field_name)
 
     @field_validator("market")
     @classmethod
@@ -313,8 +261,8 @@ class VariantRecord(ProvenancedRecord):
     vehicle_key: str = Field(min_length=1, max_length=200)
     trim: str = Field(min_length=1, max_length=200)
     is_default: bool = Field(default=False, strict=True)
-    body_style: CatalogBodyStyle
-    fuel_type: CatalogFuelType
+    body_style: BodyStyle
+    fuel_type: FuelType
     list_price_eur: float | None = Field(default=None, strict=True, ge=0)
     drivetrain: str | None = Field(default=None, max_length=80)
     transmission: str | None = Field(default=None, max_length=120)
@@ -372,7 +320,7 @@ class VariantRecord(ProvenancedRecord):
     @field_validator("variant_key", "vehicle_key")
     @classmethod
     def validate_keys(cls, value: str, info) -> str:
-        return _validate_key(value, info.field_name)
+        return validate_key(value, info.field_name)
 
 
 class ListingRecord(ProvenancedRecord):
@@ -381,7 +329,7 @@ class ListingRecord(ProvenancedRecord):
     title: str = Field(min_length=1, max_length=300)
     price_eur: float = Field(strict=True, ge=0)
     mileage: int | None = Field(default=None, strict=True, ge=0)
-    condition: Literal["new", "used", "certified"]
+    condition: OfferCondition
     location_region: str | None = Field(default=None, max_length=120)
     listed_at: date | None = None
     valid_until: datetime | None = None
@@ -391,7 +339,7 @@ class ListingRecord(ProvenancedRecord):
     @field_validator("variant_key")
     @classmethod
     def validate_variant_key(cls, value: str) -> str:
-        return _validate_key(value, "variant_key")
+        return validate_key(value, "variant_key")
 
     @field_validator("valid_until")
     @classmethod
@@ -604,10 +552,10 @@ def import_catalog(
     ).fetchone()
     if (
         current_run is not None
-        and _row_value(current_run, "dataset_hash") == dataset_hash
+        and current_run["dataset_hash"] == dataset_hash
     ):
         return CatalogImportResult(
-            run_id=_row_value(current_run, "id"),
+            run_id=current_run["id"],
             dataset_hash=dataset_hash,
             status="unchanged",
             counts=ImportCounts(
@@ -639,7 +587,6 @@ def import_catalog(
             Jsonb(input_counts),
         ),
     )
-    _commit_if_needed(conn)
 
     counts = ImportCounts()
     try:
@@ -685,7 +632,6 @@ def import_catalog(
                 (Jsonb(completed_counts), run_id),
             )
     except Exception as error:
-        _rollback_if_needed(conn)
         conn.execute(
             """
             UPDATE import_runs
@@ -694,10 +640,8 @@ def import_catalog(
             """,
             (f"{error.__class__.__name__}: {str(error)[:400]}", run_id),
         )
-        _commit_if_needed(conn)
         raise
 
-    _commit_if_needed(conn)
     return CatalogImportResult(
         run_id=run_id,
         dataset_hash=dataset_hash,
@@ -723,7 +667,7 @@ def _supersede_completed_run(conn, dataset_hash: str, run_id: UUID) -> None:
     ).fetchone()
     if previous is None:
         return
-    previous_id = _row_value(previous, "id")
+    previous_id = previous["id"]
     conn.execute(
         "UPDATE listings SET import_run_id = %s WHERE import_run_id = %s",
         (run_id, previous_id),
@@ -771,7 +715,7 @@ def _upsert_sources(conn, sources: list[SourceRecord]) -> dict[str, UUID]:
             "SELECT id FROM sources WHERE source_key = %s",
             (source.source_key,),
         ).fetchone()
-        source_ids[source.source_key] = _row_value(row, "id")
+        source_ids[source.source_key] = row["id"]
     return source_ids
 
 
@@ -816,7 +760,7 @@ def _upsert_vehicles(
             "record_observed_at",
         )
         vehicle_id = (
-            _row_value(existing, "id")
+            existing["id"]
             if existing is not None
             else uuid5(VEHICLE_NAMESPACE, vehicle.canonical_key)
         )
@@ -853,7 +797,7 @@ def _upsert_vehicles(
                 default_variant.list_price_eur,
             ),
         ).fetchone()
-        vehicle_id = _row_value(row, "id")
+        vehicle_id = row["id"]
         vehicle_ids[vehicle.canonical_key] = vehicle_id
         _replace_provenance_set(
             conn,
@@ -917,7 +861,7 @@ def _upsert_variants(
             "record_observed_at",
         )
         variant_id = (
-            _row_value(existing, "id")
+            existing["id"]
             if existing is not None
             else uuid5(VARIANT_NAMESPACE, variant.variant_key)
         )
@@ -1040,7 +984,7 @@ def _upsert_variants(
                 Jsonb(variant.metadata),
             ),
         ).fetchone()
-        variant_id = _row_value(row, "id")
+        variant_id = row["id"]
         variant_ids[variant.variant_key] = variant_id
         _sync_variant_profile_children(conn, variant, variant_id, source_ids)
         _replace_provenance_set(
@@ -1068,32 +1012,28 @@ def _sync_variant_profile_children(
             "maintenance_schedule",
             "vehicle_maintenance_items",
             variant.maintenance_schedule,
-            lambda record: record.operation_code,
             _upsert_maintenance_item,
         ),
         (
             "safety_ratings",
             "vehicle_safety_ratings",
             variant.safety_ratings,
-            lambda record: f"{record.assessment_system}:{record.assessment_year}",
             _upsert_safety_rating,
         ),
         (
             "features",
             "vehicle_features",
             variant.features,
-            lambda record: record.feature_key,
             _upsert_feature,
         ),
         (
             "media",
             "vehicle_media_assets",
             variant.media,
-            lambda record: record.asset_key,
             _upsert_media_asset,
         ),
     )
-    for field_name, table, records, _key_function, upsert in configurations:
+    for field_name, table, records, upsert in configurations:
         if field_name not in variant.model_fields_set:
             continue
         retained_ids = [
@@ -1341,14 +1281,14 @@ def _upsert_listings(
             "last_seen_at",
         )
         listing_id = (
-            _row_value(existing, "id")
+            existing["id"]
             if existing is not None
             else uuid5(LISTING_NAMESPACE, f"{listing.source_key}:{listing.listing_ref}")
         )
         _track_status(existing, content_hash, counts)
         if (
             existing is not None
-            and _row_value(existing, "is_active")
+            and existing["is_active"]
             and not listing.is_active
         ):
             counts.deactivated += 1
@@ -1500,7 +1440,7 @@ def _upsert_provenance(
 def _track_status(existing: Any, content_hash: str, counts: ImportCounts) -> None:
     if existing is None:
         counts.inserted += 1
-    elif _row_value(existing, "content_hash") == content_hash:
+    elif existing["content_hash"] == content_hash:
         counts.unchanged += 1
     else:
         counts.updated += 1
@@ -1515,7 +1455,7 @@ def _reject_stale_record(
 ) -> None:
     if existing is None:
         return
-    current_observed_at = _row_value(existing, existing_observed_key)
+    current_observed_at = existing[existing_observed_key]
     if (
         current_observed_at is not None
         and incoming_observed_at < current_observed_at
@@ -1604,24 +1544,8 @@ def _json_default(value: Any) -> str:
     raise TypeError(f"Unsupported catalog value: {type(value).__name__}")
 
 
-def _validate_key(value: str, field_name: str) -> str:
-    if not KEY_PATTERN.fullmatch(value):
-        raise ValueError(
-            f"{field_name} must contain only lowercase letters, digits, '.', '_', or '-'"
-        )
-    return value
-
-
-def _validate_url(value: str) -> str:
-    normalized = value.strip()
-    parsed = urlparse(normalized)
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-        raise ValueError("URL must be an absolute http(s) URL")
-    return normalized
-
-
 def _validate_https_url(value: str) -> str:
-    normalized = _validate_url(value)
+    normalized = validate_url(value)
     if not normalized.startswith("https://"):
         raise ValueError("primary source URL must use https")
     return normalized
@@ -1646,17 +1570,3 @@ def _format_validation_error(error: ValidationError) -> str:
     return f"Catalog validation failed at {location}: {first['msg']}"
 
 
-def _row_value(row: Any, key: str) -> Any:
-    if isinstance(row, dict):
-        return row[key]
-    return getattr(row, key)
-
-
-def _commit_if_needed(conn) -> None:
-    if not getattr(conn, "autocommit", False):
-        conn.commit()
-
-
-def _rollback_if_needed(conn) -> None:
-    if not getattr(conn, "autocommit", False):
-        conn.rollback()

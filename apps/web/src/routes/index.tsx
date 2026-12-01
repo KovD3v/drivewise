@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Header } from "@/components/landing/Header";
+import { Header } from "@/components/site/Header";
 import { Hero } from "@/components/landing/Hero";
 import { TrustSignals } from "@/components/landing/TrustSignals";
 import { MyDriveWiseSection } from "@/components/landing/MyDriveWiseSection";
@@ -7,7 +7,7 @@ import { Demo } from "@/components/landing/Demo";
 import { Difference } from "@/components/landing/Difference";
 import { Faq } from "@/components/landing/Faq";
 import { FinalCta } from "@/components/landing/FinalCta";
-import { Footer } from "@/components/landing/Footer";
+import { Footer } from "@/components/site/Footer";
 import { StoryRail } from "@/components/landing/StoryRail";
 
 const title = "DriveWise — Auto, moto e scooter: la scelta giusta, spiegata";

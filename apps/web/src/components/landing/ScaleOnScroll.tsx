@@ -1,25 +1,14 @@
 import { useRef, type ReactNode } from "react";
-import { useScrollProgress } from "./useScrollProgress";
+import { useScrollProgress } from "@/components/motion/use-scroll-progress";
 
 /**
  * Effetto "Keyvo": entrando nello schermo il contenuto passa dal 92% al 100%,
  * sale di qualche decina di pixel e passa da semi-trasparente a pieno. Legato allo scroll (torna indietro se risali).
  * Avvolge le vignette 16:9 della home. Non cambia la larghezza del layout (usa solo transform).
  */
-export function ScaleOnScroll({
-  children,
-  className = "",
-  start = 1,
-  end = 0.4,
-}: {
-  children: ReactNode;
-  className?: string;
-  /** per una vignetta già visibile al caricamento (hero) usa start≈1.6, così parte già a 100% */
-  start?: number;
-  end?: number;
-}) {
+export function ScaleOnScroll({ children, className = "" }: { children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
-  useScrollProgress(ref, start, end);
+  useScrollProgress(ref, 1, 0.4);
   return (
     <div
       ref={ref}

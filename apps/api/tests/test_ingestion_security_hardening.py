@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.ingestion.catalog import CatalogValidationError
+from app.catalog.contract import CatalogValidationError
 from app.ingestion.catalog_v2 import CatalogV2
 from app.ingestion.catalog_v2_writer import (
     SyntheticSourceError,
@@ -17,9 +17,9 @@ from app.ingestion.catalog_v2_writer import (
     publish_catalog_v2,
     stage_catalog_v2,
     synthetic_ranking_snapshots,
-    verify_artifacts,
 )
-from tests.test_catalog_v2_publication import bundle, conn, publish  # noqa: F401
+from app.ingestion.files import verify_artifacts
+from conftest import bundle, publish
 
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURES = ROOT / "data/fixtures/catalog"
@@ -62,17 +62,11 @@ def real_origin(data):
     return data
 
 
-# --- https-only provenance (F-23, L4) ---------------------------------------
-
-
 def test_snapshot_urls_must_use_https(tmp_path):
     data = bundle(tmp_path)
     data["snapshots"][0]["url"] = "http://example.test/catalog/metro"
     with pytest.raises(ValidationError, match="snapshot url must use https"):
         CatalogV2.model_validate(data)
-
-
-# --- synthetic sources cannot rank by accident (F-23) -----------------------
 
 
 def test_synthetic_detection_covers_test_hosts_and_licences(tmp_path):
@@ -134,10 +128,7 @@ def test_publish_refuses_synthetic_ranking_evidence_when_asked(conn, tmp_path): 
         publish_catalog_v2(conn, batch, artifact_root=tmp_path, allow_synthetic=False)
     assert not unpublished_source(conn)
     # The library default keeps test fixtures publishable.
-    assert publish_catalog_v2(conn, batch, artifact_root=tmp_path) == "published"
-
-
-# --- staged batch integrity (F-30, L10) -------------------------------------
+    assert publish_catalog_v2(conn, batch, artifact_root=tmp_path, allow_synthetic=True) == "published"
 
 
 @needs_db
@@ -151,11 +142,8 @@ def test_publish_rejects_a_staged_payload_changed_after_staging(conn, tmp_path):
         (batch,),
     )
     with pytest.raises(CatalogValidationError, match="differs from its hash"):
-        publish_catalog_v2(conn, batch, artifact_root=tmp_path)
+        publish_catalog_v2(conn, batch, artifact_root=tmp_path, allow_synthetic=True)
     assert not unpublished_source(conn)
-
-
-# --- source key collisions (F-23) -------------------------------------------
 
 
 @needs_db
@@ -179,10 +167,7 @@ def test_existing_source_key_cannot_lend_its_permission_to_another_origin(
         conn, CatalogV2.model_validate(other), artifact_root=tmp_path
     )
     with pytest.raises(CatalogValidationError, match="differs from the stored source"):
-        publish_catalog_v2(conn, batch, artifact_root=tmp_path)
-
-
-# --- artifact reads never follow links or block (F-23) ----------------------
+        publish_catalog_v2(conn, batch, artifact_root=tmp_path, allow_synthetic=True)
 
 
 def test_artifacts_behind_a_symlinked_directory_fail_closed(tmp_path):

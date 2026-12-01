@@ -1,4 +1,4 @@
-import { useDialogFocus } from "@/hooks/use-dialog-focus";
+import { useDialogFocus } from "@/lib/use-dialog-focus";
 import { useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Link } from "@tanstack/react-router";

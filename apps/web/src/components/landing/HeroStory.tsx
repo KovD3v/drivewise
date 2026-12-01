@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { DecisionPipeline } from "./DecisionPipeline";
-import { MotionPause } from "./MotionPause";
+import { MotionPause } from "@/components/motion/MotionPause";
 
 /**
  * Hero a colonna unica: testo centrato in alto, vignetta 16:9 a tutta larghezza sotto.

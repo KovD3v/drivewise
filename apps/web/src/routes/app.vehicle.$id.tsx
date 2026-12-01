@@ -1,39 +1,30 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Check, ChevronDown, Minus } from "lucide-react";
 import { EASE } from "@/lib/motion";
-import { useCountUp } from "@/lib/use-count-up";
+import { useCountUp } from "@/components/motion/use-count-up";
 import { cn } from "@/lib/utils";
 import { Card, KeyValue, VSection } from "@/components/vehicle/primitives";
 import { DynamicSections } from "@/components/vehicle/DynamicSections";
-import { GarageFit, type GarageInput } from "@/components/vehicle/GarageFit";
+import { GarageFit } from "@/components/vehicle/GarageFit";
 import { AppHeader } from "@/components/app/AppHeader";
+import { MessagePage, messageActionClass } from "@/components/app/MessagePage";
 import { contextualSuggestions, datasetAnswer } from "@/lib/vehicle-ask";
-import { loadDecisionReport, loadGuidedDecisionReport, type RankingGroup, type ScoredVehicle, type VehicleCondition } from "@/lib/decision-engine";
-import type { GarageCompatibility } from "@/api/drivewise";
-import type { DecisionProfile } from "@/lib/decision-profile";
-import { loadState } from "@/lib/decision-state";
+import { decisionStatusLabel, EMPTY_DECISION_REPORT, itemKey } from "@/lib/decision-engine";
+import { validateVehicleSearch, vehicleLink } from "@/lib/decision-search";
+import { useDecisionReport } from "@/lib/use-decision-report";
 import { buildReportSections } from "@/lib/report-sections";
-import { fuelLabel, mm2cm, typeLabel, vehicleName } from "@/lib/vehicle-format";
+import { factLabels, fuelLabel, mm2cm, vehicleName, vehicleTypeLabels } from "@/lib/vehicle-format";
 import { fromApiVehicle, getVehicleDetail, type Vehicle } from "@/services/vehicleService";
 import { categoryLabel } from "@/lib/category-labels";
 import { ListPricePanel, SourceCredits } from "@/components/vehicle/source-facts";
 import { PriceLine } from "@/components/vehicle/PriceLine";
 import { isUuid } from "@/lib/uuid";
-
-/**
- * `spec` names the version to show; `s` the guided decision that scored it; `condition` the
- * Advisor group (new or used) the link came from, when the decision ranks both.
- */
-type VehicleSearch = { spec?: string; s?: string; condition?: VehicleCondition };
+import { pageHead } from "@/lib/page-head";
 
 export const Route = createFileRoute("/app/vehicle/$id")({
-  validateSearch: (search: Record<string, unknown>): VehicleSearch => ({
-    spec: typeof search["spec"] === "string" ? search["spec"] : undefined,
-    s: typeof search["s"] === "string" ? search["s"] : undefined,
-    condition: search["condition"] === "new" || search["condition"] === "used" ? search["condition"] : undefined,
-  }),
+  validateSearch: validateVehicleSearch,
   loader: async ({ params }) => {
     // A malformed id can never name a vehicle: answer 404 instead of letting the API reject it as an error.
     if (!isUuid(params.id)) throw notFound();
@@ -48,29 +39,11 @@ export const Route = createFileRoute("/app/vehicle/$id")({
         { name: "robots", content: "noindex" },
       ] };
     if (!loaderData)
-      return { meta: [
-        { title: "Veicolo non trovato | DriveWise" },
-        { name: "description", content: "Questo veicolo non è presente nel catalogo DriveWise." },
-        { property: "og:title", content: "Veicolo non trovato | DriveWise" },
-        { property: "og:description", content: "Questo veicolo non è presente nel catalogo DriveWise." },
-        { property: "og:type", content: "website" },
-        { name: "twitter:card", content: "summary_large_image" },
-        { name: "robots", content: "noindex" },
-      ] };
+      return pageHead({ title: "Veicolo non trovato | DriveWise", description: "Questo veicolo non è presente nel catalogo DriveWise.", noindex: true });
     const v = loaderData.vehicle;
     const title = `${v.brand} ${v.model} — è adatto a te? | DriveWise`;
     const description = `${v.brand} ${v.model}: i dati del catalogo DriveWise, con le loro fonti.`;
-    return {
-      meta: [
-        { title },
-        { name: "description", content: description },
-        { property: "og:title", content: title },
-        { property: "og:description", content: description },
-        { property: "og:type", content: "article" },
-        { name: "twitter:card", content: "summary_large_image" },
-        { name: "robots", content: "noindex" },
-      ],
-    };
+    return pageHead({ title, description, type: "article", noindex: true });
   },
   component: VehiclePage,
   notFoundComponent: VehicleNotFound,
@@ -81,103 +54,43 @@ export const Route = createFileRoute("/app/vehicle/$id")({
 function VehicleUnavailable() {
   const router = useRouter();
   return (
-    <VehicleMessage
+    <MessagePage
+      label="Dettaglio veicolo"
       title="Servizio temporaneamente non disponibile."
       body="Non riusciamo a leggere il catalogo DriveWise in questo momento. Riprova tra qualche istante."
-      action={
-        <button
-          type="button"
-          // A loader error needs the router to reload the route; invalidate also resets the error boundary.
-          onClick={() => void router.invalidate()}
-          className="mt-8 inline-flex h-12 items-center rounded-full bg-primary px-7 text-[0.95rem] font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
-        >
-          Riprova
-        </button>
-      }
-    />
+    >
+      <button
+        type="button"
+        // A loader error needs the router to reload the route; invalidate also resets the error boundary.
+        onClick={() => void router.invalidate()}
+        className={messageActionClass}
+      >
+        Riprova
+      </button>
+    </MessagePage>
   );
 }
 
 function VehicleNotFound() {
   return (
-    <VehicleMessage
-      title="Veicolo non trovato."
-      body="Questo veicolo non è presente nel catalogo DriveWise."
-      action={
-        <Link
-          to="/app/start"
-          className="mt-8 inline-flex h-12 items-center rounded-full bg-primary px-7 text-[0.95rem] font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
-        >
-          Torna alla Scelta Guidata
-        </Link>
-      }
-    />
+    <MessagePage label="Dettaglio veicolo" title="Veicolo non trovato." body="Questo veicolo non è presente nel catalogo DriveWise.">
+      <Link to="/app/start" className={messageActionClass}>
+        Torna alla Scelta Guidata
+      </Link>
+    </MessagePage>
   );
-}
-
-function VehicleMessage({ title, body, action }: { title: string; body: string; action: ReactNode }) {
-  return (
-    <div className="min-h-screen bg-background">
-      <AppHeader label="Dettaglio veicolo" />
-      <main className="mx-auto w-full max-w-[46rem] px-6 py-24 text-center sm:px-8">
-        <h1 className="font-heading text-[2rem] font-extrabold tracking-[-0.03em]">{title}</h1>
-        <p className="mt-4 text-[0.95rem] text-muted-foreground">{body}</p>
-        {action}
-      </main>
-    </div>
-  );
-}
-
-function garageInputFrom(profile: DecisionProfile | null): GarageInput | undefined {
-  if (!profile || profile.garage_status !== "known" || !profile.garageDimensions) return undefined;
-  const g = profile.garageDimensions;
-  const mm = (value?: string) => {
-    const n = Number((value ?? "").replace(",", "."));
-    return Number.isFinite(n) && n > 0 ? n * 10 : undefined;
-  };
-  return {
-    garage_length_mm: mm(g.length),
-    garage_width_mm: mm(g.width),
-    garage_height_mm: mm(g.height),
-    door_width_mm: mm(g.doorWidth),
-    door_height_mm: mm(g.doorHeight),
-
-  };
 }
 
 function VehiclePage() {
   const { vehicle: loaded, detail } = Route.useLoaderData();
   const reduce = useReducedMotion();
   const { spec, s: decisionId, condition } = Route.useSearch();
-  const [profile, setProfile] = useState<DecisionProfile | null>(null);
-  const [ranked, setRanked] = useState<ScoredVehicle[]>([]);
-  const [groups, setGroups] = useState<RankingGroup[]>([]);
-  const [garageChecks, setGarageChecks] = useState<GarageCompatibility[]>([]);
+  // Guided decisions only score cars. Without the decision (none named, none saved,
+  // or the API failed) the page still shows the catalogue facts, just without a score.
+  const decision = useDecisionReport(decisionId, loaded.vehicle_type === "car");
+  const reportId = decision.status === "ready" ? decision.decisionId : undefined;
+  const { ranking: ranked, groups, garageCompatibility: garageChecks } = decision.status === "ready" ? decision.report : EMPTY_DECISION_REPORT;
 
-  useEffect(() => {
-    let alive = true;
-    setProfile(null);
-    setRanked([]);
-    setGroups([]);
-    setGarageChecks([]);
-    if (decisionId && loaded.vehicle_type === "car") {
-      // The link names the decision: read it from the API, so the score shows in any browser.
-      void loadGuidedDecisionReport(decisionId)
-        .then((report) => { if (alive) { setProfile(report.profile); setRanked(report.ranking); setGroups(report.groups); setGarageChecks(report.garageCompatibility); } })
-        .catch(() => { /* no score without the decision; the catalogue facts still show */ });
-    } else {
-      const state = loadState();
-      if (state?.profile.vehicleType === loaded.vehicle_type) {
-        setProfile(state.profile);
-        void loadDecisionReport(state.profile)
-          .then((report) => { if (alive) { setRanked(report.ranking); setGroups(report.groups); setGarageChecks(report.garageCompatibility); } })
-          .catch(() => { if (alive) setRanked([]); });
-      }
-    }
-    return () => { alive = false; };
-  }, [decisionId, loaded.vehicle_type]);
-
-  const activeProfile: DecisionProfile = profile ?? { vehicleType: loaded.vehicle_type };
   // The condition and version the link names first: the same car can rank new and used, or as another version.
   const candidates = groups.find(group => group.condition === condition)?.items ?? ranked;
   const rankedHere = candidates.find(item => item.vehicle.id === loaded.id && item.specId === spec)
@@ -192,9 +105,8 @@ function VehiclePage() {
   const scored = rankedHere && rankedHere.specId === activeSpecId ? rankedHere : undefined;
   const v = useMemo(() => (activeSpecId ? fromApiVehicle(detail, activeSpecId) : loaded), [activeSpecId, detail, loaded]);
 
-  const score = useCountUp(scored?.score ?? 0, reduce ? 0 : 1300, !!reduce);
-  const sections = buildReportSections(v, activeProfile);
-  const garage = garageInputFrom(profile);
+  const score = useCountUp(scored?.score ?? 0, 1300);
+  const sections = buildReportSections(v);
   // The Guided Decision API already checked this version against the user's garage.
   const garageEvaluation = garageChecks.find((check) => check.vehicleId === v.id && check.specId === activeSpecId);
 
@@ -202,17 +114,17 @@ function VehiclePage() {
 
   const t = v.two_wheel;
   const specs: { label: string; value: string }[] = [
-    { label: "Tipo", value: typeLabel[v.vehicle_type] },
+    { label: "Tipo", value: vehicleTypeLabels[v.vehicle_type] },
     { label: "Categoria", value: categoryLabel(v.category) },
-    ...(v.powertrain.fuel ? [{ label: "Alimentazione", value: fuelLabel(v.powertrain.fuel) }] : []),
-    ...(v.seats ? [{ label: "Posti", value: String(v.seats) }] : []),
-    ...(v.dimensions.length_mm ? [{ label: "Lunghezza", value: mm2cm(v.dimensions.length_mm)! }] : []),
-    ...(v.dimensions.height_mm ? [{ label: "Altezza", value: mm2cm(v.dimensions.height_mm)! }] : []),
-    ...(v.dimensions.boot_liters ? [{ label: "Bagagliaio", value: `${v.dimensions.boot_liters} l` }] : []),
-    ...(t?.seat_height_mm ? [{ label: "Altezza sella", value: `${t.seat_height_mm} mm` }] : []),
-    ...(t?.wet_weight_kg ? [{ label: "Peso in ordine di marcia", value: `${t.wet_weight_kg} kg` }] : []),
-    ...(t?.fuel_tank_capacity_liters ? [{ label: "Serbatoio", value: `${t.fuel_tank_capacity_liters} l` }] : []),
-    ...(t?.underseat_storage_liters ? [{ label: "Sottosella", value: `${t.underseat_storage_liters} l` }] : []),
+    ...(v.powertrain.fuel ? [{ label: factLabels.fuel, value: fuelLabel(v.powertrain.fuel) }] : []),
+    ...(v.seats ? [{ label: factLabels.seats, value: String(v.seats) }] : []),
+    ...(v.dimensions.length_mm ? [{ label: factLabels.length, value: mm2cm(v.dimensions.length_mm)! }] : []),
+    ...(v.dimensions.height_mm ? [{ label: factLabels.height, value: mm2cm(v.dimensions.height_mm)! }] : []),
+    ...(v.dimensions.boot_liters ? [{ label: factLabels.boot, value: `${v.dimensions.boot_liters} l` }] : []),
+    ...(t?.seat_height_mm ? [{ label: factLabels.seat_height, value: `${t.seat_height_mm} mm` }] : []),
+    ...(t?.wet_weight_kg ? [{ label: factLabels.wet_weight, value: `${t.wet_weight_kg} kg` }] : []),
+    ...(t?.fuel_tank_capacity_liters ? [{ label: factLabels.fuel_tank, value: `${t.fuel_tank_capacity_liters} l` }] : []),
+    ...(t?.underseat_storage_liters ? [{ label: factLabels.underseat, value: `${t.underseat_storage_liters} l` }] : []),
   ];
 
   return (
@@ -232,7 +144,7 @@ function VehiclePage() {
           <div className="relative flex flex-col gap-8 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0">
               <p className="text-[0.7rem] tracking-[0.2em] text-muted-foreground uppercase">
-                {typeLabel[v.vehicle_type]} · {categoryLabel(v.category)}
+                {vehicleTypeLabels[v.vehicle_type]} · {categoryLabel(v.category)}
               </p>
               <h1 className="font-heading mt-3 text-[2rem] leading-tight font-extrabold tracking-[-0.03em] sm:text-[2.6rem]">
                 {vehicleName(v)}
@@ -245,7 +157,7 @@ function VehiclePage() {
                   {score}
                 </p>
                 <p className="mt-2 text-[0.7rem] tracking-[0.18em] text-muted-foreground uppercase">
-                  {scored.decisionStatus === 'insufficient_data' ? 'Valutazione provvisoria: dati insufficienti' : 'Compatibilità con il tuo profilo'}
+                  {decisionStatusLabel(scored.decisionStatus, 'Compatibilità con il tuo profilo')}
                 </p>
               </div>
             )}
@@ -300,9 +212,7 @@ function VehiclePage() {
             <p className="relative mt-10 border-t border-border/70 pt-8 text-sm text-muted-foreground">
               Il punteggio della tua Scelta Guidata riguarda un'altra versione di questo veicolo.{" "}
               <Link
-                to="/app/vehicle/$id"
-                params={{ id: v.id }}
-                search={{ spec: rankedHere.specId, s: decisionId ?? profile?.decisionId, condition }}
+                {...vehicleLink(v.id, { spec: rankedHere.specId, s: reportId, condition })}
                 className="text-foreground underline underline-offset-4"
               >
                 Vedi la versione valutata
@@ -334,7 +244,7 @@ function VehiclePage() {
 
         {v.vehicle_type === "car" && (v.dimensions?.length_mm || garageEvaluation) && (
           <VSection title="Compatibilità garage" intro="Confronto fra le misure reali del veicolo e quelle del tuo garage.">
-            <GarageFit vehicle={v} garage={garage} evaluation={garageEvaluation} />
+            <GarageFit vehicle={v} evaluation={garageEvaluation} />
           </VSection>
         )}
 
@@ -364,15 +274,13 @@ function VehiclePage() {
           <VSection title="Alternative dello stesso tipo" intro="Ordinate sul tuo profilo, quando disponibile.">
             <ul className="grid gap-3 sm:grid-cols-3">
               {alternatives.map((a) => (
-                <li key={a.vehicle.id}>
+                <li key={itemKey(a)}>
                   <Link
-                    to="/app/vehicle/$id"
-                    params={{ id: a.vehicle.id }}
-                    search={{ spec: a.specId, s: decisionId ?? profile?.decisionId }}
+                    {...vehicleLink(a.vehicle.id, { spec: a.specId, s: reportId })}
                     className="block h-full rounded-2xl border border-border/70 bg-card p-4 transition-colors hover:border-primary/40"
                   >
                     <p className="truncate text-[0.9rem] font-medium">{vehicleName(a.vehicle)}</p>
-                    <p className="mt-1 text-[0.78rem] text-muted-foreground">{a.decisionStatus === 'insufficient_data' ? 'Valutazione provvisoria: dati insufficienti' : categoryLabel(a.vehicle.category)}</p>
+                    <p className="mt-1 text-[0.78rem] text-muted-foreground">{decisionStatusLabel(a.decisionStatus, categoryLabel(a.vehicle.category))}</p>
                     {scored && (
                       <p className="font-heading mt-3 text-[1.1rem] font-bold tabular-nums">{a.score}%</p>
                     )}

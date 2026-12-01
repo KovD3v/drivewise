@@ -127,13 +127,7 @@ def load_fixture_candidates() -> tuple[list[dict[str, Any]], datetime]:
                     "valid_until": listing.get("valid_until"),
                     "is_active": listing["is_active"],
                 },
-                "reviewed": True,
-                "source": {
-                    "name": source["name"],
-                    "license": source["license"],
-                    "ranking_permission": source["ranking_permission"],
-                },
-                "import_status": "completed",
+                "source": {"ranking_permission": source["ranking_permission"]},
                 "provenance": provenance,
             }
         )

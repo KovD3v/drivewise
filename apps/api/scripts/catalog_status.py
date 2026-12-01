@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 from collections import Counter
 from datetime import datetime, timezone
@@ -9,18 +8,17 @@ from pathlib import Path
 from typing import Any, get_args
 
 import psycopg
-from psycopg.rows import dict_row
 
-from app.core.config import PROJECT_ROOT, load_env_file
-from app.core.database_url import contains_placeholder_database_url
+from app.core.config import PROJECT_ROOT
+from app.core.database_url import connect, script_database_url
 from app.repositories.advisor import AdvisorRepository
-from app.schemas.advisor import AdvisorBodyStyle, AdvisorFuelType
+from app.catalog.contract import BodyStyle, FuelType
 from app.services.advisor.pricing import price_basis, priced_terms
 
 
-# Advisor's own definitions, so a fuel or body style it adds is reported here too.
-BODY_STYLES = tuple(sorted(get_args(AdvisorBodyStyle)))
-FUEL_TYPES = tuple(sorted(get_args(AdvisorFuelType)))
+# The contract's definitions, so a fuel or body style added there is reported too.
+BODY_STYLES = tuple(sorted(get_args(BodyStyle)))
+FUEL_TYPES = tuple(sorted(get_args(FuelType)))
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -129,25 +127,18 @@ def main(
     args = parse_args(argv)
     as_of = args.as_of or datetime.now(timezone.utc)
 
-    load_env_file(env_path)
-    database_url = os.getenv("DATABASE_URL", "").strip()
-    if not database_url:
-        print(
-            "DATABASE_URL is not set. Catalog status requires a configured "
-            "PostgreSQL database.",
-            file=sys.stderr,
-        )
-        return 1
-    if contains_placeholder_database_url(database_url):
-        print(
-            "DATABASE_URL still contains placeholders. Replace them before "
-            "checking catalog status.",
-            file=sys.stderr,
-        )
+    database_url = script_database_url(
+        env_path,
+        missing="DATABASE_URL is not set. Catalog status requires a configured "
+        "PostgreSQL database.",
+        placeholder="DATABASE_URL still contains placeholders. Replace them before "
+        "checking catalog status.",
+    )
+    if database_url is None:
         return 1
 
     try:
-        with psycopg.connect(database_url, row_factory=dict_row) as conn:
+        with connect(database_url) as conn:
             conn.execute("SET TRANSACTION READ ONLY")
             repository = AdvisorRepository(conn)
             candidates = repository.list_candidates(as_of=as_of)

@@ -1,6 +1,5 @@
 """Source-backed safety assessment."""
 
-from collections.abc import Mapping
 from typing import Any
 
 from app.services.advisor.decision import ModuleAssessment
@@ -19,23 +18,23 @@ def assess_safety(candidate: dict[str, Any]) -> ModuleAssessment:
         "ratings", []
     )
     invalid = any(
-        not _valid(_get(rating, field), 0, 100)
+        not _valid(rating.get(field), 0, 100)
         for rating in ratings for field in _PERCENT_FIELDS
-        if _get(rating, field) is not None
+        if rating.get(field) is not None
     ) or any(
-        not _valid(_get(rating, "overall_stars"), 0, 5)
-        for rating in ratings if _get(rating, "overall_stars") is not None
+        not _valid(rating.get("overall_stars"), 0, 5)
+        for rating in ratings if rating.get("overall_stars") is not None
     )
     if invalid:
         return ModuleAssessment(status="insufficient_data", version=SAFETY_VERSION, missing_data=("invalid_safety_rating",))
-    values = [float(value) for rating in ratings for field in _PERCENT_FIELDS if (value := _get(rating, field)) is not None]
+    values = [float(value) for rating in ratings for field in _PERCENT_FIELDS if (value := rating.get(field)) is not None]
     if values:
         return ModuleAssessment(
             status="available", version=SAFETY_VERSION, value=sum(values) / len(values),
             details={"method": "available_rating_percentages"},
             evidence=tuple(dict(rating) for rating in ratings),
         )
-    stars = [float(_get(rating, "overall_stars")) for rating in ratings if _get(rating, "overall_stars") is not None]
+    stars = [float(rating.get("overall_stars")) for rating in ratings if rating.get("overall_stars") is not None]
     if stars:
         return ModuleAssessment(
             status="available", version=SAFETY_VERSION,
@@ -44,10 +43,6 @@ def assess_safety(candidate: dict[str, Any]) -> ModuleAssessment:
             evidence=tuple(dict(rating) for rating in ratings),
         )
     return ModuleAssessment(status="insufficient_data", version=SAFETY_VERSION, missing_data=("safety_ratings",))
-
-
-def _get(value: Any, key: str) -> Any:
-    return value.get(key) if isinstance(value, Mapping) else getattr(value, key, None)
 
 
 def _valid(value: Any, low: float, high: float) -> bool:

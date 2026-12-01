@@ -1,16 +1,19 @@
-import { render, screen } from "@testing-library/react";
-import { expect, test } from "vitest";
-import { DemoNotice, isSyntheticDemo } from "./DemoNotice";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { DemoNotice } from "./DemoNotice";
 
-test("only the public build variable set to true turns the demo notice on", () => {
-  expect(isSyntheticDemo({ VITE_SYNTHETIC_DATA: "true" })).toBe(true);
-  expect(isSyntheticDemo({ VITE_SYNTHETIC_DATA: "false" })).toBe(false);
-  expect(isSyntheticDemo({})).toBe(false);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
 });
 
-test("the notice says the catalogue is invented, and renders nothing otherwise", () => {
-  const { container, rerender } = render(<DemoNotice show />);
+test("only the public build variable set to true shows the notice that the catalogue is invented", () => {
+  vi.stubEnv("VITE_SYNTHETIC_DATA", "true");
+  render(<DemoNotice />);
   expect(screen.getByRole("note")).toHaveTextContent(/inventati/);
-  rerender(<DemoNotice show={false} />);
+  cleanup();
+
+  vi.stubEnv("VITE_SYNTHETIC_DATA", "false");
+  const { container } = render(<DemoNotice />);
   expect(container).toBeEmptyDOMElement();
 });

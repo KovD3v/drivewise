@@ -1,177 +1,145 @@
-from uuid import UUID
+import pytest
 
-from app.embeddings.pipeline import embed_document_batch, format_pgvector
-from app.embeddings.providers import EMBEDDING_DIMENSION, FakeEmbeddingProvider
+from app.embeddings.pipeline import (
+    EmbeddingPlanError,
+    embed_document_batch,
+    estimate_embedding_input,
+)
+from app.embeddings.providers import (
+    EMBEDDING_DIMENSION,
+    EmbeddingProviderError,
+    FakeEmbeddingProvider,
+    format_pgvector,
+)
+
+MODEL = "fake-embedding-1536"
 
 
-FIRST_DOCUMENT_ID = UUID("40000000-0000-4000-8000-000000000001")
-SECOND_DOCUMENT_ID = UUID("40000000-0000-4000-8000-000000000002")
-
-
-def test_embed_document_batch_dry_run_does_not_write():
-    conn = FakeEmbeddingWriteConnection(
-        [
-            document_row(FIRST_DOCUMENT_ID, embedding=None),
-            document_row(SECOND_DOCUMENT_ID, embedding="[0.1,0.2]"),
-        ]
+def embed(conn, **options):
+    return embed_document_batch(
+        conn, provider=FakeEmbeddingProvider(), model=MODEL, **options
     )
 
-    result = embed_document_batch(
-        conn,
-        provider=FakeEmbeddingProvider(),
-        model="fake-embedding-1536",
-        limit=20,
-        document_type=None,
-        write=False,
-        force=False,
-    )
 
-    assert result.embedded == 0
-    assert result.skipped_existing == 1
-    assert result.plan.total_documents == 1
-    assert result.plan.documents[0].id == FIRST_DOCUMENT_ID
-    assert conn.update_queries == []
-
-
-def test_embed_document_batch_write_updates_missing_embeddings():
-    conn = FakeEmbeddingWriteConnection([document_row(FIRST_DOCUMENT_ID)])
-
-    result = embed_document_batch(
-        conn,
-        provider=FakeEmbeddingProvider(),
-        model="fake-embedding-1536",
-        limit=20,
-        document_type=None,
-        write=True,
-        force=False,
-    )
-
-    assert result.embedded == 1
-    assert result.skipped_existing == 0
-    assert conn.rows[0]["embedding"] is not None
-    assert conn.rows[0]["embedding_model"] == "fake-embedding-1536"
-    assert conn.update_queries == [
-        "UPDATE documents SET embedding = %s::vector, embedding_model = %s WHERE id = %s"
+def document_ids(conn) -> list:
+    return [
+        row["id"]
+        for row in conn.execute("SELECT id FROM documents ORDER BY created_at, id")
     ]
 
 
-def test_embed_document_batch_does_not_overwrite_without_force():
-    conn = FakeEmbeddingWriteConnection(
-        [document_row(FIRST_DOCUMENT_ID, embedding="[0.1,0.2]")]
+def embed_one_with_old_model(conn):
+    document_id = document_ids(conn)[0]
+    vector = FakeEmbeddingProvider().embed_texts(["old"], "old-model")[0]
+    conn.execute(
+        "UPDATE documents SET embedding = %s::vector, embedding_model = 'old-model' "
+        "WHERE id = %s",
+        (format_pgvector(vector), document_id),
     )
+    return document_id
 
-    result = embed_document_batch(
-        conn,
-        provider=FakeEmbeddingProvider(),
-        model="fake-embedding-1536",
-        limit=20,
-        document_type=None,
-        write=True,
-        force=False,
-    )
+
+def embedding_models(conn) -> dict:
+    return {
+        row["id"]: row["embedding_model"]
+        for row in conn.execute(
+            "SELECT id, embedding_model FROM documents WHERE embedding IS NOT NULL"
+        )
+    }
+
+
+def test_dry_run_plans_the_missing_embeddings_and_writes_nothing(conn):
+    embedded_id = embed_one_with_old_model(conn)
+
+    result = embed(conn, write=False)
 
     assert result.embedded == 0
     assert result.skipped_existing == 1
-    assert conn.rows[0]["embedding"] == "[0.1,0.2]"
-    assert conn.rows[0]["embedding_model"] == "old-model"
-    assert conn.update_queries == []
+    assert result.plan.total_documents == len(document_ids(conn)) - 1
+    assert embedded_id not in {document.id for document in result.plan.documents}
+    assert embedding_models(conn) == {embedded_id: "old-model"}
 
 
-def test_embed_document_batch_overwrites_with_force():
-    conn = FakeEmbeddingWriteConnection(
-        [document_row(FIRST_DOCUMENT_ID, embedding="[0.1,0.2]")]
-    )
+def test_write_embeds_every_missing_document(conn):
+    result = embed(conn, write=True)
 
-    result = embed_document_batch(
-        conn,
-        provider=FakeEmbeddingProvider(),
-        model="fake-embedding-1536",
-        limit=20,
-        document_type=None,
-        write=True,
-        force=True,
-    )
+    assert result.embedded == len(document_ids(conn))
+    assert set(embedding_models(conn).values()) == {MODEL}
+    dimensions = conn.execute(
+        "SELECT DISTINCT vector_dims(embedding) AS dims FROM documents"
+    ).fetchall()
+    assert dimensions == [{"dims": EMBEDDING_DIMENSION}]
 
-    assert result.embedded == 1
+
+def test_write_keeps_existing_embeddings_without_force(conn):
+    embedded_id = embed_one_with_old_model(conn)
+
+    result = embed(conn, write=True)
+
+    assert result.embedded == len(document_ids(conn)) - 1
+    assert result.skipped_existing == 1
+    assert embedding_models(conn)[embedded_id] == "old-model"
+
+
+def test_force_overwrites_existing_embeddings(conn):
+    embedded_id = embed_one_with_old_model(conn)
+
+    result = embed(conn, write=True, force=True)
+
+    assert result.embedded == len(document_ids(conn))
     assert result.skipped_existing == 0
-    assert conn.rows[0]["embedding"] != "[0.1,0.2]"
-    assert conn.rows[0]["embedding_model"] == "fake-embedding-1536"
-    assert len(parse_pgvector(conn.rows[0]["embedding"])) == EMBEDDING_DIMENSION
+    assert embedding_models(conn)[embedded_id] == MODEL
+
+
+def test_batch_honours_document_type_and_limit(conn):
+    second = document_ids(conn)[1]
+    conn.execute(
+        "UPDATE documents SET document_type = 'spec_sheet' WHERE id = %s", (second,)
+    )
+
+    by_type = embed(conn, document_type=" spec_sheet ")
+    limited = embed(conn, limit=1)
+
+    assert by_type.plan.document_type == "spec_sheet"
+    assert [document.id for document in by_type.plan.documents] == [second]
+    assert limited.plan.total_documents == 1
+
+
+def test_plan_estimates_each_document(conn):
+    conn.execute("UPDATE documents SET content = repeat('A', 160)")
+
+    plan = embed(conn, limit=1).plan
+
+    assert plan.model == MODEL
+    assert plan.total_documents == 1
+    assert plan.total_estimated_characters == 160
+    assert plan.documents[0].preview.endswith("...")
+    assert len(plan.documents[0].preview) <= 123
+
+
+@pytest.mark.parametrize(
+    ("options", "message"),
+    [
+        ({"limit": 0}, "limit must be between 1 and 100"),
+        ({"document_type": " "}, "document_type must not be empty"),
+        ({"document_type": "brochure"}, "document_type must be one of"),
+    ],
+)
+def test_invalid_batch_is_rejected(conn, options, message):
+    with pytest.raises(EmbeddingPlanError, match=message):
+        embed(conn, **options)
+
+
+def test_estimate_embedding_input_uses_short_preview():
+    estimate = estimate_embedding_input("  Drivewise document content " + ("x" * 80))
+
+    assert estimate.character_count == 107
+    assert estimate.estimated_tokens == 27
+    assert estimate.preview.startswith("Drivewise document content")
+    assert len(estimate.preview) <= 123
 
 
 def test_format_pgvector_outputs_vector_literal():
     assert format_pgvector([0.1, -0.25, 1.0]) == "[0.1,-0.25,1.0]"
-
-
-def document_row(
-    document_id: UUID,
-    *,
-    document_type: str = "seed_note",
-    embedding: str | None = None,
-) -> dict:
-    return {
-        "id": document_id,
-        "title": "Fiat Panda seed note",
-        "document_type": document_type,
-        "content": "Fiat Panda compact city car.",
-        "embedding": embedding,
-        "embedding_model": "old-model" if embedding is not None else None,
-        "created_at": "2026-01-01T00:00:00Z",
-    }
-
-
-def parse_pgvector(value: str | None) -> list[float]:
-    assert value is not None
-    return [float(item) for item in value.strip("[]").split(",")]
-
-
-class FakeCursor:
-    def __init__(self, rows: list[dict] | dict) -> None:
-        self.rows = rows
-
-    def fetchall(self) -> list[dict]:
-        assert isinstance(self.rows, list)
-        return self.rows
-
-    def fetchone(self) -> dict:
-        assert isinstance(self.rows, dict)
-        return self.rows
-
-
-class FakeEmbeddingWriteConnection:
-    def __init__(self, rows: list[dict]) -> None:
-        self.rows = rows
-        self.update_queries: list[str] = []
-
-    def execute(self, query: str, params=()) -> FakeCursor:
-        normalized_query = " ".join(query.split())
-
-        if normalized_query.startswith("SELECT count(*) AS count FROM documents"):
-            return FakeCursor(
-                {
-                    "count": len(
-                        [row for row in self.rows if row["embedding"] is not None]
-                    )
-                }
-            )
-
-        if normalized_query.startswith("SELECT id, title, document_type"):
-            limit = params[-1]
-            rows = self.rows
-            if "document_type = %s" in normalized_query:
-                rows = [row for row in rows if row["document_type"] == params[0]]
-            if "embedding IS NULL" in normalized_query:
-                rows = [row for row in rows if row["embedding"] is None]
-            return FakeCursor(rows[:limit])
-
-        if normalized_query.startswith("UPDATE documents"):
-            embedding, model, document_id = params
-            for row in self.rows:
-                if row["id"] == document_id:
-                    row["embedding"] = embedding
-                    row["embedding_model"] = model
-                    break
-            self.update_queries.append(normalized_query)
-            return FakeCursor([])
-
-        raise AssertionError(f"Unexpected query: {normalized_query}")
+    with pytest.raises(EmbeddingProviderError):
+        format_pgvector([float("nan")])

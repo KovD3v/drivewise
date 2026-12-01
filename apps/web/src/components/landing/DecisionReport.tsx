@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, ArrowRight, Check, Minus } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { PastelCar } from "./PastelVehicles";
-import { homeExample as showcase } from "@/lib/home-example";
+import { homeExample as showcase } from "./home-example";
 
 const chips = [
   "Auto",

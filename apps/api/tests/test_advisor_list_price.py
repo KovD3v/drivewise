@@ -10,11 +10,12 @@ from uuid import UUID
 import pytest
 from pydantic import ValidationError
 
+from app.catalog.contract import LIST_PRICE_DERIVATIONS
 from app.ingestion.catalog_v2 import ListPriceTerms
 from app.schemas.advisor import AdvisorRecommendationItem, AdvisorRecommendationRequest
 from app.services.advisor.scoring import score_recommendations
 from app.services.advisor.tco import estimate_tco
-from tests.test_advisor_scoring import AS_OF, candidate
+from conftest import CANDIDATE_AS_OF as AS_OF, candidate
 
 
 # Synthetic ex-VAT row: 15,000.00 x (1 + 22/100) = 18,300.00 exactly.
@@ -46,8 +47,8 @@ def list_price_candidate(
         price_basis="list_price",
         list_price={
             "price_eur": price,
-            "computed_from_excl_vat": checked.computed_from_excl_vat,
-            "derivation": checked.derivation,
+            "computed_from_excl_vat": checked.printed_basis == "excl_vat",
+            "derivation": LIST_PRICE_DERIVATIONS[checked.printed_basis],
             "printed_amount_eur": float(checked.printed_amount_eur),
             "printed_basis": checked.printed_basis,
             "vat_rate_percent": terms.get("vat_rate_percent"),

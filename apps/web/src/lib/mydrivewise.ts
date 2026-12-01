@@ -352,8 +352,4 @@ export const SECTIONS: {
   },
 ];
 
-export function sectionOf(slug: FeatureKey): SectionId {
-  return SECTIONS.find((s) => s.items.includes(slug))?.id ?? "services";
-}
-
 export const existingFeatureRoutes = { 'ai-advisor': '/app/start', 'decision-history': '/app/me' } as const;

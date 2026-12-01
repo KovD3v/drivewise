@@ -48,30 +48,6 @@ export function Card({ children, className }: { children: ReactNode; className?:
   );
 }
 
-export function Bar({ value, label, suffix }: { value: number; label: string; suffix?: string }) {
-  const reduce = useReducedMotion();
-  return (
-    <div>
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="text-[0.875rem] text-foreground">{label}</span>
-        <span className="font-heading text-[0.875rem] font-semibold tabular-nums text-muted-foreground">
-          {value}
-          {suffix ?? ""}
-        </span>
-      </div>
-      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-        <motion.div
-          initial={{ scaleX: 0 }}
-          whileInView={{ scaleX: value / 100 }}
-          viewport={viewportOnce}
-          transition={{ duration: reduce ? 0 : 0.9, ease: EASE }}
-          className="h-full w-full origin-left rounded-full bg-primary"
-        />
-      </div>
-    </div>
-  );
-}
-
 export function KeyValue({ rows, columns = 2 }: { rows: { label: string; value: string }[]; columns?: 1 | 2 }) {
   return (
     <dl className={cn("grid gap-x-8 gap-y-4", columns === 2 && "sm:grid-cols-2")}>
@@ -84,28 +60,3 @@ export function KeyValue({ rows, columns = 2 }: { rows: { label: string; value: 
     </dl>
   );
 }
-
-export function SeverityBadge({ value }: { value: string }) {
-  const tone =
-    value === "Alta"
-      ? "border-destructive/40 text-destructive"
-      : value === "Media"
-        ? "border-accent/40 text-accent"
-        : "border-primary/40 text-primary";
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-full border bg-background px-2.5 py-1 text-[0.7rem] font-medium tracking-[0.08em] uppercase",
-        tone,
-      )}
-    >
-      {value}
-    </span>
-  );
-}
-
-export function MockNote() {
-  return null;
-}
-
-export const euro = (n: number) => `€${n.toLocaleString("it-IT")}`;

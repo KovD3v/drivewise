@@ -2,6 +2,7 @@ import decimal
 import importlib.util
 import json
 import os
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -10,8 +11,9 @@ import pytest
 from pydantic import ValidationError
 
 from app.db.migrations import MIGRATIONS_PATH, run_migrations
-from app.ingestion.catalog import CatalogValidationError, load_catalog
-from app.ingestion.catalog_v2 import CatalogV2, METRIC_UNITS, load_catalog_v2
+from app.catalog.contract import METRIC_UNITS, CatalogValidationError
+from app.ingestion.catalog import load_catalog
+from app.ingestion.catalog_v2 import CatalogV2, load_catalog_v2
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -120,6 +122,13 @@ def test_v2_rejects_duplicate_snapshot_storage_identity():
     raw = json.loads(FIXTURE.read_text())
     duplicate = {**raw["snapshots"][0], "id": str(uuid4())}
     raw["snapshots"].append(duplicate)
+    with pytest.raises(ValidationError, match="duplicate snapshot acquisition"):
+        CatalogV2.model_validate(raw)
+    # The same instant under another UTC offset is the same acquisition.
+    retrieved_at = datetime.fromisoformat(duplicate["retrieved_at"].replace("Z", "+00:00"))
+    duplicate["retrieved_at"] = retrieved_at.astimezone(
+        timezone(timedelta(hours=2))
+    ).isoformat()
     with pytest.raises(ValidationError, match="duplicate snapshot acquisition"):
         CatalogV2.model_validate(raw)
     duplicate["retrieved_at"] = raw["snapshots"][1]["retrieved_at"]
@@ -536,7 +545,7 @@ def test_list_price_carries_its_terms_and_vat_inclusive_value():
     printed = CatalogV2.model_validate(
         _list_price_bundle(LIST_PRICE_TERMS, "100.00")
     ).observations[-1]
-    assert printed.list_price.computed_from_excl_vat is False
+    assert printed.list_price.printed_basis == "incl_vat"
     computed_terms = {
         **LIST_PRICE_TERMS,
         "printed_amount_eur": "10000.01",
@@ -548,7 +557,7 @@ def test_list_price_carries_its_terms_and_vat_inclusive_value():
     computed = CatalogV2.model_validate(
         _list_price_bundle(computed_terms, "12200.01")
     ).observations[-1]
-    assert computed.list_price.computed_from_excl_vat is True
+    assert computed.list_price.printed_basis == "excl_vat"
     assert computed.list_price.substitute_note
     for terms, value, message in [
         (computed_terms, "10000.01", "VAT-inclusive amount"),
@@ -575,8 +584,7 @@ def test_turnkey_list_price_keeps_the_printed_row_and_stores_the_list_price():
         _list_price_bundle(TURNKEY_TERMS, "18780.00")
     ).observations[-1]
     terms = observation.list_price
-    assert terms.derivation == "computed_from_turnkey"
-    assert terms.computed_from_excl_vat is False
+    assert terms.printed_basis == "turnkey"
     assert terms.printed_amount_eur == Decimal("20000.00")
     assert terms.on_road_charge_incl_vat() == Decimal("1220.00")
     dumped = observation.model_dump(mode="json")["list_price"]

@@ -3,20 +3,13 @@ import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 from uuid import UUID, uuid4
 
 from psycopg.types.json import Jsonb
 
+from app.catalog.contract import SUPPORTED_MARKET, DocumentType, SourceType
 
-DocumentType = Literal[
-    "vehicle_profile",
-    "listing_snapshot",
-    "review_excerpt",
-    "spec_sheet",
-    "seed_note",
-]
-SourceType = Literal["manual_seed", "public_dataset", "curated_internal"]
 
 SUPPORTED_SUFFIXES = {".md", ".txt", ".json"}
 
@@ -31,20 +24,7 @@ class LocalDocument:
     metadata: dict[str, Any] = field(default_factory=dict)
 
 
-@dataclass(frozen=True)
-class NormalizedDocument:
-    title: str
-    content: str
-    document_type: DocumentType
-    proposed_vehicle: dict[str, Any]
-    proposed_listing: dict[str, Any]
-    metadata: dict[str, Any]
-
-
-@dataclass(frozen=True)
-class DocumentUpsertResult:
-    status: Literal["inserted", "skipped", "updated"]
-    document_id: UUID
+UpsertStatus = Literal["inserted", "skipped", "updated"]
 
 
 @dataclass(frozen=True)
@@ -53,11 +33,11 @@ class IngestionResult:
     skipped: int = 0
     updated: int = 0
 
-    def add(self, result: DocumentUpsertResult) -> "IngestionResult":
+    def add(self, status: UpsertStatus) -> "IngestionResult":
         return IngestionResult(
-            inserted=self.inserted + int(result.status == "inserted"),
-            skipped=self.skipped + int(result.status == "skipped"),
-            updated=self.updated + int(result.status == "updated"),
+            inserted=self.inserted + int(status == "inserted"),
+            skipped=self.skipped + int(status == "skipped"),
+            updated=self.updated + int(status == "updated"),
         )
 
 
@@ -111,19 +91,7 @@ def compute_content_hash(content: str) -> str:
     return hashlib.sha256(normalized_content.encode("utf-8")).hexdigest()
 
 
-def upsert_source(
-    conn,
-    *,
-    name: str,
-    source_key: str | None = None,
-    market: str = "IT",
-    source_type: SourceType = "curated_internal",
-    url: str | None = None,
-    license: str | None = "Synthetic local fixture",
-    notes: str | None = "Local fixture ingestion. No external services called.",
-) -> UUID:
-    source_id = uuid4()
-    stable_source_key = source_key or _stable_key(name)
+def upsert_source(conn, *, name: str, source_type: SourceType) -> UUID:
     row = conn.execute(
         """
         INSERT INTO sources (
@@ -140,27 +108,33 @@ def upsert_source(
         RETURNING id
         """,
         (
-            source_id,
-            stable_source_key,
+            uuid4(),
+            _stable_key(name),
             name,
             source_type,
-            market,
-            url,
-            license,
-            notes,
+            SUPPORTED_MARKET,
+            None,
+            "Synthetic local fixture",
+            "Local fixture ingestion. No external services called.",
         ),
     ).fetchone()
-    return _row_value(row, "id")
+    return row["id"]
 
 
 def upsert_document(
     conn,
     source_id: UUID,
     document: LocalDocument,
-) -> DocumentUpsertResult:
-    normalized = normalize_vehicle_document(document)
-    metadata = _document_metadata(document, normalized)
-    content_hash = metadata["content_hash"]
+) -> UpsertStatus:
+    content_hash = compute_content_hash(document.content)
+    metadata = {
+        **document.metadata,
+        **normalize_vehicle_document(document),
+        "content_hash": content_hash,
+        "local_path": document.local_path,
+        "file_name": document.file_name,
+        "ingestion_mode": "local_fixture",
+    }
 
     existing_by_hash = conn.execute(
         """
@@ -172,10 +146,7 @@ def upsert_document(
         (source_id, content_hash),
     ).fetchone()
     if existing_by_hash is not None:
-        return DocumentUpsertResult(
-            status="skipped",
-            document_id=_row_value(existing_by_hash, "id"),
-        )
+        return "skipped"
 
     existing_by_path = conn.execute(
         """
@@ -187,7 +158,6 @@ def upsert_document(
         (source_id, document.local_path),
     ).fetchone()
     if existing_by_path is not None:
-        document_id = _row_value(existing_by_path, "id")
         conn.execute(
             """
             UPDATE documents
@@ -198,19 +168,17 @@ def upsert_document(
                 embedding = NULL,
                 embedding_model = NULL
             WHERE id = %s
-            RETURNING id
             """,
             (
-                normalized.title,
-                normalized.content,
-                normalized.document_type,
+                document.title,
+                document.content,
+                document.document_type,
                 Jsonb(metadata),
-                document_id,
+                existing_by_path["id"],
             ),
-        ).fetchone()
-        return DocumentUpsertResult(status="updated", document_id=document_id)
+        )
+        return "updated"
 
-    document_id = uuid4()
     conn.execute(
         """
         INSERT INTO documents (
@@ -222,21 +190,22 @@ def upsert_document(
           metadata
         )
         VALUES (%s, %s, %s, %s, %s, %s)
-        RETURNING id
         """,
         (
-            document_id,
+            uuid4(),
             source_id,
-            normalized.document_type,
-            normalized.title,
-            normalized.content,
+            document.document_type,
+            document.title,
+            document.content,
             Jsonb(metadata),
         ),
-    ).fetchone()
-    return DocumentUpsertResult(status="inserted", document_id=document_id)
+    )
+    return "inserted"
 
 
-def normalize_vehicle_document(document: LocalDocument) -> NormalizedDocument:
+def normalize_vehicle_document(document: LocalDocument) -> dict[str, Any]:
+    """The document's explicitly labelled vehicle and listing fields, as the
+    normalization block of its stored metadata."""
     fields = _extract_labeled_fields(document.content)
     proposed_vehicle: dict[str, Any] = {}
     proposed_listing: dict[str, Any] = {}
@@ -263,21 +232,12 @@ def normalize_vehicle_document(document: LocalDocument) -> NormalizedDocument:
         if key not in _KNOWN_FIELD_KEYS and value:
             unparsed_fields[key] = value
 
-    metadata = {
+    return {
         "normalization_version": 1,
         "proposed_vehicle": proposed_vehicle,
         "proposed_listing": proposed_listing,
         "unparsed_fields": unparsed_fields,
     }
-
-    return NormalizedDocument(
-        title=document.title,
-        content=document.content,
-        document_type=document.document_type,
-        proposed_vehicle=proposed_vehicle,
-        proposed_listing=proposed_listing,
-        metadata=metadata,
-    )
 
 
 def ingest_local_documents(
@@ -360,14 +320,7 @@ def _infer_document_type(file_path: Path) -> DocumentType:
 
 
 def _document_type_from_value(value: Any, fallback: DocumentType) -> DocumentType:
-    allowed = {
-        "vehicle_profile",
-        "listing_snapshot",
-        "review_excerpt",
-        "spec_sheet",
-        "seed_note",
-    }
-    return value if isinstance(value, str) and value in allowed else fallback
+    return value if isinstance(value, str) and value in get_args(DocumentType) else fallback
 
 
 def _local_path(file_path: Path) -> str:
@@ -464,22 +417,3 @@ def _parse_int(value: str) -> int | None:
         return int(text.replace(".", ""))
     return None
 
-
-def _document_metadata(
-    document: LocalDocument,
-    normalized: NormalizedDocument,
-) -> dict[str, Any]:
-    return {
-        **document.metadata,
-        **normalized.metadata,
-        "content_hash": compute_content_hash(document.content),
-        "local_path": document.local_path,
-        "file_name": document.file_name,
-        "ingestion_mode": "local_fixture",
-    }
-
-
-def _row_value(row: Any, key: str) -> Any:
-    if isinstance(row, dict):
-        return row[key]
-    return row[0]

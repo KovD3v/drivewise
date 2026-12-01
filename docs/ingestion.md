@@ -1,10 +1,10 @@
 # Local Ingestion
 
-Drivewise includes a local ingestion pipeline for synthetic fixture documents and a dry-run planner for future Firecrawl sources. The Firecrawl planner only validates configuration and prints what would be crawled; it does not call Firecrawl, make HTTP requests, write to PostgreSQL, or generate embeddings.
+Drivewise includes a local ingestion pipeline for synthetic fixture documents.
 
 Real manufacturer collection is implemented separately by the
 [OpenRouter catalog agent with Tinyfish Fetch and optional Firecrawl](scraping.md). This page describes the older
-local-fixture and dry-run commands; their behavior is unchanged.
+local-fixture command; its behavior is unchanged.
 
 ## Fixture Location
 
@@ -33,51 +33,6 @@ python apps/api/scripts/ingest_local.py --path data/fixtures/ingestion
 ```
 
 The command creates or reuses a `sources` row named `Drivewise Local Fixture Ingestion` with source type `curated_internal`, then writes fixture content into `documents`.
-
-## Firecrawl Planning
-
-Firecrawl is prepared but disabled by default. The planning command reads source configuration, checks whether `FIRECRAWL_API_KEY` is present, and prints a dry-run plan:
-
-```bash
-python apps/api/scripts/plan_firecrawl.py --sources data/sources.example.json
-```
-
-This command does not require `DATABASE_URL`. It never prints the API key.
-
-Example config format:
-
-```json
-{
-  "sources": [
-    {
-      "name": "Example marketplace listing pages",
-      "type": "firecrawl",
-      "url": "https://example.com/cars",
-      "limit": 10,
-      "document_type": "listing_snapshot",
-      "crawl_depth": 1
-    },
-    {
-      "name": "Local fixture documents",
-      "type": "local_fixture",
-      "path": "data/fixtures/ingestion",
-      "limit": 3
-    }
-  ]
-}
-```
-
-Supported source types:
-
-- `firecrawl`: requires `name`, `url`, and `limit`; optional `document_type` defaults to `vehicle_profile`; optional `crawl_depth` defaults to `1`.
-- `local_fixture`: requires `name`, `path`, and `limit`; included so source files can describe local and future external ingestion together.
-
-Validation rules:
-
-- `url` must be an `http` or `https` URL for `firecrawl` sources.
-- `limit` must be between `1` and `100`.
-- `crawl_depth` must be between `0` and `3`.
-- `document_type` must match the existing `documents.document_type` values.
 
 ## Deduplication
 
@@ -126,7 +81,6 @@ Uncertain or unparsed fields remain in `metadata.unparsed_fields`. The pipeline 
 
 ## Limits
 
-- Firecrawl planner is dry-run only; no Firecrawl calls.
 - No external HTTP calls.
 - No embeddings.
 - No LLM parsing.

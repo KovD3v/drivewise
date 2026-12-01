@@ -50,9 +50,9 @@ controllano già i termini: un bundle con termini incompleti non passa `--check`
 
 ### Dopo il go-live: larghezza per il garage
 
-Garage Fit dell'Advisor (`services/advisor/garage.py`) e il controllo garage del
-flusso guidato (`services/guided_decisions/engine.py`) confrontano la porta del
-garage con `width_mirrors_folded_mm`. Oggi questa metrica non esiste nel dominio
+Garage Fit dell'Advisor e il controllo garage del flusso guidato usano lo stesso
+calcolo dei margini (`measure_garage_margins` in `services/advisor/garage.py`),
+che confronta la porta del garage con `width_mirrors_folded_mm`. Oggi questa metrica non esiste nel dominio
 `catalog_metric`: esiste solo `width_with_mirrors_mm` (specchi aperti). Per
 questo la porta resta senza verdetto (`insufficient_data`), anche quando
 lunghezza, larghezza carrozzeria (`body_width_mm`) e altezza sono note.

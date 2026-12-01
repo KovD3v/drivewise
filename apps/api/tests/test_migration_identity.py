@@ -58,3 +58,24 @@ def test_renamed_history_is_preserved_and_collisions_roll_back(monkeypatch):
             assert conn.execute("SELECT to_regclass('pending')").fetchone()[0] is None
         finally:
             conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
+
+
+@pytest.mark.skipif(not os.getenv("TEST_DATABASE_URL"), reason="No test database")
+def test_failing_migration_names_itself_and_keeps_the_database_error(monkeypatch):
+    url = os.environ["TEST_DATABASE_URL"]
+    schema = f"migration_failure_{uuid4().hex}"
+    with psycopg.connect(url, autocommit=True) as conn:
+        conn.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
+        try:
+            monkeypatch.setattr(
+                migrations,
+                "load_migrations",
+                lambda: [migrations.Migration("0001", "0001_broken.sql", "BROKEN SQL")],
+            )
+            scoped_url = make_conninfo(url, options=f"-csearch_path={schema}")
+            with pytest.raises(migrations.MigrationFailed) as failure:
+                migrations.run_migrations(scoped_url)
+            assert failure.value.migration_name == "0001_broken.sql"
+            assert isinstance(failure.value.__cause__, psycopg.errors.SyntaxError)
+        finally:
+            conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))

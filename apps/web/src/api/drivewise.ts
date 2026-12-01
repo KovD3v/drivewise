@@ -4,13 +4,13 @@ import type { components } from './schema.gen'
  * The public base when VITE_API_BASE_URL is unset. A production build serves the API on the
  * same origin under /api; only a local dev run talks to a separate API on 127.0.0.1:8000.
  */
-export function defaultPublicApiBaseUrl(prod: boolean): string {
+function defaultPublicApiBaseUrl(prod: boolean): string {
   if (prod) return '/api'
   // Vite folds import.meta.env.DEV to false in a production build, which drops the local URL from its code.
   return import.meta.env.DEV ? 'http://127.0.0.1:8000' : '/api'
 }
 
-export type ApiBaseInput = {
+type ApiBaseInput = {
   ssr: boolean
   internalUrl?: string | undefined
   publicUrl?: string | undefined
@@ -46,8 +46,17 @@ type Schemas = components['schemas']
 
 export type VehicleSummary = Schemas['VehicleSummary']
 export type VehicleDetail = Schemas['VehicleDetail']
-export type VehicleSpecDetail = Schemas['VehicleSpecDetail']
 export type VehicleType = NonNullable<VehicleSummary['vehicle_type']>
+export type BodyStyle = Schemas['AdvisorSelectedSpec']['body_style']
+export type FuelType = Schemas['AdvisorSelectedSpec']['fuel_type']
+export type ScalarBasis = Schemas['AdvisorSelectedSpec']['consumption_l_100km_basis']
+export type PrimaryUse = Schemas['AdvisorRecommendationRequest']['primary_use']
+export type Priority = NonNullable<Schemas['AdvisorRecommendationRequest']['priorities']>[number]
+/** The condition a guided profile asks for; `any` keeps new and used cars. */
+export type ConditionPreference = NonNullable<Schemas['AdvisorRecommendationRequest']['condition']>
+export type VehicleCondition = Schemas['AdvisorRecommendationGroup']['condition']
+export type DecisionStatus = Schemas['AdvisorRecommendationItem']['decision_status']
+export type Parking = NonNullable<Schemas['DecisionProfile']['parking']>['value']
 
 export type ModelAnalysisRequest = Schemas['ModelAnalysisRequest']
 export type ModelAnalysisResponse = Schemas['ModelAnalysisResponse']
@@ -62,8 +71,6 @@ export type AdvisorOffer = Schemas['AdvisorOffer']
 export type ListPrice = Schemas['ListPrice']
 export type SourceProvenance = Schemas['VehicleProvenance']
 export type AdvisorMetricProvenance = Schemas['AdvisorMetricProvenance']
-export type AdvisorRecommendationItem = Schemas['AdvisorRecommendationItem']
-export type AdvisorRecommendationGroup = Schemas['AdvisorRecommendationGroup']
 
 export async function fetchVehicles(filters: VehicleFilters = {}): Promise<VehicleSummary[]> {
   return fetchJson(buildPath('/vehicles', filters))
@@ -74,11 +81,11 @@ export async function fetchVehicle(vehicleId: string): Promise<VehicleDetail> {
 }
 
 export async function analyzeModel(request: ModelAnalysisRequest): Promise<ModelAnalysisResponse> {
-  return postJson('/advisor/model-analysis', normalizeModelAnalysisRequest(request))
+  return postJson('/advisor/model-analysis', request)
 }
 
 /** Server rendering waits at most this long for the API, so a slow API cannot hang a page. */
-export const SSR_FETCH_TIMEOUT_MS = 8000
+const SSR_FETCH_TIMEOUT_MS = 8000
 
 /** An abort signal for a server-rendering fetch; the browser keeps its own timeouts. */
 export function ssrFetchSignal(ssr: boolean, timeoutMs = SSR_FETCH_TIMEOUT_MS): AbortSignal | undefined {
@@ -124,35 +131,6 @@ function buildPath(path: string, filters: VehicleFilters) {
   })
   const query = params.toString()
   return query ? `${path}?${query}` : path
-}
-
-function normalizeModelAnalysisRequest(
-  request: ModelAnalysisRequest,
-): ModelAnalysisRequest {
-  const query = request.query?.trim().replace(/\s+/g, ' ') || undefined
-  const vehicleId = request.vehicle_id?.trim() || undefined
-  if (!query && !vehicleId) {
-    throw new Error('Model query is required')
-  }
-
-  return {
-    query,
-    vehicle_id: vehicleId,
-    spec_id: request.spec_id?.trim() || undefined,
-    market: (request.market?.trim() || 'IT').toUpperCase(),
-    model_year: request.model_year,
-    fuel_type: request.fuel_type?.trim() || undefined,
-    body_style: request.body_style?.trim() || undefined,
-    asking_price_eur: request.asking_price_eur,
-    current_km: request.current_km,
-    usage_profile: request.usage_profile ?? [],
-    analysis_scope: request.analysis_scope ?? [
-      'price',
-      'maintenance',
-      'red_flags',
-      'tco',
-    ],
-  }
 }
 
 class ApiResponseError extends Error {

@@ -26,11 +26,6 @@
     "FactDecision": {
       "additionalProperties": false,
       "properties": {
-        "id": {
-          "format": "uuid",
-          "title": "Id",
-          "type": "string"
-        },
         "variant_key": {
           "maxLength": 240,
           "pattern": "^[a-z0-9][a-z0-9._-]*$",
@@ -101,6 +96,17 @@
           "title": "Evidence Ids",
           "type": "array"
         },
+        "reason": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
         "supersedes_id": {
           "anyOf": [
             {
@@ -113,12 +119,6 @@
           ],
           "default": null,
           "title": "Supersedes Id"
-        },
-        "reason": {
-          "maxLength": 500,
-          "minLength": 1,
-          "title": "Reason",
-          "type": "string"
         },
         "actor_kind": {
           "enum": [
@@ -148,12 +148,12 @@
         }
       },
       "required": [
-        "id",
         "variant_key",
         "metric",
         "context",
         "status",
         "reason",
+        "id",
         "actor_kind",
         "actor_id",
         "policy_version",
@@ -562,11 +562,6 @@
     "SpecObservation": {
       "additionalProperties": false,
       "properties": {
-        "id": {
-          "format": "uuid",
-          "title": "Id",
-          "type": "string"
-        },
         "snapshot_id": {
           "format": "uuid",
           "title": "Snapshot Id",
@@ -688,12 +683,6 @@
           "title": "Evidence Locator",
           "type": "string"
         },
-        "extractor_version": {
-          "maxLength": 240,
-          "pattern": "^[a-z0-9][a-z0-9._-]*$",
-          "title": "Extractor Version",
-          "type": "string"
-        },
         "list_price": {
           "anyOf": [
             {
@@ -704,10 +693,20 @@
             }
           ],
           "default": null
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "extractor_version": {
+          "maxLength": 240,
+          "pattern": "^[a-z0-9][a-z0-9._-]*$",
+          "title": "Extractor Version",
+          "type": "string"
         }
       },
       "required": [
-        "id",
         "snapshot_id",
         "variant_key",
         "metric",
@@ -719,6 +718,7 @@
         "context",
         "evidence_excerpt",
         "evidence_locator",
+        "id",
         "extractor_version"
       ],
       "title": "SpecObservation",

@@ -4,8 +4,6 @@ from pathlib import Path
 
 import psycopg
 
-from app.core.config import get_settings
-
 
 MIGRATIONS_PATH = Path(__file__).resolve().parents[2] / "migrations"
 RENAMED_MIGRATIONS = {
@@ -27,6 +25,14 @@ class Migration:
     def checksum(self) -> str:
         """SHA-256 of the SQL text, recorded when the migration is applied."""
         return hashlib.sha256(self.sql.encode("utf-8")).hexdigest()
+
+
+class MigrationFailed(Exception):
+    """A migration's SQL failed; the psycopg error is its __cause__."""
+
+    def __init__(self, migration_name: str) -> None:
+        super().__init__(migration_name)
+        self.migration_name = migration_name
 
 
 @dataclass(frozen=True)
@@ -59,13 +65,12 @@ def load_migrations(migrations_path: Path = MIGRATIONS_PATH) -> list[Migration]:
     return migrations
 
 
-def run_migrations(database_url: str | None = None) -> MigrationRun:
+def run_migrations(database_url: str) -> MigrationRun:
     migrations = load_migrations()
-    settings = get_settings()
     applied_now: list[str] = []
     already_applied: list[str] = []
 
-    with psycopg.connect(database_url or settings.database_url) as conn:
+    with psycopg.connect(database_url) as conn:
         # The whole run is one transaction (each migration is a savepoint inside it),
         # so this lock holds until the final commit. A second runner waits here and
         # then reads the ledger the first one committed: no migration runs twice.
@@ -132,12 +137,7 @@ def run_migrations(database_url: str | None = None) -> MigrationRun:
                         (migration.version, migration.name, migration.checksum),
                     )
             except psycopg.Error as error:
-                error.migration_name = migration.name
-                raise
+                raise MigrationFailed(migration.name) from error
             applied_now.append(migration.name)
 
     return MigrationRun(applied=applied_now, already_applied=already_applied)
-
-
-def apply_migrations(database_url: str | None = None) -> list[str]:
-    return run_migrations(database_url).applied

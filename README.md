@@ -130,14 +130,6 @@ uvicorn app.main:app --reload --app-dir apps/api --host 127.0.0.1 --port 8000
 
 API contract documentation is available in `docs/api-contract.md`.
 
-The legacy Firecrawl planner validates source configuration without crawling or writing to the database:
-
-```bash
-python apps/api/scripts/plan_firecrawl.py --sources data/sources.example.json
-```
-
-`FIRECRAWL_API_KEY` is optional for planning and is never printed. The command only reports whether a key is configured.
-
 The [open-data import](docs/open-data-import.md) builds catalog v2 bundles from two
 public registries (EEA and RDW) with no key and no cost. What it cannot fill is
 listed in [docs/open-data-gaps.md](docs/open-data-gaps.md).
@@ -155,13 +147,7 @@ Add `--run --run-dir data/private/catalog/yaris-pilot` only when keys and an
 OpenRouter model are configured. Collection resumes from local checkpoints;
 publication remains a separate command.
 
-Embedding planning is dry-run only. To inspect documents missing embeddings without calling external providers or writing to the database:
-
-```bash
-python apps/api/scripts/plan_embeddings.py --limit 20
-```
-
-Fake embeddings can be generated locally and written explicitly. The only available provider is deterministic and local; no OpenAI or other external provider is called:
+Fake embeddings can be generated locally and written explicitly. The only available provider is deterministic and local; no OpenAI or other external provider is called. Without `--write` the command prints a dry-run plan of the documents missing embeddings:
 
 ```bash
 python apps/api/scripts/embed_documents.py --provider fake --limit 20
@@ -293,8 +279,7 @@ prices; and the deterministic model analysis. Catalog v2 evidence storage,
 publication and read views come from migrations `0008` to `0016` (see
 [`docs/catalog-v2.md`](docs/catalog-v2.md)). The data tools are offline or
 explicitly started: local fixture ingestion, the open-data catalogue builder,
-the manufacturer collection agent, a dry-run Firecrawl planner and fake-only
-embeddings. Real embedding providers, production vector search, authentication
+the manufacturer collection agent and fake-only embeddings. Real embedding providers, production vector search, authentication
 and Redis are deferred. The current state and the next gates are in
 [`docs/CURRENT_STATUS.md`](docs/CURRENT_STATUS.md). Past changes are in
 [`CHANGELOG.md`](CHANGELOG.md).

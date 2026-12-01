@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** Impostazioni account → Notifiche: unico interruttore, salvataggio immediato. */
 export function NotificationSettings({
   optIn,
   onChange,

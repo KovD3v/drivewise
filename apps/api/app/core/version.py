@@ -13,7 +13,6 @@ PYPROJECT_PATH = Path(__file__).resolve().parents[2] / "pyproject.toml"
 
 @lru_cache
 def get_api_version(pyproject_path: Path = PYPROJECT_PATH) -> str | None:
-    """Return the package version from installed metadata, else pyproject.toml."""
     try:
         return metadata.version(SERVICE_NAME)
     except metadata.PackageNotFoundError:
@@ -31,6 +30,5 @@ def get_git_commit() -> str | None:
 
 @lru_cache
 def get_schema_version(migrations_path: Path = MIGRATIONS_PATH) -> str | None:
-    """Return the newest migration file name shipped with this build."""
     files = iter_migration_files(migrations_path)
     return files[-1].name if files else None

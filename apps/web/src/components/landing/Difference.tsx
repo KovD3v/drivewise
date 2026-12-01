@@ -1,10 +1,11 @@
-import { SectionAurora, TiltCard, RevealText } from "./DesignEffects";
-import { useScrollReveal } from "@/hooks/use-scroll-reveal";
+import { SectionAurora, TiltCard, RevealText } from "@/components/motion/DesignEffects";
+import { useScrollReveal } from "@/components/motion/use-scroll-reveal";
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
 import { AlignLeft, CircleUser, Database, HelpCircle, ListX, MapPin, Radio, Scale, ShieldCheck } from "lucide-react";
 import { Section } from "./Section";
-import { Reveal } from "./Reveal";
+import { Reveal } from "@/components/motion/Reveal";
 import { EASE } from "@/lib/motion";
+import { HOME_SECTION } from "@/components/site/home-sections";
 
 const generic = [
   { label: "risposta testuale", Icon: AlignLeft },
@@ -96,7 +97,7 @@ export function Difference() {
   });
 
   return (
-    <Section id="perche" className="dw-band dw-band-card relative isolate pt-16 md:pt-20 lg:pt-24">
+    <Section id={HOME_SECTION.why} className="dw-band dw-band-card relative isolate pt-16 md:pt-20 lg:pt-24">
       <SectionAurora variant="peach" />
       <Reveal>
         <h2 className="max-w-2xl text-4xl leading-[1.08] font-bold sm:text-5xl">

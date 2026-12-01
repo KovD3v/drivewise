@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from typing import Any
 
-from app.services.advisor.decision import ModuleAssessment
+from app.services.advisor.decision import ModuleAssessment, clamp_score
 
 DNA_VERSION = "vehicle-dna-v1"
 _FACTORS = ("comfort", "sport", "travel", "technology")
@@ -21,7 +21,7 @@ def assess_vehicle_dna(candidate: dict[str, Any]) -> dict[str, ModuleAssessment]
         if isinstance(value, Mapping) and value.get("value") is not None:
             result[factor] = ModuleAssessment(
                 status="available", version=str(value.get("version", DNA_VERSION)),
-                value=max(0.0, min(100.0, float(value["value"]))),
+                value=clamp_score(value["value"]),
                 details=dict(value.get("details") or {}),
                 evidence=tuple(value.get("evidence") or ()),
             )
