@@ -86,7 +86,7 @@ export function DecisionReport({ stage = REPORT_STEP_COUNT }: { stage?: number }
           <div
             role="img"
             aria-label="Illustrazione della station wagon ibrida, vista laterale"
-            className="flex aspect-[16/7] w-full items-center px-6"
+            className="flex aspect-[16/5] w-full items-center px-10"
           >
             <PastelCar />
           </div>

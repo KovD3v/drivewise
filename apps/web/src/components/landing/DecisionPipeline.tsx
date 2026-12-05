@@ -400,7 +400,7 @@ const CSS = `
 
 /* ------------ mobile: 4:5 verticale ------------ */
 @container (max-width: 640px){
-  .dp-stage{ aspect-ratio:4/5; -webkit-mask-image:none; mask-image:none; }
+  .dp-stage{ aspect-ratio:2/3; -webkit-mask-image:none; mask-image:none; }
   .dp-head{ font-size:2.4cqw; top:4%; left:5%; transform:none; }
   .dp-live{ width:1.8cqw; height:1.8cqw; }
   .dp-head::before{ display:none; }
@@ -414,15 +414,16 @@ const CSS = `
   .dp-total{ font-size:8cqw; }
   .dp-print-body{ display:none; }
   .dp-print-label{ font-size:2.2cqw; }
-  .dp-veh{ left:5%; width:90%; top:24%; height:36%; }
+  .dp-veh{ left:5%; width:90%; top:20%; height:32%; }
   .dp-img{ width:min(100%, calc(30cqw * var(--ar))); }
   .dp-kind{ font-size:2.2cqw; padding:1cqw 2.4cqw; }
   .dp-hot > i{ width:2.6cqw; height:2.6cqw; left:-1.3cqw; top:-1.3cqw; }
   .dp-hot > div{ top:-9cqw; left:2.6cqw; padding:1.2cqw 1.8cqw; border-radius:2cqw; }
   .dp-hot-l > div{ left:auto; right:2.6cqw; }
   .dp-hot-edge > div{ left:2.6cqw; right:auto; }
+  .dp-img .dp-hot:nth-of-type(2){ display:none; } /* tre etichette non stanno in 390 px senza coprirsi */
   .dp-hot span{ font-size:2cqw; } .dp-hot b{ font-size:2.5cqw; }
-  .dp-card-out{ left:5%; width:90%; top:62%; padding:3cqw 4cqw; border-radius:4cqw; display:grid; grid-template-columns:auto 1fr; column-gap:4cqw; align-items:center; }
+  .dp-card-out{ left:5%; width:90%; top:56%; padding:3cqw 4cqw; border-radius:4cqw; display:grid; grid-template-columns:auto 1fr; column-gap:4cqw; align-items:center; }
   .dp-label{ grid-column:1 / -1; font-size:2.1cqw; }
   .dp-ring{ width:20cqw; height:20cqw; margin:2cqw 0; grid-row:span 2; }
   .dp-ring strong{ font-size:7cqw; }

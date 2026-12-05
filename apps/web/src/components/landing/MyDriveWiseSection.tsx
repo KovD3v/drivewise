@@ -13,7 +13,7 @@ export function MyDriveWiseSection() {
       <div className="flex justify-center py-4">
         <StoryBridge />
       </div>
-      <Section id="dopo-la-scelta" className="dw-band dw-band-card relative isolate scroll-mt-24 pt-4 md:pt-4 lg:pt-4">
+      <Section id="dopo-la-scelta" className="dw-band dw-band-card relative isolate scroll-mt-24 pt-10 pb-20 md:pt-12 md:pb-24 lg:pt-12 lg:pb-24">
         <SectionAurora variant="lavender" />
         <RevealGroup stagger={0.09}>
           <RevealItem>

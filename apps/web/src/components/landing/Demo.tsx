@@ -74,7 +74,7 @@ export function Demo() {
   }, [started, reduce, immediate]);
 
   return (
-    <Section id="come-funziona" className="dw-band scroll-mt-24 pb-4 md:pb-6 lg:pb-8">
+    <Section id="come-funziona" className="dw-band scroll-mt-24 pb-16 md:pb-20 lg:pb-24">
       <span id="demo" className="block -translate-y-24" aria-hidden />
       <RevealGroup>
         <RevealItem>
