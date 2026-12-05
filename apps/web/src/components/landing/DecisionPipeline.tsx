@@ -92,6 +92,25 @@ const DATA: { label: string; value: string; tone: Tone }[] = [
 ];
 const LANES = [27, 37, 47, 57, 67, 77]; // % dall'alto
 
+/*
+ * Impronta: ogni barra è un parametro, il colore è la sua famiglia.
+ * I conteggi devono rispecchiare le metriche che il catalogo considera davvero:
+ * il totale mostrato in pagina è la loro somma.
+ */
+const FAMILIES: { tone: Tone; label: string; count: number }[] = [
+  { tone: "mint", label: "costi", count: 30 },
+  { tone: "sky", label: "spazio e misure", count: 25 },
+  { tone: "lavender", label: "sicurezza", count: 25 },
+  { tone: "peach", label: "rischi", count: 20 },
+  { tone: "butter", label: "valore nel tempo", count: 20 },
+];
+const TOTAL = FAMILIES.reduce((n, f) => n + f.count, 0);
+const BAR_STEP_S = 0.02;
+/** Altezza deterministica (30–100%) di una barra: diversa per ogni veicolo, stabile tra SSR e client. */
+function barHeight(n: number, vehicle: number) {
+  return `${30 + ((n * 37 + vehicle * 53 + ((n * n) % 11) * 7) % 71)}%`;
+}
+
 type Vars = CSSProperties & Record<`--${string}`, string | number>;
 
 export function DecisionPipeline({ className = "" }: { className?: string }) {
@@ -154,14 +173,42 @@ export function DecisionPipeline({ className = "" }: { className?: string }) {
         {/* scene: una per veicolo */}
         {VEHICLES.map((veh, i) => (
           <div key={veh.key} className="dp-scene" data-i={i} style={{ "--delay": `${i * 6}s` } as Vars} aria-hidden>
-            {/* contatore */}
-            <div className="dp-count">
-              <strong style={{ "--to": 120 } as Vars} />
-              <span>
-                parametri analizzati
-                <br />
-                per ogni {veh.kind.toLowerCase()}
-              </span>
+            {/* impronta: ogni barra è un parametro, il colore è la sua famiglia */}
+            <div className="dp-print">
+              <div className="dp-print-top">
+                <strong className="dp-total" style={{ "--t": `${TOTAL * BAR_STEP_S + 0.25}s` } as Vars}>
+                  {TOTAL}
+                </strong>
+                <span className="dp-print-label">
+                  parametri incrociati
+                  <br />
+                  per ogni {veh.kind.toLowerCase()}
+                </span>
+              </div>
+              <div className="dp-print-body">
+                <div className="dp-bars">
+                  {FAMILIES.map((f, g) => {
+                    const first = FAMILIES.slice(0, g).reduce((n, x) => n + x.count, 0);
+                    return (
+                      <div key={f.tone} className={`dp-group dp-${f.tone}`}>
+                        {Array.from({ length: f.count }, (_, b) => (
+                          <i key={b} style={{ "--h": barHeight(first + b, i), "--t": `${(first + b) * BAR_STEP_S}s` } as Vars} />
+                        ))}
+                      </div>
+                    );
+                  })}
+                </div>
+                <ul className="dp-legend">
+                  {FAMILIES.map((f, g) => {
+                    const last = FAMILIES.slice(0, g + 1).reduce((n, x) => n + x.count, 0);
+                    return (
+                      <li key={f.tone} className={`dp-${f.tone}`} style={{ "--t": `${last * BAR_STEP_S}s` } as Vars}>
+                        {f.label}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             </div>
 
             {/* veicolo */}
@@ -273,11 +320,21 @@ const CSS = `
 .dp-scene{ position:absolute; inset:0; opacity:0; animation:dp-scene 18s ease-in-out infinite both; animation-delay:var(--delay); }
 .dp-scene *{ animation-delay:var(--delay); }
 
-.dp-count{ position:absolute; left:50%; top:8.5%; transform:translateX(-50%); display:flex; align-items:flex-end; gap:1cqw; white-space:nowrap; }
-.dp-count strong{ font-family:var(--font-heading,inherit); font-weight:800; font-size:3.4cqw; line-height:.9; letter-spacing:-.03em;
-  counter-reset:n var(--dp-n); --dp-n:var(--to); animation:dp-count 18s ease-out infinite both; animation-delay:var(--delay); }
-.dp-count strong::after{ content:counter(n) "+"; }
-.dp-count span{ font-size:.95cqw; color:var(--muted); line-height:1.3; padding-bottom:.3cqw; }
+.dp-print{ position:absolute; left:50%; top:7%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:1cqw; white-space:nowrap; }
+.dp-print-top{ display:flex; align-items:center; gap:1cqw; }
+.dp-total{ font-family:var(--font-heading,inherit); font-weight:800; font-size:3.6cqw; line-height:.85; letter-spacing:-.04em;
+  animation:dp-stamp 18s cubic-bezier(.2,.9,.25,1.2) infinite both; animation-delay:calc(var(--delay) + var(--t)); }
+.dp-print-body{ display:flex; flex-direction:column; align-items:center; gap:.7cqw; }
+.dp-bars{ display:flex; align-items:flex-end; gap:.5cqw; height:2.4cqw; }
+.dp-group{ display:flex; align-items:flex-end; gap:.1cqw; height:100%; }
+.dp-group i{ display:block; width:.16cqw; min-width:1px; height:var(--h); border-radius:99px; background:var(--tone-ink); transform-origin:bottom;
+  animation:dp-bar 18s cubic-bezier(.2,.8,.2,1) infinite both; animation-delay:calc(var(--delay) + var(--t)); }
+.dp-legend{ list-style:none; margin:0; padding:0; display:flex; gap:1cqw; }
+.dp-legend li{ display:flex; align-items:center; gap:.35cqw; font-size:.78cqw; color:var(--muted);
+  animation:dp-leg 18s ease-out infinite both; animation-delay:calc(var(--delay) + var(--t)); }
+.dp-legend li::before{ content:""; width:.55cqw; height:.55cqw; border-radius:50%; background:var(--tone-ink); }
+.dp-mint{--tone-ink:#2F8F7A} .dp-sky{--tone-ink:#4A86C8} .dp-peach{--tone-ink:#D07A52} .dp-lavender{--tone-ink:#7E6FE0} .dp-butter{--tone-ink:#C99A1E}
+.dp-print-label{ font-size:.95cqw; color:var(--muted); line-height:1.3; text-align:left; }
 
 .dp-veh{ position:absolute; left:30%; width:40%; top:12%; height:70%; }
 .dp-podium{ position:absolute; left:6%; right:6%; bottom:6%; height:12%; border-radius:50%;
@@ -334,14 +391,16 @@ const CSS = `
 @keyframes dp-scene{ 0%{opacity:0} 2.5%{opacity:1} 31%{opacity:1} 33.3%,100%{opacity:0} }
 @keyframes dp-car{ 0%{ transform:translateX(-38%); opacity:0 } 5%{ transform:translateX(-50%); opacity:1 } 30%{ transform:translateX(-50%); opacity:1 } 33.3%,100%{ transform:translateX(-62%); opacity:0 } }
 @keyframes dp-hot{ 0%,7%{ opacity:0; transform:scale(.6) } 9%,31%{ opacity:1; transform:scale(1) } 33.3%,100%{ opacity:0 } }
-@keyframes dp-count{ 0%,2%{ --dp-n:0 } 14%,100%{ --dp-n:var(--to) } }
+@keyframes dp-bar{ 0%{ transform:scaleY(.06); opacity:.2 } 2.5%,60%{ transform:scaleY(1); opacity:.9 } 61%,100%{ transform:scaleY(.06); opacity:0 } }
+@keyframes dp-leg{ 0%{ opacity:0; transform:translateY(.4cqw) } 2%,60%{ opacity:1; transform:none } 61%,100%{ opacity:0 } }
+@keyframes dp-stamp{ 0%{ opacity:0; transform:scale(1.6); filter:blur(.6cqw) } 2.5%,60%{ opacity:1; transform:scale(1); filter:none } 61%,100%{ opacity:0 } }
 @keyframes dp-out{ 0%,8%{ opacity:0; transform:translateY(1.5cqw) } 11%,31%{ opacity:1; transform:none } 33.3%,100%{ opacity:0; transform:translateY(-1cqw) } }
 @keyframes dp-score{ 0%,9%{ --dp-n:0 } 17%,100%{ --dp-n:var(--to) } }
 @keyframes dp-li{ 0%,14%{ opacity:0; transform:translateX(1cqw) } 16%,31%{ opacity:1; transform:none } 33.3%,100%{ opacity:0 } }
 
 /* ------------ mobile: 4:5 verticale ------------ */
 @container (max-width: 640px){
-  .dp-stage{ aspect-ratio:4/5; -webkit-mask-image:none; mask-image:none; }
+  .dp-stage{ aspect-ratio:2/3; -webkit-mask-image:none; mask-image:none; }
   .dp-head{ font-size:2.4cqw; top:4%; left:5%; transform:none; }
   .dp-live{ width:1.8cqw; height:1.8cqw; }
   .dp-head::before{ display:none; }
@@ -350,17 +409,21 @@ const CSS = `
   .dp-card:not(:nth-child(3n+1)){ display:none; }
   .dp-card i{ width:4.4cqw; height:4.4cqw; border-radius:1.2cqw; }
   .dp-card span{ font-size:2.2cqw; } .dp-card b{ font-size:2.8cqw; }
-  .dp-count{ left:auto; right:5%; top:3%; gap:1.6cqw; transform:none; }
-  .dp-count strong{ font-size:6cqw; } .dp-count span{ display:none; }
-  .dp-veh{ left:5%; width:90%; top:24%; height:36%; }
+  .dp-head{ display:none; }
+  .dp-print{ left:5%; top:2.5%; transform:none; gap:2cqw; align-items:flex-start; }
+  .dp-total{ font-size:8cqw; }
+  .dp-print-body{ display:none; }
+  .dp-print-label{ font-size:2.2cqw; }
+  .dp-veh{ left:5%; width:90%; top:20%; height:32%; }
   .dp-img{ width:min(100%, calc(30cqw * var(--ar))); }
   .dp-kind{ font-size:2.2cqw; padding:1cqw 2.4cqw; }
   .dp-hot > i{ width:2.6cqw; height:2.6cqw; left:-1.3cqw; top:-1.3cqw; }
   .dp-hot > div{ top:-9cqw; left:2.6cqw; padding:1.2cqw 1.8cqw; border-radius:2cqw; }
   .dp-hot-l > div{ left:auto; right:2.6cqw; }
   .dp-hot-edge > div{ left:2.6cqw; right:auto; }
+  .dp-img .dp-hot:nth-of-type(2){ display:none; } /* tre etichette non stanno in 390 px senza coprirsi */
   .dp-hot span{ font-size:2cqw; } .dp-hot b{ font-size:2.5cqw; }
-  .dp-card-out{ left:5%; width:90%; top:62%; padding:3cqw 4cqw; border-radius:4cqw; display:grid; grid-template-columns:auto 1fr; column-gap:4cqw; align-items:center; }
+  .dp-card-out{ left:5%; width:90%; top:56%; padding:3cqw 4cqw; border-radius:4cqw; display:grid; grid-template-columns:auto 1fr; column-gap:4cqw; align-items:center; }
   .dp-label{ grid-column:1 / -1; font-size:2.1cqw; }
   .dp-ring{ width:20cqw; height:20cqw; margin:2cqw 0; grid-row:span 2; }
   .dp-ring strong{ font-size:7cqw; }
@@ -389,11 +452,12 @@ const CSS = `
 .dp-head{ font-size:max(12px, .9cqw); }
 .dp-card span, .dp-label{ font-size:max(12px, .78cqw); }
 .dp-card b, .dp-hot b{ font-size:max(13px, 1.02cqw); }
-.dp-count span, .dp-card-out li{ font-size:max(13px, .95cqw); }
+.dp-print-label, .dp-card-out li{ font-size:max(13px, .95cqw); }
+.dp-legend li{ font-size:max(12px, .78cqw); }
 .dp-kind{ font-size:max(12px, .85cqw); }
 .dp-hot span{ font-size:max(12px, .72cqw); }
 @container (max-width: 640px){
-  .dp-head, .dp-card span, .dp-kind, .dp-hot span, .dp-label{ font-size:max(12px, 2.2cqw); }
+  .dp-head, .dp-card span, .dp-kind, .dp-hot span, .dp-label, .dp-print-label{ font-size:max(12px, 2.2cqw); }
   .dp-card b, .dp-hot b, .dp-card-out li{ font-size:max(13px, 2.8cqw); }
   .dp-name{ font-size:max(13px, 3.2cqw); }
 }

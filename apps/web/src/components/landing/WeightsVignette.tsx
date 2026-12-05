@@ -591,7 +591,7 @@ const CSS = `
     radial-gradient(40% 40% at 55% 100%, rgba(255,225,211,.55), transparent 70%),
     linear-gradient(135deg,#F7FAF9,#F8F7FC 60%,#FCF7F3);
   box-shadow:0 2cqw 6cqw -3cqw rgba(31,42,68,.18), inset 0 0 0 1px rgba(31,42,68,.06); }
-.wv-label{ font:600 .82cqw/1 ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); margin-bottom:1.4cqw; }
+.wv-label{ font:600 .82cqw/1 ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); margin-bottom:1.4cqw; min-height:2.4cqw; display:flex; align-items:center; }
 .wv-col{ min-width:0; display:flex; flex-direction:column; }
 
 /* profili */
@@ -617,7 +617,7 @@ const CSS = `
 .wv-switch button{ all:unset; cursor:pointer; font:inherit; letter-spacing:.08em; padding:6px .8cqw; min-height:24px; display:inline-flex; align-items:center; box-sizing:border-box; border-radius:99px; color:var(--muted); transition:background .3s, color .3s; white-space:nowrap; }
 .wv-switch button.is-on{ background:#fff; color:var(--ink); box-shadow:0 .3cqw .9cqw -.5cqw rgba(31,42,68,.3); }
 .wv-switch button:focus-visible{ outline:2px solid var(--focus-ink); outline-offset:2px; }
-.wv-switch b{ color:var(--wv-mint-ink); counter-reset:q var(--wv-q); --wv-q:var(--wv-to);
+.wv-switch b{ margin-left:.4em; color:var(--wv-mint-ink); counter-reset:q var(--wv-q); --wv-q:var(--wv-to);
   animation:wv-count calc(var(--step) * 9) steps(9,jump-start) calc(var(--t0) + var(--step) * .5) both; }
 .wv-switch b::after{ content:counter(q); }
 @keyframes wv-count{ from{ --wv-q:0; } to{ --wv-q:var(--wv-to); } }

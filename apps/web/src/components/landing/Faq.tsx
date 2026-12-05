@@ -66,7 +66,7 @@ export function Faq() {
   const progress = seen.length / faqs.length;
 
   return (
-    <Section id="faq" className="dw-band">
+    <Section id="faq" className="dw-band py-20 md:py-24 lg:py-24">
       <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:items-start lg:gap-20">
         <Reveal className="lg:sticky lg:top-32">
           <Eyebrow>FAQ</Eyebrow>
