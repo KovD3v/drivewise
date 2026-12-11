@@ -2,7 +2,7 @@ import { SectionAurora, TiltCard, RevealText } from "./DesignEffects";
 import { useScrollReveal } from "@/hooks/use-scroll-reveal";
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
 import { AlignLeft, CircleUser, Database, HelpCircle, ListX, MapPin, Radio, Scale, ShieldCheck } from "lucide-react";
-import { Section } from "./Section";
+import { Section, Eyebrow } from "./Section";
 import { Reveal } from "./Reveal";
 import { EASE } from "@/lib/motion";
 
@@ -96,10 +96,11 @@ export function Difference() {
   });
 
   return (
-    <Section id="perche" className="dw-band dw-band-card relative isolate pt-16 md:pt-20 lg:pt-24">
+    <Section id="perche" className="dw-band dw-band-card relative isolate pt-16 pb-20 md:pt-20 md:pb-24 lg:pt-24 lg:pb-24">
       <SectionAurora variant="peach" />
       <Reveal>
-        <h2 className="max-w-2xl text-4xl leading-[1.08] font-bold sm:text-5xl">
+        <Eyebrow>Perché DriveWise</Eyebrow>
+        <h2 className="mt-7 max-w-2xl text-4xl leading-[1.08] font-bold sm:text-5xl">
           <RevealText text="Perché DriveWise è diverso." />
         </h2>
         <p className="mt-6 max-w-xl text-[1.0625rem] leading-relaxed text-muted-foreground">
@@ -112,13 +113,13 @@ export function Difference() {
         onMouseMove={onMove}
         onMouseLeave={onLeave}
         initial={false}
-        className="dw-scroll-reveal relative mt-16 grid items-center gap-10 md:grid-cols-2 md:gap-10"
+        className="dw-scroll-reveal relative mt-16 grid items-center gap-6 md:grid-cols-2 md:gap-20"
         style={{ perspective: 1200 }}
       >
         {/* VS badge — impatto al centro */}
         <motion.div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-1/2 z-10 flex -translate-y-1/2 justify-center md:inset-y-6 md:inset-x-auto md:top-0 md:left-1/2 md:-translate-x-1/2 md:translate-y-0 md:flex-col md:items-center"
+          className="pointer-events-none absolute z-10 hidden md:inset-y-6 md:inset-x-auto md:top-0 md:left-1/2 md:flex md:-translate-x-1/2 md:flex-col md:items-center"
         >
           <motion.span
             className="hidden w-px flex-1 origin-top bg-gradient-to-b from-transparent via-border to-transparent md:block"
@@ -128,7 +129,7 @@ export function Difference() {
             }}
           />
           <motion.span
-            className="dw-vs-pulse my-3 grid size-11 place-items-center rounded-full border border-primary/30 bg-card text-[0.7rem] font-bold tracking-[0.12em] text-foreground shadow-[var(--shadow-soft)]"
+            className="dw-vs-pulse relative my-3 grid size-11 place-items-center rounded-full border border-primary/30 bg-card text-[0.7rem] font-bold tracking-[0.12em] text-foreground shadow-[var(--shadow-soft)]"
             variants={{
               hidden: reduce ? { scale: 1, opacity: 1 } : { scale: 0.5, opacity: 0 },
               show: {
@@ -139,18 +140,6 @@ export function Difference() {
             }}
           >
             VS
-            <motion.span
-              aria-hidden
-              className="pointer-events-none absolute inset-0 rounded-full bg-primary/50"
-              variants={{
-                hidden: { opacity: 0, scale: 1 },
-                show: {
-                  opacity: reduce ? 0 : [0, 0.55, 0],
-                  scale: reduce ? 1 : [1, 2.1],
-                  transition: { duration: reduce ? 0 : 0.7, delay: reduce ? 0 : 0.68, ease: EASE },
-                },
-              }}
-            />
           </motion.span>
           <motion.span
             className="hidden w-px flex-1 origin-bottom bg-gradient-to-b from-transparent via-border to-transparent md:block"
@@ -181,6 +170,13 @@ export function Difference() {
             </motion.ul>
           </div>
         </motion.div>
+
+        {/* su mobile il VS sta tra le due schede, non sopra */}
+        <div aria-hidden className="flex justify-center md:hidden">
+          <span className="grid size-11 place-items-center rounded-full border border-primary/30 bg-card text-[0.7rem] font-bold tracking-[0.12em] shadow-[var(--shadow-soft)]">
+            VS
+          </span>
+        </div>
 
         {/* Card vibrante */}
         <motion.div variants={enter(90)} style={{ rotateY: rotYB, rotateX: rotX }}>

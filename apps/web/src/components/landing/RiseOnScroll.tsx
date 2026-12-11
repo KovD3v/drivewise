@@ -32,6 +32,7 @@ const CSS = `
 .dw-rise-in{ --e:calc(1 - (1 - var(--sp, 1)) * (1 - var(--sp, 1)));
   transform:translateY(calc((1 - var(--sp, 1)) * var(--lift) * -1)) scale(calc(var(--s0) + (1 - var(--s0)) * var(--e)));
   transform-origin:50% 0; will-change:transform; }
+@media (min-width: 1024px){ .dw-rise{ width:min(1240px, calc(100vw - 160px)); margin-left:calc(50% - min(620px, 50vw - 80px)); } }
 @media (max-width: 640px){ .dw-rise{ --lift:32px; --s0:.94; } }
 @media (prefers-reduced-motion: reduce){ .dw-rise-in{ transform:none; } }
 `;

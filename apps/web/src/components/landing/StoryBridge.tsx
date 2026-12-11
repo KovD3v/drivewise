@@ -81,7 +81,6 @@ export function StoryBridge({ className = "" }: { className?: string }) {
         Hai scelto. <b>E poi?</b>
         <small>{NAMES[veh]} entra in My DriveWise</small>
       </p>
-      <span className="sb-tag sb-to">Dopo la scelta</span>
     </div>
   );
 }
@@ -91,7 +90,6 @@ const CSS = `
   position:relative; display:flex; flex-direction:column; align-items:center; padding:12px 0 8px; }
 .sb-tag{ font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.16em; text-transform:uppercase; color:var(--muted);
   padding:6px 10px; border-radius:99px; background:rgba(255,255,255,.8); box-shadow:inset 0 0 0 1px rgba(31,42,68,.08); }
-.sb-to{ color:var(--brand-ink); }
 .sb-road{ position:relative; width:40px; height:240px; margin:10px 0; }
 .sb-road svg{ position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
 .sb-track{ stroke:rgba(31,42,68,.12); stroke-width:2; stroke-dasharray:4 7; fill:none; }
