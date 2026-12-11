@@ -4,7 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from app.ingestion.catalog import CatalogValidationError
+from app.catalog.contract import CatalogValidationError
 from app.ingestion.catalog_v2 import load_catalog_v2
 
 

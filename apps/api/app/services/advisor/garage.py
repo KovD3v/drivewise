@@ -1,14 +1,32 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any
 
-from app.schemas.advisor import AdvisorRecommendationRequest
-from app.services.advisor.decision import ModuleAssessment
+from app.schemas.advisor import AdvisorGarageDimensions
+from app.services.advisor.decision import ModuleAssessment, nonnegative_number
 
 
 FAMILY_FIT_VERSION = "family-fit-v1"
 GARAGE_FIT_VERSION = "garage-fit-v1"
+
+GARAGE_DIMENSIONS = tuple(AdvisorGarageDimensions.model_fields)
+# margin -> (garage dimension, vehicle dimension it bounds)
+GARAGE_MARGINS = {
+    "length_mm": ("useful_length_mm", "length_mm"),
+    "width_mm": ("useful_width_mm", "body_width_mm"),
+    "height_mm": ("useful_height_mm", "height_mm"),
+    "door_width_mm": ("door_width_mm", "width_mirrors_folded_mm"),
+    "door_height_mm": ("door_height_mm", "height_mm"),
+}
+VEHICLE_DIMENSIONS = tuple(dict.fromkeys(name for _, name in GARAGE_MARGINS.values()))
+MEASURE_KEYS = (
+    *(f"garage.{name}" for name in GARAGE_DIMENSIONS),
+    *(f"vehicle.{name}" for name in VEHICLE_DIMENSIONS),
+)
+# The Advisor reports every garage measure, then every vehicle measure.
+_ADVISOR_MISSING_DATA_KEYS = {key: key for key in MEASURE_KEYS}
 
 
 def family_fit(
@@ -19,8 +37,8 @@ def family_fit(
     children = children_count or 0
     target = min(550, 250 + 75 * children)
     spec = candidate.get("spec") or {}
-    seats = _number(spec.get("seats"))
-    cargo = _number(spec.get("cargo_volume_liters"))
+    seats = nonnegative_number(spec.get("seats"))
+    cargo = nonnegative_number(spec.get("cargo_volume_liters"))
     missing: list[str] = []
     if passengers_usual is not None and seats is None:
         missing.append("vehicle.seats")
@@ -46,80 +64,82 @@ def family_fit(
     )
 
 
-def garage_fit(
-    request: AdvisorRecommendationRequest | dict[str, Any],
-    candidate: dict[str, Any],
-) -> ModuleAssessment:
-    garage = _value(request, "garage")
-    if garage is None and isinstance(request, Mapping):
-        garage = request
+def vehicle_dimensions(candidate: Mapping[str, Any]) -> dict[str, Any]:
+    """The candidate measures a garage bounds, None where the catalogue has none.
+
+    repositories/advisor.py always sends ``width_mirrors_folded_mm`` as None, so
+    no real candidate can complete a garage fit yet.
+    """
     dimensions = (candidate.get("decision_context") or {}).get("dimensions") or {}
-    required = {
-        "garage.useful_length_mm": _field(garage, "useful_length_mm"),
-        "garage.useful_width_mm": _field(garage, "useful_width_mm"),
-        "garage.useful_height_mm": _field(garage, "useful_height_mm"),
-        "garage.door_width_mm": _field(garage, "door_width_mm"),
-        "garage.door_height_mm": _field(garage, "door_height_mm"),
-        "vehicle.length_mm": dimensions.get("length_mm"),
-        "vehicle.body_width_mm": dimensions.get("body_width_mm"),
-        "vehicle.height_mm": dimensions.get("height_mm"),
-        "vehicle.width_mirrors_folded_mm": dimensions.get(
-            "width_mirrors_folded_mm"
-        ),
+    return {name: dimensions.get(name) for name in VEHICLE_DIMENSIONS}
+
+
+@dataclass(frozen=True)
+class GarageMarginCheck:
+    margins: dict[str, Any]
+    missing_data: tuple[str, ...]
+
+    @property
+    def misfit(self) -> bool:
+        # A single negative margin proves the vehicle does not fit, even when
+        # another dimension is unknown; a fit needs every dimension.
+        return any(margin < 0 for margin in self.margins.values())
+
+
+def measure_garage_margins(
+    garage: Mapping[str, Any],
+    vehicle: Mapping[str, Any],
+    missing_data_keys: Mapping[str, str],
+) -> GarageMarginCheck:
+    """Margins between garage and vehicle measures.
+
+    ``missing_data_keys`` maps every entry of MEASURE_KEYS to the name the caller
+    reports it under when unknown; its order is the report order.
+    """
+    measures = {
+        **{f"garage.{name}": garage.get(name) for name in GARAGE_DIMENSIONS},
+        **{f"vehicle.{name}": vehicle.get(name) for name in VEHICLE_DIMENSIONS},
     }
-    values = {key: _number(value) for key, value in required.items()}
-    missing = tuple(key for key, value in values.items() if value is None)
-    pairs = {
-        "length_mm": ("garage.useful_length_mm", "vehicle.length_mm"),
-        "width_mm": ("garage.useful_width_mm", "vehicle.body_width_mm"),
-        "height_mm": ("garage.useful_height_mm", "vehicle.height_mm"),
-        "door_width_mm": ("garage.door_width_mm", "vehicle.width_mirrors_folded_mm"),
-        "door_height_mm": ("garage.door_height_mm", "vehicle.height_mm"),
+    known = {
+        key: value
+        for key, value in measures.items()
+        if nonnegative_number(value) is not None
     }
-    # Subtract the raw values, as before, so integer inputs keep integer margins.
+    # Subtract the raw values so integer inputs keep integer margins.
     margins = {
-        name: required[garage_key] - required[vehicle_key]
-        for name, (garage_key, vehicle_key) in pairs.items()
-        if values[garage_key] is not None and values[vehicle_key] is not None
+        name: known[f"garage.{garage_name}"] - known[f"vehicle.{vehicle_name}"]
+        for name, (garage_name, vehicle_name) in GARAGE_MARGINS.items()
+        if f"garage.{garage_name}" in known and f"vehicle.{vehicle_name}" in known
     }
-    # A single negative margin proves the vehicle does not fit, even when
-    # another dimension is unknown; a fit needs every dimension.
-    if any(margin < 0 for margin in margins.values()):
+    missing = tuple(
+        reported for key, reported in missing_data_keys.items() if key not in known
+    )
+    return GarageMarginCheck(margins=margins, missing_data=missing)
+
+
+def garage_fit(
+    garage: Mapping[str, Any], candidate: Mapping[str, Any]
+) -> ModuleAssessment:
+    check = measure_garage_margins(
+        garage, vehicle_dimensions(candidate), _ADVISOR_MISSING_DATA_KEYS
+    )
+    if check.misfit:
         return ModuleAssessment(
             status="available",
             version=GARAGE_FIT_VERSION,
             value=0.0,
-            details={"margins": margins},
-            missing_data=missing,
+            details={"margins": check.margins},
+            missing_data=check.missing_data,
         )
-    if missing:
+    if check.missing_data:
         return ModuleAssessment(
-            status="insufficient_data", version=GARAGE_FIT_VERSION, missing_data=missing
+            status="insufficient_data",
+            version=GARAGE_FIT_VERSION,
+            missing_data=check.missing_data,
         )
     return ModuleAssessment(
         status="available",
         version=GARAGE_FIT_VERSION,
         value=100.0,
-        details={"margins": margins},
+        details={"margins": check.margins},
     )
-
-
-def _value(obj: Any, name: str) -> Any:
-    return getattr(obj, name, None) if not isinstance(obj, Mapping) else obj.get(name)
-
-
-def _field(obj: Any, name: str) -> Any:
-    value = _value(obj, name)
-    if value is None:
-        return None
-    if isinstance(value, Mapping) or hasattr(value, "value"):
-        return _value(value, "value")
-    return value
-
-
-def _number(value: Any) -> float | None:
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        return None
-    return number if number >= 0 else None

@@ -75,7 +75,7 @@ def test_symlink_that_stays_inside_the_input_directory_is_loaded(tmp_path):
 def test_integer_fields_never_drop_decimal_separators(price, parsed):
     normalized = normalize_vehicle_document(_document(price))
     if parsed is None:
-        assert "price_eur" not in normalized.proposed_listing
-        assert normalized.metadata["unparsed_fields"]["price_eur"] == price
+        assert "price_eur" not in normalized["proposed_listing"]
+        assert normalized["unparsed_fields"]["price_eur"] == price
     else:
-        assert normalized.proposed_listing["price_eur"] == parsed
+        assert normalized["proposed_listing"]["price_eur"] == parsed

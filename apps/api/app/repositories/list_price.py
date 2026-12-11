@@ -3,6 +3,8 @@ Advisor and by vehicle detail (ADR-013, ADR-015)."""
 
 from typing import Any
 
+from app.catalog.contract import LIST_PRICE_DERIVATIONS
+
 # The current list-price fact of spec `s`, already limited by catalog_scalar_facts
 # to eligible evidence from permitted, sourced and licensed sources, with its
 # price-list terms and the licence of the source that printed it.
@@ -35,20 +37,13 @@ LIST_PRICE_COLUMNS = """              list_price.decision_id AS list_price_decis
               list_price.terms AS list_price_terms,
 """
 
-_DERIVATIONS = {
-    "incl_vat": "printed",
-    "excl_vat": "computed_from_excl_vat",
-    "turnkey": "computed_from_turnkey",
-}
-
-
 def list_price_block(row: dict[str, Any]) -> dict[str, Any]:
     """The list-price block of a row selected with LIST_PRICE_COLUMNS."""
     terms = row.get("list_price_terms") or {}
     return {
         "price_eur": row["list_price_eur"],
         "computed_from_excl_vat": terms.get("printed_basis") == "excl_vat",
-        "derivation": _DERIVATIONS.get(terms.get("printed_basis")),
+        "derivation": LIST_PRICE_DERIVATIONS.get(terms.get("printed_basis")),
         "printed_amount_eur": terms.get("printed_amount_eur"),
         "printed_basis": terms.get("printed_basis"),
         "vat_rate_percent": terms.get("vat_rate_percent"),

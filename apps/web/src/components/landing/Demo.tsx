@@ -1,14 +1,15 @@
-import { useScrollReveal } from "@/hooks/use-scroll-reveal";
-import { CHAT_MESSAGE_INTERVAL_MS } from "@/lib/reveal-policy";
-import { TiltCard, RevealText } from "./DesignEffects";
+import { useScrollReveal } from "@/components/motion/use-scroll-reveal";
+import { CHAT_MESSAGE_INTERVAL_MS } from "@/components/motion/reveal-policy";
+import { TiltCard, RevealText } from "@/components/motion/DesignEffects";
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Check } from "lucide-react";
 import { Section, Eyebrow } from "./Section";
-import { RevealGroup, RevealItem } from "./Reveal";
+import { RevealItem } from "@/components/motion/Reveal";
 import { DecisionReport, REPORT_STEP_COUNT } from "./DecisionReport";
 import { EASE } from "@/lib/motion";
-import { homeExample } from "@/lib/home-example";
+import { homeExample } from "./home-example";
+import { HOME_SECTION } from "@/components/site/home-sections";
 
 type Turn = { from: "user" | "ai"; text: string };
 
@@ -74,9 +75,9 @@ export function Demo() {
   }, [started, reduce, immediate]);
 
   return (
-    <Section id="come-funziona" className="dw-band scroll-mt-24 pb-16 md:pb-20 lg:pb-24">
-      <span id="demo" className="block -translate-y-24" aria-hidden />
-      <RevealGroup>
+    <Section id={HOME_SECTION.howItWorks} className="dw-band scroll-mt-24 pb-16 md:pb-20 lg:pb-24">
+      <span id={HOME_SECTION.demo} className="block -translate-y-24" aria-hidden />
+      <div>
         <RevealItem>
           <Eyebrow>Esempio</Eyebrow>
         </RevealItem>
@@ -90,7 +91,7 @@ export function Demo() {
             Poche domande mirate, poi una risposta che puoi difendere.
           </p>
         </RevealItem>
-      </RevealGroup>
+      </div>
 
       <ol className="mt-12 grid gap-6 md:grid-cols-3">
         {steps.map((s, i) => (

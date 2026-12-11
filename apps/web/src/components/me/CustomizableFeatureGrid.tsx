@@ -24,7 +24,7 @@ import { FeatureCard } from "./FeatureCard";
 import { featureIcon } from "./icons";
 import { FEATURES, SECTIONS, type Feature, type FeatureKey } from "@/lib/mydrivewise";
 import { SmartGarageHero } from "./SmartGarageHero";
-import { useDashboardLayout, defaultLayout } from "@/lib/dashboard-layout";
+import { useDashboardLayout, defaultLayout } from "./dashboard-layout";
 import { EASE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 

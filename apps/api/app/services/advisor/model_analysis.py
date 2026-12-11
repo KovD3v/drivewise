@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime
 from decimal import Decimal
 from statistics import mean
 from typing import Any
@@ -15,20 +15,10 @@ from app.schemas.vehicles import (
     VehicleSpec,
     VehicleSummary,
 )
-from app.services.advisor.energy_prices import (
-    DEFAULT_FUEL_PRICE_EUR_PER_LITER,
-    ELECTRICITY_PRICE_EUR_PER_KWH,
-    flat_rate_assumption_sentence,
-)
-
-
-def _resolve_analysis_year(as_of: datetime | None) -> int:
-    """Derive the analysis year from the current date (or an injected anchor).
-
-    Kept injectable so tests stay deterministic: pass `as_of` explicitly to
-    pin the year instead of relying on the real clock.
-    """
-    return (as_of or datetime.now(timezone.utc)).year
+from app.services.advisor import messages_it
+from app.services.advisor.energy_prices import energy_rate
+from app.services.advisor.maintenance import estimate_annual_maintenance
+from app.services.advisor.policy import DEFAULT_ANNUAL_KM, HYBRID_FUEL_TYPES
 
 
 def build_model_analysis(
@@ -36,16 +26,10 @@ def build_model_analysis(
     candidates: list[dict[str, Any]],
     resolve_response: VehicleResolveResponse | None = None,
     *,
-    as_of: datetime | None = None,
+    as_of: datetime,
 ) -> ModelAnalysisResponse:
-    analysis_year = _resolve_analysis_year(as_of)
-    assumptions = [
-        "No live market sources are used in Model Analysis V1.",
-        "Annual kilometres are estimated deterministically from usage_profile.",
-        flat_rate_assumption_sentence(),
-        "Maintenance is a heuristic based on body style, powertrain, age, and mileage.",
-        "Three-year depreciation is estimated at 28% of the available price.",
-    ]
+    analysis_year = as_of.year
+    assumptions = messages_it.model_analysis_assumptions()
     warnings: list[str] = []
     missing_data: list[str] = []
     scopes = set(request.analysis_scope)
@@ -96,8 +80,8 @@ def build_model_analysis(
         warnings.append(warning)
         missing_data.append("resolved_spec")
 
-    reference_price, reference_basis = _market_reference_price(candidate, vehicle, spec)
-    assumptions.insert(1, REFERENCE_PRICE_ASSUMPTIONS[reference_basis])
+    reference_price, reference_basis = _market_reference_price(candidate, spec)
+    assumptions.insert(1, messages_it.REFERENCE_PRICE_ASSUMPTIONS[reference_basis])
     price_assessment, price_warnings, price_flags = (
         _assess_price(
             asking_price=request.asking_price_eur,
@@ -237,65 +221,22 @@ def _select_spec(
     return None
 
 
-# The assumption that says where the reference price came from, by basis.
-REFERENCE_PRICE_ASSUMPTIONS = {
-    "offers": "Reference prices use eligible, fresh offers for the selected variant.",
-    "list_price": (
-        "No eligible offer was found, so the reference price is the list price "
-        "of the selected variant."
-    ),
-    "base_price": (
-        "No eligible offer or variant list price was found, so the reference "
-        "price is the model's base price."
-    ),
-    "none": "No reference price is available: no eligible offer and no list price.",
-}
-
-
-def is_rankable_offer(listing: dict[str, Any]) -> bool:
-    """The Advisor offer rule: a known condition, and a used or certified offer
-    only with its mileage. The repository applies the same rule in SQL."""
-    condition = listing.get("condition")
-    if condition == "new":
-        return True
-    return condition in {"used", "certified"} and listing.get("mileage") is not None
-
-
 def _market_reference_price(
     candidate: dict[str, Any],
-    vehicle: VehicleSummary,
     spec: VehicleSpec | None,
 ) -> tuple[float | None, str]:
-    listings = [
-        listing
-        for listing in candidate.get("listings", [])
-        if is_rankable_offer(listing)
-    ]
-    exact_spec_listings = (
-        [
-            listing
-            for listing in listings
-            if listing.get("spec_id") == spec.id
-        ]
-        if spec is not None
-        else []
-    )
-    priced_listings = exact_spec_listings
-    if not priced_listings and not any(
-        listing.get("spec_id") is not None for listing in listings
-    ):
-        priced_listings = listings
     listing_prices = [
-        _as_float(listing.get("price_eur"))
-        for listing in priced_listings
-        if listing.get("price_eur") is not None
+        _as_float(listing["price_eur"])
+        for listing in candidate.get("listings", [])
+        if spec is not None
+        and listing["spec_id"] == spec.id
+        and listing.get("price_eur") is not None
     ]
     if listing_prices:
         return round(mean(listing_prices), 2), "offers"
     if spec is not None and spec.list_price_eur is not None:
         return spec.list_price_eur, "list_price"
-    base_price = _as_float(vehicle.base_price_eur)
-    return base_price, "base_price" if base_price is not None else "none"
+    return None, "none"
 
 
 def _assess_price(
@@ -343,7 +284,7 @@ def _estimate_costs(
     )
     depreciation = (
         _depreciation_3y(
-            request.asking_price_eur or reference_price or vehicle.base_price_eur
+            request.asking_price_eur or reference_price
         )
         if include_tco
         else None
@@ -369,15 +310,8 @@ def _estimate_costs(
 
 def _annual_km(usage_profile: list[str]) -> int:
     if not usage_profile:
-        return 12000
-    profile_values = {
-        "city": 10000,
-        "mixed": 12000,
-        "family": 14000,
-        "highway": 18000,
-        "work": 18000,
-    }
-    return max(profile_values.get(profile, 12000) for profile in usage_profile)
+        return DEFAULT_ANNUAL_KM["mixed"]
+    return max(DEFAULT_ANNUAL_KM.get(profile, DEFAULT_ANNUAL_KM["mixed"]) for profile in usage_profile)
 
 
 def _annual_maintenance(
@@ -403,38 +337,19 @@ def _annual_maintenance(
     )
 
 
-def estimate_annual_maintenance(
-    *,
-    model_year: int,
-    current_km: int | None,
-    body_style: str | None,
-    fuel_type: str | None,
-    analysis_year: int,
-) -> float:
-    """Deterministic maintenance estimate shared with TCO V1."""
-    age = max(1, analysis_year - model_year)
-    km_factor = (current_km or 0) / 1000 * 2.5
-    base_cost = 420 if body_style == "city_car" else 520
-    if fuel_type == "electric":
-        base_cost = 340
-    return round(base_cost + age * 70 + km_factor, 2)
-
-
 def _monthly_energy_cost(
     vehicle: VehicleSummary,
     spec: VehicleSpec | None,
     annual_km: int,
 ) -> float | None:
     fuel_type = spec.fuel_type if spec and spec.fuel_type else vehicle.fuel_type
-    if fuel_type == "electric":
-        if spec is None or spec.energy_consumption_kwh_100km is None:
-            return None
-        kwh = annual_km * spec.energy_consumption_kwh_100km / 100
-        return round((kwh * ELECTRICITY_PRICE_EUR_PER_KWH) / 12, 2)
-    if spec and spec.consumption_l_100km is not None:
-        liters = annual_km * spec.consumption_l_100km / 100
-        return round((liters * DEFAULT_FUEL_PRICE_EUR_PER_LITER) / 12, 2)
-    return None
+    rate = energy_rate(fuel_type)
+    if spec is None or rate is None:
+        return None
+    consumption = getattr(spec, rate.consumption_key)
+    if consumption is None:
+        return None
+    return round(annual_km * consumption / 100 * rate.price / 12, 2)
 
 
 def _depreciation_3y(price: float | Decimal | None) -> float | None:
@@ -468,11 +383,7 @@ def _build_checklist(
     fuel_type = spec.fuel_type if spec and spec.fuel_type else vehicle.fuel_type
     if fuel_type == "electric":
         checklist.append("check_battery_health_report")
-    if fuel_type in {
-        "full_hybrid_petrol",
-        "hybrid_petrol",
-        "mild_hybrid_petrol",
-    }:
+    if fuel_type in HYBRID_FUEL_TYPES:
         checklist.append("check_hybrid_system_diagnostics")
     if spec and spec.transmission:
         checklist.append("test_transmission_shift_quality")
@@ -534,6 +445,4 @@ def _next_actions(status: str, red_flags: list[str]) -> list[str]:
 def _as_float(value: float | Decimal | None) -> float | None:
     if value is None:
         return None
-    if isinstance(value, Decimal):
-        return float(value)
     return float(value)

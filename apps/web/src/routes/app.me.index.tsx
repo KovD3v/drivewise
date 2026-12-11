@@ -9,38 +9,25 @@ import { OnboardingDialog } from "@/components/me/OnboardingDialog";
 import { NotificationSettings } from "@/components/me/NotificationSettings";
 import { featureIcon } from "@/components/me/icons";
 import { METRICS } from "@/lib/mydrivewise";
-import { listSavedAnalyses, type SavedAnalysis } from "@/lib/saved-analyses";
+import { listSavedAnalyses, type SavedAnalysis } from "@/lib/local-account/saved-analyses";
+import { vehicleLink } from "@/lib/decision-search";
 import {
   completeOnboarding,
   getMyProfile,
-  providerName,
   setMarketingOptIn,
   type Profile,
-} from "@/lib/profile";
-import { useAuthSession } from "@/hooks/use-auth-session";
-import { useCountUp } from "@/lib/use-count-up";
+} from "@/lib/local-account/profile";
+import { useAuthSession } from "@/lib/local-account/use-auth-session";
+import { useCountUp } from "@/components/motion/use-count-up";
 import { EASE } from "@/lib/motion";
-import { cn } from "@/lib/utils";
+import { pageHead } from "@/lib/page-head";
+
+const title = "My DriveWise — la tua area personale";
+const description =
+  "My DriveWise: garage, costi, manutenzione, documenti e consigli intelligenti per tutto il ciclo di vita del tuo veicolo.";
 
 export const Route = createFileRoute("/app/me/")({
-  head: () => ({
-    meta: [
-      { title: "My DriveWise — la tua area personale" },
-      {
-        name: "description",
-        content:
-          "My DriveWise: garage, costi, manutenzione, documenti e consigli intelligenti per tutto il ciclo di vita del tuo veicolo.",
-      },
-      { property: "og:title", content: "My DriveWise — la tua area personale" },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      {
-        property: "og:description",
-        content:
-          "Un assistente personale che ti accompagna in tutto il ciclo di vita del veicolo.",
-      },
-    ],
-  }),
+  head: () => pageHead({ title, description }),
   component: MyDriveWise,
 });
 
@@ -52,7 +39,7 @@ function MetricCard({
   index: number;
 }) {
   const reduce = useReducedMotion();
-  const value = useCountUp(metric.value, 1100, !!reduce);
+  const value = useCountUp(metric.value, 1100);
   const Icon = featureIcon(metric.icon);
   const ring = metric.icon === "ring";
 
@@ -110,13 +97,9 @@ function MyDriveWise() {
       return;
     }
     let alive = true;
-    void getMyProfile(user.id)
-      .then((p) => {
-        if (alive) setProfile(p);
-      })
-      .catch(() => {
-        /* il profilo si ricarica al prossimo accesso */
-      });
+    void getMyProfile(user.id).then((p) => {
+      if (alive) setProfile(p);
+    });
     return () => {
       alive = false;
     };
@@ -130,7 +113,7 @@ function MyDriveWise() {
       return;
     }
     let alive = true;
-    void listSavedAnalyses().then((list) => {
+    void listSavedAnalyses(user.id).then((list) => {
       if (!alive) return;
       setSaved(list);
       setLoaded(true);
@@ -140,7 +123,6 @@ function MyDriveWise() {
     };
   }, [ready, user]);
 
-  // I contatori includono le analisi realmente salvate dall'utente.
   const metrics = METRICS.map((m) =>
     m.label === "Analisi effettuate" || m.label === "Decisioni effettuate"
       ? { ...m, value: m.value + saved.length }
@@ -174,7 +156,7 @@ function MyDriveWise() {
       {profile && (
         <OnboardingDialog
           open={needsOnboarding}
-          initialName={profile.displayName ?? providerName(user?.user_metadata)}
+          initialName={profile.displayName ?? ""}
           onConfirm={confirmOnboarding}
         />
       )}
@@ -216,9 +198,7 @@ function MyDriveWise() {
                   transition={{ duration: 0.5, ease: EASE, delay: 0.1 + i * 0.05 }}
                 >
                   <Link
-                    to="/app/vehicle/$id"
-                    params={{ id: a.vehicleId }}
-                    search={{ s: a.sessionId }}
+                    {...vehicleLink(a.vehicleId, { s: a.sessionId })}
                     className="flex items-center gap-4 rounded-2xl border border-border/70 bg-card/70 px-4 py-4 backdrop-blur transition-colors hover:border-primary/40"
                   >
                     <span className="font-heading shrink-0 text-2xl font-extrabold tabular-nums text-primary">

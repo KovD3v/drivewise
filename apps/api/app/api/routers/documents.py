@@ -3,13 +3,17 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from app.api.dependencies import get_documents_repository
+from app.api.dependencies import get_documents_repository, require_internal_routes
 from app.repositories.documents import DocumentsRepository
 from app.repositories.filters import DocumentFilters
 from app.schemas.documents import DocumentRead
 
 
-router = APIRouter(prefix="/documents", tags=["documents"])
+router = APIRouter(
+    prefix="/documents",
+    tags=["documents"],
+    dependencies=[Depends(require_internal_routes)],
+)
 
 
 @router.get("", response_model=list[DocumentRead])

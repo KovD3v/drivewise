@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowRight, Check, Minus } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { PastelCar } from "./PastelVehicles";
-import { homeExample as showcase } from "@/lib/home-example";
+import { homeExample as showcase } from "./home-example";
 
 const alternatives = [
   { rank: 2, name: "SUV compatto ibrido", score: 84, note: "più alto, bagagliaio più piccolo" },

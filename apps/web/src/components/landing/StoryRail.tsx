@@ -1,19 +1,20 @@
 import { useEffect, useState, type CSSProperties } from "react";
+import { onScrollFrame } from "@/components/motion/use-scroll-progress";
+import { HOME_SECTION } from "@/components/site/home-sections";
 
 /**
  * Indice della storia, fisso sul lato destro (solo da 1024 px in su).
  * Un punto per capitolo; il capitolo corrente è evidenziato e la linea si riempie fino a lì.
  * Le etichette compaiono al passaggio del mouse o con la tastiera; il clic porta al capitolo.
- * Sostituisce l'indicatore a pallini già presente sul lato destro della home.
  */
 
 const CHAPTERS = [
-  { id: "top", label: "Inizio" },
-  { id: "analisi", label: "La scelta" },
-  { id: "come-funziona", label: "Esempio" },
-  { id: "dopo-la-scelta", label: "Dopo la scelta" },
-  { id: "perche", label: "Perché DriveWise" },
-  { id: "faq", label: "FAQ" },
+  { id: HOME_SECTION.top, label: "Inizio" },
+  { id: HOME_SECTION.choice, label: "La scelta" },
+  { id: HOME_SECTION.howItWorks, label: "Esempio" },
+  { id: HOME_SECTION.afterChoice, label: "Dopo la scelta" },
+  { id: HOME_SECTION.why, label: "Perché DriveWise" },
+  { id: HOME_SECTION.faq, label: "FAQ" },
 ];
 
 type Vars = CSSProperties & Record<`--${string}`, string | number>;
@@ -21,30 +22,19 @@ type Vars = CSSProperties & Record<`--${string}`, string | number>;
 export function StoryRail() {
   const [active, setActive] = useState(0);
 
-  useEffect(() => {
-    let raf = 0;
-    const update = () => {
-      raf = 0;
-      const line = window.innerHeight * 0.4; // un capitolo è "attivo" quando il suo inizio supera il 40% dello schermo
-      let current = 0;
-      CHAPTERS.forEach((c, i) => {
-        const el = document.getElementById(c.id);
-        if (el && el.getBoundingClientRect().top <= line) current = i;
-      });
-      setActive(current);
-    };
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-    };
-  }, []);
+  useEffect(
+    () =>
+      onScrollFrame(() => {
+        const line = window.innerHeight * 0.4; // un capitolo è "attivo" quando il suo inizio supera il 40% dello schermo
+        let current = 0;
+        CHAPTERS.forEach((c, i) => {
+          const el = document.getElementById(c.id);
+          if (el && el.getBoundingClientRect().top <= line) current = i;
+        });
+        setActive(current);
+      }),
+    [],
+  );
 
   return (
     <nav className="sr" aria-label="Capitoli della pagina" style={{ "--fill": active / (CHAPTERS.length - 1) } as Vars}>

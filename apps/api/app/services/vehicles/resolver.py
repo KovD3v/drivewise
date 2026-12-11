@@ -60,7 +60,7 @@ def resolve_vehicle_query(
     query_tokens = set(normalized_query.split())
 
     candidates = [
-        _score_candidate(request, normalized_query, query_tokens, row)
+        _score_candidate(request, query_tokens, row)
         for row in rows
     ]
     candidates.sort(
@@ -107,7 +107,6 @@ def resolve_vehicle_query(
 
 def _score_candidate(
     request: VehicleResolveRequest,
-    normalized_query: str,
     query_tokens: set[str],
     row: dict[str, Any],
 ) -> ScoredCandidate:
@@ -115,7 +114,7 @@ def _score_candidate(
     matched_fields: list[str] = []
     warnings: list[str] = []
 
-    if _all_tokens_match(row["make"], normalized_query, query_tokens):
+    if _all_tokens_match(row["make"], query_tokens):
         score += 0.18
         matched_fields.append("make")
 
@@ -128,7 +127,7 @@ def _score_candidate(
         score += 0.12
         matched_fields.append("model_year")
 
-    spec = _row_to_spec(row)
+    spec = None if row.get("spec") is None else VehicleSpec.model_validate(row["spec"])
     if spec is None:
         warnings.append("no_spec_match")
     else:
@@ -137,17 +136,11 @@ def _score_candidate(
             score += 0.26 * trim_score
             matched_fields.append("trim")
 
-    candidate_fuel_type = (
-        spec.fuel_type if spec is not None and spec.fuel_type else row["fuel_type"]
-    )
-    if request.fuel_type and request.fuel_type == candidate_fuel_type:
+    if request.fuel_type and request.fuel_type == row["fuel_type"]:
         score += 0.08
         matched_fields.append("fuel_type")
 
-    candidate_body_style = (
-        spec.body_style if spec is not None and spec.body_style else row["body_style"]
-    )
-    if request.body_style and request.body_style == candidate_body_style:
+    if request.body_style and request.body_style == row["body_style"]:
         score += 0.04
         matched_fields.append("body_style")
 
@@ -178,23 +171,10 @@ def _resolve_status(candidates: list[ScoredCandidate]) -> str:
     return "ambiguous"
 
 
-def _all_tokens_match(
-    value: str,
-    _normalized_query: str,
-    query_tokens: set[str],
-) -> bool:
+def _all_tokens_match(value: str, query_tokens: set[str]) -> bool:
     normalized_value = normalize_query_text(value)
     value_tokens = set(normalized_value.split())
     return bool(value_tokens) and value_tokens <= query_tokens
-
-
-def _token_overlap(value: str | None, query_tokens: set[str]) -> float:
-    if not value:
-        return 0.0
-    value_tokens = set(normalize_query_text(value).split())
-    if not value_tokens:
-        return 0.0
-    return len(value_tokens & query_tokens) / len(value_tokens)
 
 
 def _model_overlap(value: str, query_tokens: set[str]) -> float:
@@ -237,44 +217,3 @@ def _matches_model_year(
         return False
     model_year = str(row["model_year"])
     return request.model_year == row["model_year"] or model_year in query_tokens
-
-
-def _row_to_spec(row: dict[str, Any]) -> VehicleSpec | None:
-    if row.get("spec_id") is None:
-        return None
-    return VehicleSpec.model_validate(
-        {
-            "id": row["spec_id"],
-            "variant_key": row.get("variant_key"),
-            "catalog_version": row.get("spec_catalog_version", 1),
-            "powertrain_type": row.get("powertrain_type"),
-            "fuel": row.get("fuel"),
-            "engine_code": row.get("engine_code"),
-            "valid_from": row.get("valid_from"),
-            "valid_to": row.get("valid_to"),
-            "external_references": row.get("external_references") or [],
-            "is_default": row.get("is_default", False),
-            "trim": row["trim"],
-            "body_style": row.get("spec_body_style", row.get("body_style")),
-            "fuel_type": row.get("spec_fuel_type", row.get("fuel_type")),
-            "list_price_eur": row.get("list_price_eur"),
-            "drivetrain": row["drivetrain"],
-            "transmission": row["transmission"],
-            "engine": row["engine"],
-            "horsepower": row["horsepower"],
-            "battery_kwh": row["battery_kwh"],
-            "energy_consumption_kwh_100km": row.get(
-                "energy_consumption_kwh_100km"
-            ),
-            "energy_consumption_kwh_100km_basis": row.get(
-                "energy_consumption_kwh_100km_basis"
-            ),
-            "consumption_l_100km": row["consumption_l_100km"],
-            "consumption_l_100km_basis": row.get("consumption_l_100km_basis"),
-            "wltp_range_km": row["wltp_range_km"],
-            "co2_g_km": row["co2_g_km"],
-            "euro_emission_standard": row["euro_emission_standard"],
-            "seats": row["seats"],
-            "cargo_volume_liters": row["cargo_volume_liters"],
-        }
-    )

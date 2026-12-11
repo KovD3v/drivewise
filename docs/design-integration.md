@@ -59,7 +59,7 @@ theirs. Design changes arrive, and the API boundaries above stay as they are.
   motorcycle and scooter requests open the catalogue.
 - **Contact:** the split layout with reason-specific fields, a live ticket,
   FAQ suggestions and a receipt. Lovable saved requests to Supabase through a
-  server function. Here `src/lib/contact-demo.ts` validates the form and shows
+  server function. Here `src/components/legal/contact-demo.ts` validates the form and shows
   a `DEMO-…` receipt labelled as simulated; nothing is sent or stored.
 - **Accounts:** the browser-local demo account from this branch stays.
   Lovable's Google/Apple broker and Supabase auth were not imported.

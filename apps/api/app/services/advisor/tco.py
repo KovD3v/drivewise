@@ -8,8 +8,9 @@ from app.services.advisor.energy_prices import (
     ELECTRICITY_PRICE_EUR_PER_KWH,
     ENERGY_ASSUMPTION_VERSION,
     LIQUID_ENERGY_PRICES_EUR_PER_LITER,
+    energy_rate,
 )
-from app.services.advisor.model_analysis import estimate_annual_maintenance
+from app.services.advisor.maintenance import MAINTENANCE_ASSUMPTION, estimate_annual_maintenance
 from app.services.advisor.pricing import PriceBasis, price_basis, priced_terms
 
 
@@ -44,22 +45,14 @@ def estimate_tco(
         missing.extend(["insurance", "depreciation"])
 
     fuel_type = spec.get("fuel_type")
-    consumption = (
-        spec.get("energy_consumption_kwh_100km")
-        if fuel_type == "electric"
-        else spec.get("consumption_l_100km")
-    )
-    rate = (
-        ELECTRICITY_PRICE_EUR_PER_KWH
-        if fuel_type == "electric"
-        else LIQUID_ENERGY_PRICES_EUR_PER_LITER.get(fuel_type)
-    )
-    if consumption is None or rate is None or request.annual_km is None:
+    rate = energy_rate(fuel_type)
+    consumption = spec.get(rate.consumption_key) if rate is not None else None
+    if consumption is None or request.annual_km is None:
         missing.append("consumption")
     else:
         annual["energy"] = _money(
             Decimal(str(consumption))
-            * Decimal(str(rate))
+            * Decimal(str(rate.price))
             * Decimal(str(request.annual_km))
             / Decimal("100")
         )
@@ -134,7 +127,6 @@ def estimate_tco(
 
 
 def _assumptions(basis: PriceBasis) -> tuple[str, ...]:
-    # The price is an offer's, or the list price when no eligible offer exists.
     price = "list price" if basis == "list_price" else "offer price"
     liquid_rates = ", ".join(
         f"{fuel_type} EUR {rate:.5f}/L"
@@ -146,7 +138,7 @@ def _assumptions(basis: PriceBasis) -> tuple[str, ...]:
         f"Energy rates from MIMIT fuel and ARERA electricity ({ENERGY_ASSUMPTION_VERSION}): {liquid_rates}; electricity EUR {ELECTRICITY_PRICE_EUR_PER_KWH:.5f}/kWh.",
         f"Insurance formula: EUR 650 + 0.8% of {price}, capped at EUR 1,600.",
         "Tax formula: EUR 2.58/kW through 100 kW (100 kW cap), then EUR 3.87/kW above 100 kW.",
-        "maintenance-v1 formula: EUR 420 city car or EUR 520 other body + EUR 70 per age year + EUR 2.50 per 1,000 km; electric base EUR 340.",
+        MAINTENANCE_ASSUMPTION,
         "Tyres: city_car/small_hatchback EUR 180; hatchback/sedan/wagon EUR 240; crossover/SUV/MPV/van EUR 300.",
         f"Depreciation formula: 9.333% of {price} annually (28% over three years).",
         "PHEV energy uses the liquid-fuel consumption and rate only; electric share and charging context remain in powertrain-fit-v1.",

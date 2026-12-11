@@ -176,9 +176,9 @@ def test_catalog_status_reports_list_price_candidates_apart_from_listings():
 def test_catalog_status_follows_advisor_supported_fuels():
     from typing import get_args
 
-    from app.schemas.advisor import AdvisorFuelType
+    from app.catalog.contract import FuelType
 
     module = load_catalog_status_script()
-    assert set(module.FUEL_TYPES) == set(get_args(AdvisorFuelType))
+    assert set(module.FUEL_TYPES) == set(get_args(FuelType))
     report = module.format_report([], {}, as_of=AS_OF)
     assert "plug_in_hybrid_petrol" in report.split("Zero-coverage fuel types:")[1]

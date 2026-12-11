@@ -21,7 +21,7 @@ Each candidate has one price basis, returned as `price_basis` on every item:
   the registered version is no longer listed, and the source link.
 
 An eligible offer is one request-independent rule: active, seen within
-`FRESHNESS_DAYS`, not expired, from a permitted Italian source with a name and
+[`FRESHNESS_DAYS`](../apps/api/app/services/advisor/policy.py), not expired, from a permitted Italian source with a name and
 licence, from a completed import, with a price, a valid condition and, when
 used, a mileage. A variant with any such offer is only an offer candidate. A
 variant whose offers are all stale, inactive or unreviewed falls back to its
@@ -95,9 +95,9 @@ pillar_score = sum(subfactor_score(c) × subfactor_weight(c) for c in C)
                / sum(subfactor_weight(c) for c in C)
 ```
 
-The implementation is [`_compose_pillars`](../apps/api/app/services/advisor/scoring.py#L825).
+The implementation is [`_compose_pillars`](../apps/api/app/services/advisor/scoring.py#L682).
 It records missing subfactors instead of replacing them with zero. The
-implementation is [`_structural_fit`](../apps/api/app/services/advisor/scoring.py#L850).
+implementation is [`_structural_fit`](../apps/api/app/services/advisor/scoring.py#L706).
 It subtracts the known-issues penalty first, then the recall penalty, then
 clamps the result to `[0, 100]`:
 
@@ -117,7 +117,7 @@ Preference Fit = sum(metric_value(i) × preference_weight(i) for i in P)
 
 Missing preference metrics lower confidence. If no mapped metric is available,
 Preference Fit is `null` and the scorer never invents a neutral value. The
-implementation is [`_preference_fit`](../apps/api/app/services/advisor/scoring.py#L865).
+implementation is [`_preference_fit`](../apps/api/app/services/advisor/scoring.py#L720).
 
 The complete score is calculated only when Preference Fit exists:
 
@@ -125,7 +125,7 @@ The complete score is calculated only when Preference Fit exists:
 Decision Score = round(0.65 × Structural Fit + 0.35 × Preference Fit, 1)
 ```
 
-The implementation is [`_score_candidate`](../apps/api/app/services/advisor/scoring.py#L495). If the score cannot be completed, v3 sets
+The implementation is [`_score_candidate`](../apps/api/app/services/advisor/scoring.py#L310). If the score cannot be completed, v3 sets
 `decision_status=insufficient_data` and `decision_score=null`. The legacy
 `score` field contains `round(Structural Fit, 1)` for ordering and old clients.
 It is not presented as a complete Decision Score.
@@ -219,7 +219,7 @@ consumption × rate × annual_km ÷ 100
 ```
 
 The scorer turns the annual TCO amount into its Economics metric in
-[`_tco_assessment`](../apps/api/app/services/advisor/scoring.py#L886). It uses
+[`_tco_assessment`](../apps/api/app/services/advisor/scoring.py#L741). It uses
 the request budget in euro:
 
 ```text

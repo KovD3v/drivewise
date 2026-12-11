@@ -1,15 +1,21 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from typing import Any
+from uuid import UUID
 
 from app.schemas.guided_decisions import (
     DecisionProfile,
     GarageCompatibility,
     GarageMargins,
 )
+from app.services.advisor.garage import (
+    GARAGE_DIMENSIONS,
+    GARAGE_FIT_VERSION,
+    GARAGE_MARGINS,
+    measure_garage_margins,
+)
 
-
-GARAGE_EVALUATION_VERSION = "garage-fit-v1"
 
 # These are conservative product thresholds, not claims about door-opening
 # ergonomics. They remain versioned so they can be calibrated independently.
@@ -19,74 +25,47 @@ COMFORTABLE_HEIGHT_MARGIN_MM = 150
 COMFORTABLE_DOOR_WIDTH_MARGIN_MM = 200
 COMFORTABLE_DOOR_HEIGHT_MARGIN_MM = 100
 
+# The guided API lists each garage measure next to the vehicle measure it
+# bounds, and names the folded-mirror width the vehicle's entry width.
+_MISSING_DATA_KEYS = {
+    key: "vehicle.entry_width_mm" if key == "vehicle.width_mirrors_folded_mm" else key
+    for garage_name, vehicle_name in GARAGE_MARGINS.values()
+    for key in (f"garage.{garage_name}", f"vehicle.{vehicle_name}")
+}
 
-@dataclass(frozen=True)
-class VehicleDimensions:
-    length_mm: int | None
-    body_width_mm: int | None
-    height_mm: int | None
-    entry_width_mm: int | None
+
+def parks_in_garage(profile: DecisionProfile) -> bool:
+    return profile.parking is not None and profile.parking.value == "garage"
+
+
+def garage_values(profile: DecisionProfile) -> dict[str, int]:
+    return {
+        name: getattr(profile.garage, name).value
+        for name in GARAGE_DIMENSIONS
+        if getattr(profile.garage, name) is not None
+    }
 
 
 def evaluate_garage_compatibility(
     profile: DecisionProfile,
     *,
-    vehicle_id,
-    spec_id,
-    vehicle_dimensions: VehicleDimensions,
-) -> GarageCompatibility | None:
-    if profile.parking is None or profile.parking.value != "garage":
-        return None
+    vehicle_id: UUID,
+    spec_id: UUID,
+    vehicle: Mapping[str, Any],
+) -> GarageCompatibility:
+    check = measure_garage_margins(garage_values(profile), vehicle, _MISSING_DATA_KEYS)
+    measured = check.margins
+    missing_data = list(check.missing_data)
 
-    garage = profile.garage
-    # Each margin pairs one garage measure with the vehicle measure it bounds.
-    pairs = {
-        "length_mm": (
-            ("garage.useful_length_mm", _fact_value(garage.useful_length_mm)),
-            ("vehicle.length_mm", vehicle_dimensions.length_mm),
-        ),
-        "width_mm": (
-            ("garage.useful_width_mm", _fact_value(garage.useful_width_mm)),
-            ("vehicle.body_width_mm", vehicle_dimensions.body_width_mm),
-        ),
-        "height_mm": (
-            ("garage.useful_height_mm", _fact_value(garage.useful_height_mm)),
-            ("vehicle.height_mm", vehicle_dimensions.height_mm),
-        ),
-        "door_width_mm": (
-            ("garage.door_width_mm", _fact_value(garage.door_width_mm)),
-            ("vehicle.entry_width_mm", vehicle_dimensions.entry_width_mm),
-        ),
-        "door_height_mm": (
-            ("garage.door_height_mm", _fact_value(garage.door_height_mm)),
-            ("vehicle.height_mm", vehicle_dimensions.height_mm),
-        ),
-    }
-    measured: dict[str, int] = {}
-    missing_data: list[str] = []
-    for margin_name, ((garage_key, garage_value), (vehicle_key, vehicle_value)) in (
-        pairs.items()
-    ):
-        if garage_value is None:
-            missing_data.append(garage_key)
-        if vehicle_value is None:
-            missing_data.append(vehicle_key)
-        if garage_value is not None and vehicle_value is not None:
-            measured[margin_name] = garage_value - vehicle_value
-    missing_data = list(dict.fromkeys(missing_data))
-    margins = GarageMargins(**measured)
-
-    # One negative margin proves the vehicle does not fit, whatever else is
-    # unknown; every margin is needed only to call the fit comfortable or tight.
-    if any(margin < 0 for margin in measured.values()):
+    if check.misfit:
         return GarageCompatibility(
             vehicle_id=vehicle_id,
             spec_id=spec_id,
             status="incompatible",
             message="Il veicolo non è geometricamente compatibile con il garage.",
-            margins=margins,
+            margins=GarageMargins(**measured),
             missing_data=missing_data,
-            evaluation_version=GARAGE_EVALUATION_VERSION,
+            evaluation_version=GARAGE_FIT_VERSION,
         )
 
     if missing_data:
@@ -99,7 +78,7 @@ def evaluate_garage_compatibility(
                 "compatibilità con il garage."
             ),
             missing_data=missing_data,
-            evaluation_version=GARAGE_EVALUATION_VERSION,
+            evaluation_version=GARAGE_FIT_VERSION,
         )
 
     comfortable = (
@@ -123,10 +102,7 @@ def evaluate_garage_compatibility(
         spec_id=spec_id,
         status=status,
         message=message,
-        margins=margins,
-        evaluation_version=GARAGE_EVALUATION_VERSION,
+        margins=GarageMargins(**measured),
+        evaluation_version=GARAGE_FIT_VERSION,
     )
 
-
-def _fact_value(fact) -> int | None:
-    return None if fact is None else fact.value

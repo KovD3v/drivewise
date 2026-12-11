@@ -1,8 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { EASE } from "@/lib/motion";
-import { progressNarrative } from "@/lib/wizard-theme";
+import { progressNarrative } from "./wizard-theme";
 
-/** Frase contestuale che si "digita" e cambia con l'avanzare del profilo. */
 export function ProgressNarrative({ completion, remainingCount }: { completion: number; remainingCount: number }) {
   const reduce = useReducedMotion();
   const full = progressNarrative(completion, remainingCount);

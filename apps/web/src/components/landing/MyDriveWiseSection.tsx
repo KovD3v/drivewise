@@ -1,11 +1,12 @@
 import { ScaleOnScroll } from "./ScaleOnScroll";
 import { StoryBridge } from "./StoryBridge";
-import { SectionAurora, RevealText } from "./DesignEffects";
+import { SectionAurora, RevealText } from "@/components/motion/DesignEffects";
 import { Link } from "@tanstack/react-router";
 import { Section, Eyebrow } from "./Section";
-import { RevealGroup, RevealItem } from "./Reveal";
+import { RevealItem } from "@/components/motion/Reveal";
 import { LifecycleVignette } from "./LifecycleVignette";
-import { MotionPause } from "./MotionPause";
+import { MotionPause } from "@/components/motion/MotionPause";
+import { HOME_SECTION } from "@/components/site/home-sections";
 
 export function MyDriveWiseSection() {
   return (
@@ -13,9 +14,9 @@ export function MyDriveWiseSection() {
       <div className="flex justify-center py-4">
         <StoryBridge />
       </div>
-      <Section id="dopo-la-scelta" className="dw-band dw-band-card relative isolate scroll-mt-24 pt-10 pb-20 md:pt-12 md:pb-24 lg:pt-12 lg:pb-24">
+      <Section id={HOME_SECTION.afterChoice} className="dw-band dw-band-card relative isolate scroll-mt-24 pt-10 pb-20 md:pt-12 md:pb-24 lg:pt-12 lg:pb-24">
         <SectionAurora variant="lavender" />
-        <RevealGroup stagger={0.09}>
+        <div>
           <RevealItem>
             <Eyebrow>Capitolo 2 · Dopo la scelta</Eyebrow>
           </RevealItem>
@@ -30,7 +31,7 @@ export function MyDriveWiseSection() {
               manutenzione e mercato, in un unico posto.
             </p>
           </RevealItem>
-        </RevealGroup>
+        </div>
         <div className="mx-auto mt-12 w-full max-w-6xl">
           <ScaleOnScroll>
             <MotionPause>

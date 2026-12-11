@@ -6,7 +6,10 @@ from pydantic import ValidationError
 
 from app.api.dependencies import get_listings_repository, get_vehicles_repository
 from app.main import app
+from app.repositories.catalog_read import spec_from_row
 from app.schemas.vehicles import VehicleFeature, VehicleMediaAsset, VehicleSpecDetail
+
+from conftest import catalog_row
 
 
 FIAT_ID = UUID("00000000-0000-4000-8000-000000000001")
@@ -91,14 +94,7 @@ class FakeVehiclesRepository:
 
     def list_vehicles(self, filters):
         self.last_filters = filters
-        vehicles = self.vehicles
-        if filters.make:
-            vehicles = [
-                vehicle
-                for vehicle in vehicles
-                if filters.make.lower() in vehicle["make"].lower()
-            ]
-        return vehicles[filters.offset : filters.offset + filters.limit]
+        return self.vehicles
 
     def get_vehicle(self, vehicle_id):
         if vehicle_id != FIAT_ID:
@@ -322,8 +318,8 @@ class FakeVehiclesRepository:
     def list_resolve_candidates(self, market):
         self.last_resolve_market = market
         return [
-            candidate
-            for candidate in self.resolve_candidates
+            {**candidate, "spec": spec_from_row(candidate)}
+            for candidate in map(catalog_row, self.resolve_candidates)
             if candidate["market"] == market
         ]
 
@@ -356,11 +352,7 @@ class FakeListingsRepository:
 
     def list_listings(self, filters):
         self.last_filters = filters
-        if filters.location_region and (
-            filters.location_region.lower() not in "Piemonte".lower()
-        ):
-            return []
-        return [self.listing][filters.offset : filters.offset + filters.limit]
+        return [self.listing]
 
     def get_listing(self, listing_id):
         if listing_id != FIAT_LISTING_ID:
@@ -393,18 +385,17 @@ def test_get_vehicles_returns_vehicle_list(client):
     assert response.json()[0]["base_price_eur"] == 15500.00
 
 
-def test_get_vehicles_filters_by_make(client):
+def test_get_vehicles_passes_the_make_filter(client, fake_repositories):
     response = client.get("/vehicles", params={"make": "tes"})
 
     assert response.status_code == 200
-    assert [vehicle["make"] for vehicle in response.json()] == ["Tesla"]
+    assert fake_repositories["vehicles"].last_filters.make == "tes"
 
 
 def test_get_vehicles_passes_limit_and_offset(client, fake_repositories):
     response = client.get("/vehicles", params={"limit": 1, "offset": 1})
 
     assert response.status_code == 200
-    assert [vehicle["make"] for vehicle in response.json()] == ["Tesla"]
     assert fake_repositories["vehicles"].last_filters.limit == 1
     assert fake_repositories["vehicles"].last_filters.offset == 1
 
@@ -450,7 +441,7 @@ def test_get_vehicle_returns_complete_knowledge_profile(client):
     assert spec["consumption_l_100km"] == 5.0
 
 
-def test_vehicle_spec_detail_defaults_legacy_flat_records_to_empty_profile():
+def test_vehicle_spec_detail_groups_a_flat_record_from_its_columns():
     spec = VehicleSpecDetail.model_validate(
         {
             "id": UUID("20000000-0000-4000-8000-000000000099"),
@@ -477,7 +468,7 @@ def test_vehicle_spec_detail_defaults_legacy_flat_records_to_empty_profile():
         "cargo_volume_liters": None,
     }
     assert spec.powertrain.model_dump() == {
-        "engine_description": None,
+        "engine_description": "Legacy engine",
         "engine_code": None,
         "displacement_cc": None,
         "cylinders": None,
@@ -630,7 +621,6 @@ def test_get_listings_passes_limit_offset_and_contains_region(
     )
 
     assert response.status_code == 200
-    assert response.json()[0]["location_region"] == "Piemonte"
     filters = fake_repositories["listings"].last_filters
     assert filters.location_region == "mont"
     assert filters.limit == 1

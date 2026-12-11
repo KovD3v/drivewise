@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID
 
@@ -9,121 +8,15 @@ import pytest
 from pydantic import ValidationError
 
 from app.schemas.advisor import AdvisorRecommendationRequest
-from app.services.advisor.scoring import (
+from app.services.advisor.energy_prices import (
     ARERA_SOURCE_NAME,
     ELECTRICITY_PRICE_EUR_PER_KWH,
     ENERGY_ASSUMPTION_VERSION,
     LIQUID_ENERGY_PRICES_EUR_PER_LITER,
-    build_assumptions,
-    score_recommendations,
 )
+from app.services.advisor.scoring import build_assumptions, score_recommendations
 
-
-AS_OF = datetime(2026, 7, 16, 12, tzinfo=timezone.utc)
-
-
-def candidate(
-    index: int,
-    *,
-    make: str = "Acme",
-    model: str | None = None,
-    model_family_key: str | None = None,
-    body_style: str = "hatchback",
-    fuel_type: str = "petrol",
-    price_eur: float | None = 18_000,
-    condition: str = "used",
-    mileage: int | None = 10_000,
-    seats: int | None = 5,
-    cargo: float | None = 350,
-    consumption: float | None = 5.0,
-    electric_consumption: float | None = None,
-    ev_range: int | None = None,
-    reviewed: bool = True,
-) -> dict[str, Any]:
-    model_name = model or f"Model {index:02d}"
-    family = model_family_key or f"it-acme-model-{index:02d}"
-    vehicle_id = UUID(f"00000000-0000-4000-8000-{index:012d}")
-    spec_id = UUID(f"20000000-0000-4000-8000-{index:012d}")
-    offer_id = UUID(f"30000000-0000-4000-8000-{index:012d}")
-    return {
-        "vehicle": {
-            "id": vehicle_id,
-            "canonical_key": f"it-acme-model-{index:02d}-2026",
-            "model_family_key": family,
-            "make": make,
-            "model": model_name,
-            "model_year": 2026,
-            "body_style": body_style,
-            "fuel_type": fuel_type,
-            "market": "IT",
-            "base_price_eur": price_eur,
-        },
-        "spec": {
-            "id": spec_id,
-            "variant_key": f"it-acme-model-{index:02d}-test",
-            "is_default": True,
-            "trim": "Test",
-            "body_style": body_style,
-            "fuel_type": fuel_type,
-            "list_price_eur": price_eur,
-            "drivetrain": "fwd",
-            "transmission": "automatic",
-            "engine": "test",
-            "horsepower": 100,
-            "battery_kwh": 50 if fuel_type == "electric" else None,
-            "energy_consumption_kwh_100km": electric_consumption,
-            "consumption_l_100km": consumption,
-            "wltp_range_km": ev_range,
-            "co2_g_km": 0 if fuel_type == "electric" else 110,
-            "euro_emission_standard": None
-            if fuel_type == "electric"
-            else "Euro 6e",
-            "seats": seats,
-            "cargo_volume_liters": cargo,
-        },
-        "offer": {
-            "id": offer_id,
-            "vehicle_id": vehicle_id,
-            "spec_id": spec_id,
-            "source_id": UUID("10000000-0000-4000-8000-000000000001"),
-            "listing_ref": f"offer-{index:02d}",
-            "title": f"{make} {model_name}",
-            "price_eur": price_eur,
-            "mileage": mileage,
-            "condition": condition,
-            "location_region": "Lazio",
-            "source_url": f"https://example.test/offers/{index}",
-            "listed_at": "2026-07-10",
-            "last_seen_at": "2026-07-16T09:00:00Z",
-            "valid_until": "2026-08-16T00:00:00Z",
-            "is_active": True,
-        },
-        "reviewed": reviewed,
-        "source": {
-            "name": "Reviewed catalog",
-            "license": "Synthetic test data",
-            "ranking_permission": "permitted",
-        },
-        "provenance": [
-            {
-                "metric": metric,
-                "source_name": "Reviewed catalog",
-                "source_url": f"https://example.test/specs/{index}",
-                "observed_at": "2026-07-15T00:00:00Z",
-            }
-            for metric in [
-                "body_style",
-                "fuel_type",
-                "seats",
-                "cargo_volume_liters",
-                *(
-                    ["energy_consumption_kwh_100km", "wltp_range_km"]
-                    if fuel_type == "electric"
-                    else ["consumption_l_100km"]
-                ),
-            ]
-        ],
-    }
+from conftest import CANDIDATE_AS_OF as AS_OF, candidate
 
 
 def items_by_model(result) -> dict[str, Any]:
@@ -436,7 +329,10 @@ def test_gold_11_strict_eligibility_reports_one_exact_reason_per_offer():
             ranking_permission="manual_validation_only"
         ),
     )
-    changed("unreviewed_source", lambda value: value.update(reviewed=False))
+    changed(
+        "unreviewed_source",
+        lambda value: value["offer"].update(source_url="http://example.test/offers/1"),
+    )
     changed(
         "unresolved_spec",
         lambda value: value["offer"].update(
@@ -450,13 +346,6 @@ def test_gold_11_strict_eligibility_reports_one_exact_reason_per_offer():
 
     def missing_provenance(value):
         value.update(
-            reviewed=False,
-            source={
-                "name": "Reviewed",
-                "license": "CC-BY",
-                "ranking_permission": "permitted",
-            },
-            import_status="completed",
             provenance=[
                 {
                     "metric": "trim",
@@ -543,7 +432,7 @@ def test_phev_is_not_excluded_as_unsupported():
         as_of=AS_OF,
     )
     assert result.items
-    assert "unsupported_phev" not in result.excluded_counts_by_reason
+    assert result.excluded_counts_by_reason == {}
 
 
 def test_incomplete_phev_reaches_powertrain_fit_as_insufficient_data():
@@ -585,7 +474,7 @@ def test_highway_ev_under_250_km_is_not_excluded_for_range():
         as_of=AS_OF,
     )
     assert result.items
-    assert "insufficient_highway_ev_range" not in result.excluded_counts_by_reason
+    assert result.excluded_counts_by_reason == {}
 
 
 def test_gold_12_rank_then_family_dedupe_is_permutation_stable_with_exact_tie_key():

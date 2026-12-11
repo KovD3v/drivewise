@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.api.dependencies import get_vehicles_repository, require_internal_routes
-from app.ingestion.catalog_v2 import VehicleType
+from app.catalog.contract import VehicleType
 from app.repositories.filters import VehicleFilters
 from app.repositories.vehicles import VehiclesRepository
 from app.schemas.vehicles import (
@@ -78,8 +78,6 @@ def get_vehicle_facts(
     vehicle_id: UUID,
     repository: Annotated[VehiclesRepository, Depends(get_vehicles_repository)],
 ) -> list[dict]:
-    exists = getattr(repository, "vehicle_exists", None)
-    found = exists(vehicle_id) if callable(exists) else repository.get_vehicle(vehicle_id) is not None
-    if not found:
+    if not repository.vehicle_exists(vehicle_id):
         raise HTTPException(status_code=404, detail="Vehicle not found")
     return repository.list_facts(vehicle_id)

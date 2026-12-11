@@ -1,10 +1,11 @@
-import { SectionAurora, TiltCard, RevealText } from "./DesignEffects";
-import { useScrollReveal } from "@/hooks/use-scroll-reveal";
+import { SectionAurora, TiltCard, RevealText } from "@/components/motion/DesignEffects";
+import { useScrollReveal } from "@/components/motion/use-scroll-reveal";
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
 import { AlignLeft, CircleUser, Database, HelpCircle, ListX, MapPin, Radio, Scale, ShieldCheck } from "lucide-react";
 import { Section, Eyebrow } from "./Section";
-import { Reveal } from "./Reveal";
+import { Reveal } from "@/components/motion/Reveal";
 import { EASE } from "@/lib/motion";
+import { HOME_SECTION } from "@/components/site/home-sections";
 
 const generic = [
   { label: "risposta testuale", Icon: AlignLeft },
@@ -96,7 +97,7 @@ export function Difference() {
   });
 
   return (
-    <Section id="perche" className="dw-band dw-band-card relative isolate pt-16 pb-20 md:pt-20 md:pb-24 lg:pt-24 lg:pb-24">
+    <Section id={HOME_SECTION.why} className="dw-band dw-band-card relative isolate pt-16 pb-20 md:pt-20 md:pb-24 lg:pt-24 lg:pb-24">
       <SectionAurora variant="peach" />
       <Reveal>
         <Eyebrow>Perché DriveWise</Eyebrow>

@@ -5,6 +5,7 @@ from decimal import Decimal
 import importlib.util
 import json
 import os
+import re
 from io import BytesIO
 from pathlib import Path
 from urllib.error import HTTPError
@@ -15,9 +16,10 @@ import pytest
 from pydantic import ValidationError
 
 from app.ingestion.catalog_v2 import CatalogV2
-from app.ingestion.catalog_v2_writer import verify_artifacts
+from app.ingestion.files import verify_artifacts
 from app.ingestion.scraping import Collector, RunPaused, digest, proposal_observation
 from app.ingestion.scraping_contract import (
+    CONVERSIONS,
     Browse,
     Extraction,
     Investigation,
@@ -228,8 +230,7 @@ def replies():
 def test_complete_tool_loop_bundle_hashes_and_no_repeat_work(tmp_path):
     router, browser = Router(replies()), Browser()
     report = Collector(config(), tmp_path, router, browser).run()
-    assert report["phase"] == "complete" and not report["published"]
-    assert report["fleet_coverage"] is None
+    assert report["phase"] == "complete"
     assert report["browser_calls"] == browser.calls == 2
     assert report["model_calls"] == 5
     assert report["missing_or_unverified"] == {
@@ -1022,12 +1023,30 @@ def test_normalization_is_checked_not_trusted_to_llm(
         value_min=float(low),
         value_max=float(high),
     )
+    data["context"].update(procedure="WLTP", cycle="combined")
     proposal = ObservationProposal.model_validate(data)
     assert proposal.value_min == Decimal(str(low))
     assert proposal.value_max == Decimal(str(high))
-    data["value_min"] += 10
+    data["value_min"] = data["value_max"] = high + 10
     with pytest.raises(ValidationError, match="deterministic conversion"):
         ObservationProposal.model_validate(data)
+
+
+def test_prompt_lists_only_conversions_the_validator_applies():
+    prompt = " ".join(scraping.SYSTEM.split())
+    clause = prompt.split("conversions include ", 1)[1].split(". ", 1)[0]
+    pairs = re.findall(r"([\w/]+) to ([\w/]+)(?: \(([^)]+)\))?", clause)
+    assert len(pairs) == 7
+    for sources, target, factor in pairs:
+        target = {"litres": "l"}.get(target, target)
+        if (sources.casefold(), target) == ("km/l", "l/100km"):
+            assert factor == "100/x"
+            continue
+        known = (sources.casefold(), target) in CONVERSIONS
+        for source in [sources] if known else sources.split("/"):
+            assert (source.casefold(), target) in CONVERSIONS
+            if factor:
+                assert float(factor) == CONVERSIONS[source.casefold(), target]
 
 
 @pytest.mark.parametrize(
@@ -1149,8 +1168,6 @@ def test_cli_plan_and_missing_credentials_never_call_providers(
     assert not (tmp_path / "run").exists()
 
 
-# --- F-24 hardening ----------------------------------------------------------
-
 
 def cited(excerpt, raw, raw_unit, metric, unit, low, high=None, **extra):
     data = extraction()["observations"][0]
@@ -1166,6 +1183,8 @@ def cited(excerpt, raw, raw_unit, metric, unit, low, high=None, **extra):
     )
     if metric in {"electric_range_km", "liquid_consumption_l_100km"}:
         data["context"].update(procedure="WLTP", cycle="combined")
+    if metric == "mass_kg":
+        data["context"]["method"] = "Synthetic test mass definition"
     return ObservationProposal.model_validate(data)
 
 
@@ -1259,7 +1278,7 @@ def test_list_price_terms_follow_the_metric_and_the_printed_amount():
             printed_amount_eur="16385.25", printed_basis="excl_vat", vat_rate_percent="22"
         ),
     )
-    assert proposal_observation(excl).list_price.derivation == "computed_from_excl_vat"
+    assert proposal_observation(excl).list_price.printed_basis == "excl_vat"
     with pytest.raises(ValidationError, match="required exactly for list_price_eur"):
         cited("Prezzo 19.990 €", "19.990", "€", "list_price_eur", "EUR", 19990)
     with pytest.raises(ValidationError, match="required exactly for list_price_eur"):

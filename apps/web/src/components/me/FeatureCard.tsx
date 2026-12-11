@@ -93,7 +93,7 @@ export function FeatureCard({
         <AppTransitionLink
           to="/app/me/$slug"
           params={{ slug: feature.slug }}
-          steps={["Apertura anteprima...", "Preparazione contenuti...", "Pronto."]}
+          steps="openPreview"
           className={cn(
             "inline-flex items-center gap-2 rounded-full border border-border bg-background/70 px-4 py-3 text-sm font-medium",
             "transition-all duration-300 hover:border-primary/45 hover:text-primary",

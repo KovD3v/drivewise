@@ -14,3 +14,9 @@ test("advisor gap codes become Italian lines, never raw codes", () => {
   expect(lines.join(" ")).not.toMatch(/[a-z]+_[a-z]+|request\./);
   expect(describeAdvisorGaps([], [])).toEqual([]);
 });
+
+test("profile gaps from the powertrain check name the missing answers", () => {
+  expect(describeAdvisorGaps(["request.usage", "request.annual_km"], [])).toEqual([
+    "Dati da aggiungere al tuo profilo: uso principale, percorrenza annua.",
+  ]);
+});

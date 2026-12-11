@@ -1,6 +1,8 @@
 import importlib.util
+from contextlib import nullcontext
 from pathlib import Path
-from uuid import UUID
+
+import pytest
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -38,14 +40,14 @@ def test_embed_documents_script_dry_run_does_not_write(
     monkeypatch,
     capsys,
     tmp_path,
+    conn,
 ):
     monkeypatch.setenv(
         "DATABASE_URL",
         "postgresql://drivewise:secret@db.example.test/drivewise?sslmode=require",
     )
     module = load_embed_script()
-    conn = FakeEmbeddingConnection([document_row()])
-    monkeypatch.setattr(module.psycopg, "connect", lambda *args, **kwargs: conn)
+    monkeypatch.setattr(module.psycopg, "connect", lambda *args, **kwargs: nullcontext(conn))
 
     exit_code = module.main(
         ["--provider", "fake", "--limit", "1"],
@@ -59,7 +61,7 @@ def test_embed_documents_script_dry_run_does_not_write(
     assert "Documents selected: 1" in captured.out
     assert "Embedded: 0" in captured.out
     assert "No database writes were made." in captured.out
-    assert conn.update_queries == []
+    assert embedded_count(conn) == 0
     assert "secret" not in captured.out
 
 
@@ -67,14 +69,14 @@ def test_embed_documents_script_write_updates_embeddings(
     monkeypatch,
     capsys,
     tmp_path,
+    conn,
 ):
     monkeypatch.setenv(
         "DATABASE_URL",
         "postgresql://drivewise:secret@db.example.test/drivewise?sslmode=require",
     )
     module = load_embed_script()
-    conn = FakeEmbeddingConnection([document_row()])
-    monkeypatch.setattr(module.psycopg, "connect", lambda *args, **kwargs: conn)
+    monkeypatch.setattr(module.psycopg, "connect", lambda *args, **kwargs: nullcontext(conn))
 
     exit_code = module.main(
         [
@@ -94,8 +96,21 @@ def test_embed_documents_script_write_updates_embeddings(
     assert "Embedding write result" in captured.out
     assert "Embedded: 1" in captured.out
     assert "Skipped existing: 0" in captured.out
-    assert conn.rows[0]["embedding"] is not None
-    assert conn.rows[0]["embedding_model"] == "fake-embedding-1536"
+    assert embedded_count(conn, model="fake-embedding-1536") == 1
+
+
+def test_embed_documents_script_rejects_a_bad_limit_before_connecting(
+    monkeypatch, capsys, tmp_path
+):
+    module = load_embed_script()
+    monkeypatch.setattr(module.psycopg, "connect", lambda *args, **kwargs: pytest.fail("connected"))
+
+    exit_code = module.main(
+        ["--provider", "fake", "--limit", "0"], env_path=tmp_path / ".env"
+    )
+
+    assert exit_code == 1
+    assert "limit must be between 1 and 100" in capsys.readouterr().err
 
 
 def test_embed_documents_script_does_not_import_openai():
@@ -104,67 +119,9 @@ def test_embed_documents_script_does_not_import_openai():
     assert "openai" not in module.__dict__
 
 
-def document_row() -> dict:
-    return {
-        "id": UUID("40000000-0000-4000-8000-000000000001"),
-        "title": "Fiat Panda seed note",
-        "document_type": "seed_note",
-        "content": "Fiat Panda compact city car.",
-        "embedding": None,
-        "embedding_model": None,
-        "created_at": "2026-01-01T00:00:00Z",
-    }
-
-
-class FakeCursor:
-    def __init__(self, rows: list[dict] | dict) -> None:
-        self.rows = rows
-
-    def fetchall(self) -> list[dict]:
-        assert isinstance(self.rows, list)
-        return self.rows
-
-    def fetchone(self) -> dict:
-        assert isinstance(self.rows, dict)
-        return self.rows
-
-
-class FakeEmbeddingConnection:
-    def __init__(self, rows: list[dict]) -> None:
-        self.rows = rows
-        self.update_queries: list[str] = []
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, exc_type, exc_value, traceback):
-        return False
-
-    def execute(self, query: str, params=()) -> FakeCursor:
-        normalized_query = " ".join(query.split())
-
-        if normalized_query.startswith("SELECT count(*) AS count FROM documents"):
-            return FakeCursor(
-                {
-                    "count": len(
-                        [row for row in self.rows if row["embedding"] is not None]
-                    )
-                }
-            )
-
-        if normalized_query.startswith("SELECT id, title, document_type"):
-            limit = params[-1]
-            rows = [row for row in self.rows if row["embedding"] is None]
-            return FakeCursor(rows[:limit])
-
-        if normalized_query.startswith("UPDATE documents"):
-            embedding, model, document_id = params
-            for row in self.rows:
-                if row["id"] == document_id:
-                    row["embedding"] = embedding
-                    row["embedding_model"] = model
-                    break
-            self.update_queries.append(normalized_query)
-            return FakeCursor([])
-
-        raise AssertionError(f"Unexpected query: {normalized_query}")
+def embedded_count(conn, *, model: str | None = None) -> int:
+    return conn.execute(
+        "SELECT count(*) AS count FROM documents WHERE embedding IS NOT NULL "
+        "AND (%s::text IS NULL OR embedding_model = %s)",
+        (model, model),
+    ).fetchone()["count"]

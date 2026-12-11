@@ -115,6 +115,27 @@ def energy_assumptions() -> list[str]:
     ]
 
 
+def model_analysis_assumptions() -> list[str]:
+    return [
+        "L’analisi V1 non usa fonti di mercato in tempo reale.",
+        "I chilometri annui sono stimati in modo deterministico dal profilo di utilizzo.",
+        *energy_assumptions(),
+        "La manutenzione è una stima basata su carrozzeria, alimentazione, età e chilometraggio.",
+        "La svalutazione a tre anni è stimata al 28% del prezzo disponibile.",
+    ]
+
+
+# Model Analysis says where its reference price came from, by basis.
+REFERENCE_PRICE_ASSUMPTIONS = {
+    "offers": "Il prezzo di riferimento è la media delle offerte recenti per questa versione.",
+    "list_price": (
+        "Non ci sono offerte valide. Il prezzo di riferimento è il prezzo di "
+        "listino di questa versione."
+    ),
+    "none": "Non abbiamo un prezzo di riferimento: mancano offerte valide e prezzo di listino.",
+}
+
+
 def _italian_integer(value: int) -> str:
     return f"{value:,}".replace(",", ".")
 
