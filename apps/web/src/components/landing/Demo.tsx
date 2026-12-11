@@ -6,7 +6,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { Check } from "lucide-react";
 import { Section, Eyebrow } from "./Section";
 import { RevealItem } from "@/components/motion/Reveal";
-import { DecisionReport } from "./DecisionReport";
+import { DecisionReport, REPORT_STEP_COUNT } from "./DecisionReport";
 import { EASE } from "@/lib/motion";
 import { homeExample } from "./home-example";
 import { HOME_SECTION } from "@/components/site/home-sections";
@@ -26,6 +26,9 @@ const steps = [
   { title: "DriveWise analizza", body: "Costi reali, affidabilità, uso quotidiano." },
   { title: "Ricevi una decisione motivata", body: "Con punteggio, alternative e compromessi." },
 ];
+
+// Each analysis step also builds one part of the report (see REPORT_STEPS), so it must be readable.
+const ANALYSIS_STEP_MS = 600;
 
 const analysis = [
   "Analizzo il tuo utilizzo…",
@@ -65,14 +68,14 @@ export function Demo() {
     });
     const base = (turns.length - 1) * CHAT_MESSAGE_INTERVAL_MS;
     analysis.forEach((_, i) => {
-      timers.push(window.setTimeout(() => setPhase(i + 1), base + (i + 1) * 200));
+      timers.push(window.setTimeout(() => setPhase(i + 1), base + (i + 1) * ANALYSIS_STEP_MS));
     });
-    timers.push(window.setTimeout(() => setDone(true), base + analysis.length * 200));
+    timers.push(window.setTimeout(() => setDone(true), base + analysis.length * ANALYSIS_STEP_MS + ANALYSIS_STEP_MS));
     return () => timers.forEach(clearTimeout);
   }, [started, reduce, immediate]);
 
   return (
-    <Section id={HOME_SECTION.howItWorks} className="dw-band scroll-mt-24 pb-4 md:pb-6 lg:pb-8">
+    <Section id={HOME_SECTION.howItWorks} className="dw-band scroll-mt-24 pb-16 md:pb-20 lg:pb-24">
       <span id={HOME_SECTION.demo} className="block -translate-y-24" aria-hidden />
       <div>
         <RevealItem>
@@ -178,11 +181,11 @@ export function Demo() {
           </p>
         </div>
 
-        <motion.div
-          initial={false}
-        >
-          <TiltCard className="rounded-[2.25rem]"><DecisionReport active={completeStory} /></TiltCard>
-        </motion.div>
+        <div className="lg:sticky lg:top-28">
+          <TiltCard className="rounded-[2rem]">
+            <DecisionReport stage={completeStory ? REPORT_STEP_COUNT : Math.max(0, visiblePhase - 1)} />
+          </TiltCard>
+        </div>
       </div>
     </Section>
   );

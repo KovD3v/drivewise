@@ -25,7 +25,7 @@ export function FinalCta() {
         />
 
         <div className="relative">
-          <span className="inline-block rounded bg-[#E6F7F2] px-3 py-2 font-mono text-[13px] font-semibold uppercase leading-none tracking-[0.22em]">
+          <span className="inline-flex items-center rounded-full border border-[#0F172A]/15 bg-[#E6F7F2] px-3.5 py-1.5 text-xs font-medium uppercase tracking-[0.14em]">
             Inizia ora
           </span>
           <h2 className="mt-5 text-[clamp(2.25rem,4.2vw,3.5rem)] font-extrabold leading-[1.05] tracking-[-0.03em] text-balance">
