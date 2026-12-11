@@ -470,6 +470,9 @@ def test_redirects_stay_on_https_and_approved_hosts():
         "co2cars.apps.eea.europa.eu",
         "opendata.rdw.nl",
         "motospecdb.com",
+        "opendata.traficom.fi",
+        "www.regitra.lt",
+        "opendata.astra.admin.ch",
     }
 
 

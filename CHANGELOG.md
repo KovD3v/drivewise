@@ -24,6 +24,27 @@ went to `main` without one.
 - A daily workflow that deletes Guided Decision sessions older than 30 days.
   ([#23])
 - A secret scan with gitleaks and a dependency audit in CI. ([#23])
+- The ACI running cost per km as a stored metric, `running_cost_eur_km`, with
+  `build_aci_costs.py` and migration 0017. It reads ACI's 2026 tables and
+  matches a row to a variant by make, model name, fuel, engine size and power.
+  No read view, ranking or API response uses it yet. (2026-11-26)
+- A private collection of manufacturer price lists and its join to the car
+  variants as `list_price_eur` facts, with `check_price_lists.py` and
+  `build_price_bundle.py`. The collection stays outside Git and every source is
+  `manual_validation_only`, so no ranking reads a price. (2026-11-26)
+- Transmission and driven wheels in the open-data catalogue, read from the bulk
+  vehicle registers of Finland (Traficom), Lithuania (Regitra) and Switzerland
+  (FEDRO). The same files fill length, width, height and seats where RDW has no
+  value. The builder keeps a count per type-approval version, never a vehicle
+  row. (2026-11-26)
+- The motor power of electric cars in the open-data catalogue, as
+  `system_power_kw`, read from entry 27.3 of the Swiss register. The price join
+  matches an electric car by it. (2026-11-26)
+- `build_open_data_catalog.py build --without-register`, which builds the cars
+  as if one bulk register had not been fetched. (2026-11-26)
+- English notation (`40,900`) in the amounts of a manufacturer price row. A
+  document whose rows mix it with Italian point-grouped amounts is refused.
+  (2026-11-26)
 - An open-data catalogue builder, `build_open_data_catalog.py`. It reads EEA CO2
   data, RDW open data, and MotoSpecDB, and writes a Catalog v2 bundle with a gap
   register. ([#22])

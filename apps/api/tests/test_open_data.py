@@ -1246,6 +1246,9 @@ def test_the_register_dates_every_response_and_counts_the_values(run):
     assert covered["two_wheelers"]["mass_kg (wet)"] == 1
     assert covered["two_wheelers"]["mass_kg (mass_in_running_order)"] == 1
     assert covered["cars"]["body_style"] == 0
+    # The bulk registers are asked about cars only.
+    assert "transmission" in covered["cars"]
+    assert "transmission" not in covered["two_wheelers"]
     markdown = open_data.gap_register_markdown(register)
     assert "| motospecdb.com | 2026-11-23 | 1 |" in markdown
     assert "| seat_height_mm | 1 |" in markdown

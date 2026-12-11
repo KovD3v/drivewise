@@ -62,7 +62,8 @@
             "seat_height_mm",
             "fuel_tank_capacity_liters",
             "underseat_storage_liters",
-            "list_price_eur"
+            "list_price_eur",
+            "running_cost_eur_km"
           ],
           "title": "Metric",
           "type": "string"
@@ -619,7 +620,8 @@
             "seat_height_mm",
             "fuel_tank_capacity_liters",
             "underseat_storage_liters",
-            "list_price_eur"
+            "list_price_eur",
+            "running_cost_eur_km"
           ],
           "title": "Metric",
           "type": "string"
@@ -743,6 +745,7 @@
         "liquid_consumption_l_100km": "l/100km",
         "list_price_eur": "EUR",
         "mass_kg": "kg",
+        "running_cost_eur_km": "EUR/km",
         "seat_height_mm": "mm",
         "seats": "count",
         "system_power_kw": "kW",
