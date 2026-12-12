@@ -1,12 +1,11 @@
-import { fetchGuidedDecision, type AdvisorOffer, type GarageCompatibility, type GuidedDecisionResponse } from '@/api/drivewise';
+import { fetchGuidedDecision, type AdvisorOffer, type DecisionStatus, type GarageCompatibility, type GuidedDecisionResponse, type VehicleCondition } from '@/api/drivewise';
 import type { DecisionProfile } from './decision-profile';
-import { creditsFrom, fromApiVehicle, type Vehicle, type VehicleTypeKey } from '@/services/vehicleService';
+import { creditsFrom, fromApiVehicle, type Vehicle } from '@/services/vehicleService';
 
 // Advisor v3 ranks cars only (ADR-012). Motorcycles and scooters are a catalogue without a score.
 /** `specId` is the version the Advisor scored; a vehicle can have several. */
-export type VehicleCondition = 'new' | 'used';
 export type ScoredVehicle = {
-  vehicle: Vehicle; specId: string; score: number; decisionStatus?: 'complete' | 'insufficient_data'; why: string[]; tradeoffs: string[]; offer?: AdvisorOffer | null;
+  vehicle: Vehicle; specId: string; score: number; decisionStatus?: DecisionStatus; why: string[]; tradeoffs: string[]; offer?: AdvisorOffer | null;
   /** The condition group the Advisor ranked this item in. */
   condition?: VehicleCondition;
   /** The Advisor's own warnings on this vehicle, kept apart from the profile-wide tradeoffs. */
@@ -35,7 +34,13 @@ function toScoredVehicle(response: GuidedDecisionResponse, item: RecommendationI
   };
 }
 
-const itemKey = (item: ScoredVehicle) => `${item.vehicle.id}:${item.specId}`;
+/** One vehicle version: the same vehicle can rank at two versions (new A, used B). */
+export const itemKey = (item: ScoredVehicle) => `${item.vehicle.id}:${item.specId}`;
+
+/** A provisional assessment says so in place of `completeLabel`. */
+export function decisionStatusLabel(status: DecisionStatus | undefined, completeLabel: string): string {
+  return status === 'insufficient_data' ? 'Valutazione provvisoria: dati insufficienti' : completeLabel;
+}
 
 /**
  * The API's rank order across groups: complete assessments first, then the higher score.
@@ -47,14 +52,12 @@ export function compareRank(a: ScoredVehicle, b: ScoredVehicle): number {
 }
 
 /**
- * The Advisor ranks new and used cars in separate groups. Each group keeps its own order, and one
- * vehicle version appears once per group, so a used offer is never hidden behind the same car new.
+ * The Advisor ranks new and used cars in separate groups, each in its own order, so a used offer is
+ * never hidden behind the same car new. It already keeps one item per model family per group.
  */
 export function guidedRankingGroups(response: GuidedDecisionResponse): RankingGroup[] {
   return response.previewRanking.groups.flatMap(group => {
-    const seen = new Set<string>();
-    const items = group.items.map(item => toScoredVehicle(response, item, group.condition))
-      .filter(item => { const key = itemKey(item); if (seen.has(key)) return false; seen.add(key); return true; });
+    const items = group.items.map(item => toScoredVehicle(response, item, group.condition));
     return items.length ? [{ condition: group.condition, items }] : [];
   });
 }
@@ -83,7 +86,7 @@ export function guidedConfidence(response: GuidedDecisionResponse): number {
 /** The decision profile a Guided Decision response describes. */
 export function guidedProfile(response: GuidedDecisionResponse): DecisionProfile {
   const facts = response.decisionProfile;
-  return { vehicleType: 'car', decisionId: response.decisionId,
+  return { vehicleType: 'car',
     budgetMax: typeof facts.budgetEur?.value === 'number' ? facts.budgetEur.value : undefined,
     category: typeof facts.category?.value === 'string' ? facts.category.value : undefined,
     usage: typeof facts.primaryUse?.value === 'string' ? [facts.primaryUse.value] : [],
@@ -92,37 +95,21 @@ export function guidedProfile(response: GuidedDecisionResponse): DecisionProfile
 }
 
 export type DecisionReport = {
-  ranking: ScoredVehicle[]; groups: RankingGroup[]; confidence: number | null;
+  profile: DecisionProfile; ranking: ScoredVehicle[]; groups: RankingGroup[]; confidence: number;
   /** The API's garage verdict per vehicle version; empty when the profile has no garage. */
   garageCompatibility: GarageCompatibility[];
 };
+
+/** The ranking a page shows without a decision: nothing ranked, nothing checked. */
+export const EMPTY_DECISION_REPORT: Pick<DecisionReport, 'ranking' | 'groups' | 'garageCompatibility'> = { ranking: [], groups: [], garageCompatibility: [] };
 
 function reportFrom(response: GuidedDecisionResponse) {
   return { ranking: guidedRanking(response), groups: guidedRankingGroups(response), confidence: guidedConfidence(response), garageCompatibility: response.garageCompatibility };
 }
 
 /** Profile, ranking and confidence of one guided decision, read from the API alone (no local state). */
-export async function loadGuidedDecisionReport(decisionId: string): Promise<DecisionReport & { profile: DecisionProfile; confidence: number }> {
+export async function loadGuidedDecisionReport(decisionId: string): Promise<DecisionReport> {
   const response = await fetchGuidedDecision(decisionId);
   return { profile: guidedProfile(response), ...reportFrom(response) };
 }
 
-/** Ranking and confidence of a stored guided decision; non-car profiles have neither. */
-export async function loadDecisionReport(profile: DecisionProfile): Promise<DecisionReport> {
-  if (profile.vehicleType !== 'car' || !profile.decisionId) return { ranking: [], groups: [], confidence: null, garageCompatibility: [] };
-  return reportFrom(await fetchGuidedDecision(profile.decisionId));
-}
-
-export async function rankVehicles(profile: DecisionProfile): Promise<ScoredVehicle[]> {
-  return (await loadDecisionReport(profile)).ranking;
-}
-
-export type GarageFitResult = 'fits' | 'tight' | 'no' | 'unknown';
-// Exact garage checks already belong to the Guided Decision API, never infer missing measurements here.
-export function garageFit(_v: Vehicle, _profile: DecisionProfile): GarageFitResult { return 'unknown'; }
-export type PreviewVehicle = { id: string; name: string; segment: string; score: number; decisionStatus?: ScoredVehicle['decisionStatus']; vehicleType: VehicleTypeKey };
-export function toPreview(s: ScoredVehicle): PreviewVehicle {
-  return { id: s.vehicle.id, name: `${s.vehicle.brand} ${s.vehicle.model}`, segment: s.vehicle.category,
-    score: s.score, decisionStatus: s.decisionStatus, vehicleType: s.vehicle.vehicle_type };
-}
-export type { VehicleTypeKey };

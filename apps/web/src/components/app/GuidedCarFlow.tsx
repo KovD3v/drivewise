@@ -3,9 +3,11 @@ import { motion } from 'framer-motion';
 import { EASE } from '@/lib/motion';
 import { MobilePanel } from './MobilePanel';
 import { useNavigate } from '@tanstack/react-router';
-import { createGuidedDecision, addGuidedDecisionTurn, fetchGuidedDecision, isApiErrorCode, type GuidedDecisionResponse } from '@/api/drivewise';
-import { guidedConfidence, guidedProfile, guidedRanking, toPreview } from '@/lib/decision-engine';
+import { createGuidedDecision, addGuidedDecisionTurn, fetchGuidedDecision, isApiErrorCode, type BodyStyle, type ConditionPreference, type FuelType, type GuidedDecisionResponse, type Parking, type PrimaryUse, type Priority } from '@/api/drivewise';
+import { guidedConfidence, guidedRanking } from '@/lib/decision-engine';
 import { clearState, saveState } from '@/lib/decision-state';
+import { reportLink } from '@/lib/decision-search';
+import { vehicleTypeLabels } from '@/lib/vehicle-format';
 import { AppHeader } from './AppHeader';
 import { DecisionBar } from './DecisionBar';
 import { DecisionMessage, TypingIndicator } from './DecisionMessage';
@@ -16,29 +18,52 @@ import { PrioritySelector } from './PrioritySelector';
 import { UserMessage } from './UserMessage';
 import { ProgressNarrative } from './ProgressNarrative';
 
-const categories = ['City Car', 'Crossover', 'Hatchback', 'Station Wagon', 'SUV', 'Utilitaria', 'Non lo so ancora'];
+type CategoryChip = { label: string; value: BodyStyle | null };
+const categories: CategoryChip[] = [
+  { label: 'City Car', value: 'city_car' }, { label: 'Crossover', value: 'crossover' }, { label: 'Hatchback', value: 'hatchback' },
+  { label: 'Station Wagon', value: 'wagon' }, { label: 'SUV', value: 'suv' }, { label: 'Utilitaria', value: 'city_car' },
+  { label: 'Non lo so ancora', value: null },
+];
 const categoryPrompt = 'Quale categoria stai considerando?';
 const categoryHint = 'Le categorie disponibili nel catalogo DriveWise per questa scelta.';
 const initialMissing = ['Categoria', 'Esigenza', 'Utilizzo', 'Priorità', 'Budget', 'Parcheggio', 'Passeggeri'];
 
-const labels: Record<string, string> = {
-  city: 'Città', highway: 'Autostrada', family: 'Famiglia', work: 'Lavoro', new_driver: 'Neopatentato',
-  any: 'Nuova o usata, entrambe', new: 'Nuova', used: 'Usata', city_car: 'City car', small_hatchback: 'Berlina compatta',
-  hatchback: 'Compatta', crossover: 'Crossover', suv: 'SUV', sedan: 'Berlina', wagon: 'Station wagon', mpv: 'Monovolume', van: 'Furgone',
-  diesel: 'Diesel', electric: 'Elettrica', full_hybrid_petrol: 'Full hybrid', hybrid_petrol: 'Ibrida', mild_hybrid_petrol: 'Mild hybrid', petrol: 'Benzina', petrol_lpg: 'GPL',
-  garage: 'Garage', covered_space: 'Posto auto coperto', outdoor_space: 'Posto auto scoperto', none: 'Nessun posto auto',
-  price: 'Prezzo', efficiency_range: 'Autonomia', space: 'Spazio', running_cost: 'Costi di gestione',
-  // constraint_modes options: which answers are hard constraints.
-  budget: 'Budget massimo', body_style: 'Carrozzeria', fuel_type: 'Alimentazione', transmission: 'Cambio',
-  budgetEur: 'Budget', annualKm: 'Km annui', primaryUse: 'Utilizzo', category: 'Categoria', condition: 'Condizione', preferredFuelType: 'Alimentazione', priorities: 'Priorità', parking: 'Parcheggio', vehicleType: 'Tipo veicolo', car: 'Auto',
+const primaryUseChips: Record<PrimaryUse, string> = { city: 'Città', highway: 'Autostrada', family: 'Famiglia', work: 'Lavoro', new_driver: 'Neopatentato' };
+const conditionChips: Record<ConditionPreference, string> = { any: 'Nuova o usata, entrambe', new: 'Nuova', used: 'Usata' };
+const bodyStyleChips: Record<BodyStyle, string> = {
+  city_car: 'City car', small_hatchback: 'Berlina compatta', hatchback: 'Compatta', crossover: 'Crossover', suv: 'SUV', sedan: 'Berlina', wagon: 'Station wagon', mpv: 'Monovolume', van: 'Furgone',
+};
+const fuelChips: Record<FuelType, string> = {
+  diesel: 'Diesel', electric: 'Elettrica', full_hybrid_petrol: 'Full hybrid', hybrid_petrol: 'Ibrida', mild_hybrid_petrol: 'Mild hybrid', petrol: 'Benzina', petrol_lpg: 'GPL', plug_in_hybrid_petrol: 'Plug-in hybrid',
+};
+const parkingChips: Record<Parking, string> = { garage: 'Garage', covered_space: 'Posto auto coperto', outdoor_space: 'Posto auto scoperto', none: 'Nessun posto auto' };
+const priorityChips: Record<Priority, string> = {
+  price: 'Prezzo', budget: 'Budget massimo', efficiency_range: 'Autonomia', space: 'Spazio', running_cost: 'Costi di gestione', family: 'Famiglia',
+  reliability: 'Affidabilità', safety: 'Sicurezza', comfort: 'Comfort', performance: 'Prestazioni', technology: 'Tecnologia', powertrain_fit: "Adattamento dell'alimentazione",
+};
+// The schema types constraint_modes options as plain strings: which answers are hard constraints.
+const constraintModeChips: Record<string, string> = {
+  budget: 'Budget massimo', body_style: 'Carrozzeria', fuel_type: 'Alimentazione', transmission: 'Cambio', garage: 'Garage', none: 'Nessun vincolo obbligatorio',
+};
+
+/** Value labels per profile fact (camelCase) and per question id (snake_case). */
+const valueLabels: Record<string, Record<string, string>> = {
+  primaryUse: primaryUseChips, primary_use: primaryUseChips, usage: primaryUseChips,
+  condition: conditionChips, category: bodyStyleChips,
+  preferredFuelType: fuelChips, preferred_fuel_type: fuelChips,
+  parking: parkingChips, priorities: priorityChips, constraint_modes: constraintModeChips,
+  vehicleType: vehicleTypeLabels,
+};
+const valueLabel = (field: string, value: unknown) => valueLabels[field]?.[String(value)] ?? String(value);
+
+const fieldLabels: Record<string, string> = {
+  budgetEur: 'Budget', annualKm: 'Km annui', primaryUse: 'Utilizzo', category: 'Categoria', condition: 'Condizione', preferredFuelType: 'Alimentazione', priorities: 'Priorità', parking: 'Parcheggio', vehicleType: 'Tipo veicolo', family: 'Famiglia',
   budget_eur: 'Budget', annual_km: 'Km annui', primary_use: 'Utilizzo', preferred_fuel_type: 'Alimentazione',
 };
 
-export { guidedProfile };
-
 export function GuidedCarFlow({ initialQuery }: { initialQuery: string }) {
   const navigate = useNavigate();
-  const [category, setCategory] = useState<string | null>(null);
+  const [category, setCategory] = useState<CategoryChip | null>(null);
   const [response, setResponse] = useState<GuidedDecisionResponse | null>(null);
   const [messages, setMessages] = useState<{ prompt: string; answer: string }[]>([]);
   const [busy, setBusy] = useState(false);
@@ -51,13 +76,13 @@ export function GuidedCarFlow({ initialQuery }: { initialQuery: string }) {
   const question = response?.nextQuestion;
   const choices = (question?.constraints?.options ?? []).map(value => ({
     value,
-    label: value === 'none' && question?.id === 'constraint_modes'
-      ? 'Nessun vincolo obbligatorio' : labels[value] ?? value,
+    label: valueLabel(question?.id ?? '', value),
   }));
   const optionValue = (label: string) => choices.find(choice => choice.label === label)?.value ?? label;
-  // "none" excludes every other option; constraint modes may all apply at once, priorities stay a top 3.
+  // "none" excludes every other option. A question with maxSelections asks for a ranked top N.
   const exclusiveLabels = choices.filter(choice => choice.value === 'none').map(choice => choice.label);
-  const maxPicks = question?.id === 'constraint_modes' ? Math.max(choices.length - exclusiveLabels.length, 1) : 3;
+  const maxSelections = question?.constraints?.maxSelections ?? null;
+  const maxPicks = maxSelections ?? Math.max(choices.length - exclusiveLabels.length, 1);
   const currentVersion = response?.profileVersion ?? null;
   const retryable = retry && retry.version === currentVersion ? retry : null;
   const ranking = response ? guidedRanking(response) : [];
@@ -67,13 +92,11 @@ export function GuidedCarFlow({ initialQuery }: { initialQuery: string }) {
   const known = response ? Object.entries(response?.decisionProfile ?? {}).flatMap(([key, fact]) => {
     if (!fact || !('value' in fact)) return [];
     const value = fact.value;
-    return [`${labels[key] ?? key}: ${Array.isArray(value) ? value.map(v => labels[v] ?? v).join(', ') : labels[String(value)] ?? String(value)}`];
-  }) : ['Tipo veicolo: Auto', ...(category && category !== 'Non lo so ancora' ? [`Categoria: ${category}`] : [])];
+    return [`${fieldLabels[key] ?? key}: ${Array.isArray(value) ? value.map(v => valueLabel(key, v)).join(', ') : valueLabel(key, value)}`];
+  }) : ['Tipo veicolo: Auto', ...(category?.value ? [`Categoria: ${category.label}`] : [])];
   const persist = (next: GuidedDecisionResponse) => saveState({
-    sessionId: next.decisionId, status: next.previewRanking.status === 'ready' ? 'ready' : 'collecting',
-    currentStep: next.nextQuestion?.id ?? 'report', profile: guidedProfile(next), answers: {},
-    profileCompletion: Math.round(next.profileCompletion * 100), decisionConfidence: guidedConfidence(next),
-    rankingIds: [...new Set(guidedRanking(next).map(r => r.vehicle.id))], updatedAt: Date.now(),
+    decisionId: next.decisionId, decisionConfidence: guidedConfidence(next),
+    rankingIds: [...new Set(guidedRanking(next).map(r => r.vehicle.id))],
   });
   const restart = () => {
     clearState(); setResponse(null); setMessages([]); setCategory(null);
@@ -81,8 +104,9 @@ export function GuidedCarFlow({ initialQuery }: { initialQuery: string }) {
   };
   const submit = async (message: string) => {
     if (inFlight.current || capped || !message.trim()) return;
-    const request = !response && category && category !== 'Non lo so ancora'
-      ? `Cerco una ${category === 'Hatchback' ? 'compatta' : category}. ${message}` : message;
+    // Every bodyStyleChips label is an interpreter term for its body style.
+    const request = !response && category?.value
+      ? `Cerco una ${bodyStyleChips[category.value].toLowerCase()}. ${message}` : message;
     if (request.length > 2000) { setError('Scrivi al massimo 2000 caratteri.'); return; }
     inFlight.current = true; setBusy(true); setError(''); setRetry({ message, version: response?.profileVersion ?? null });
     try {
@@ -116,14 +140,14 @@ export function GuidedCarFlow({ initialQuery }: { initialQuery: string }) {
             <ProgressNarrative completion={completion} remainingCount={response ? response.missingInformation.length : initialMissing.length - (category === null ? 0 : 1)} />
             <StepStage themeId="facts" active={category === null}>
               <DecisionMessage><p>{categoryPrompt}</p><p className="text-muted-foreground">{categoryHint}</p></DecisionMessage>
-              <div className="pl-[3.125rem]">{category === null ? <QuickChoice options={categories} onSelect={setCategory} /> : <span className="inline-flex items-center rounded-full border border-primary/35 bg-primary/10 px-4 py-2 text-[0.85rem] text-foreground">{category}</span>}</div>
+              <div className="pl-[3.125rem]">{category === null ? <QuickChoice options={categories.map(chip => chip.label)} onSelect={label => setCategory(categories.find(chip => chip.label === label) ?? null)} /> : <span className="inline-flex items-center rounded-full border border-primary/35 bg-primary/10 px-4 py-2 text-[0.85rem] text-foreground">{category.label}</span>}</div>
             </StepStage>
             {messages.map((m, i) => <StepStage key={i} themeId="facts" active={false}><DecisionMessage><p>{m.prompt}</p></DecisionMessage><UserMessage>{m.answer}</UserMessage></StepStage>)}
             {category !== null && !capped && (busy ? <DecisionMessage><TypingIndicator /></DecisionMessage> : <StepStage themeId={question?.id.includes('garage') ? 'garage' : question?.id === 'budget_eur' ? 'budget' : 'facts'} active>
               <DecisionMessage><p>{question?.label ?? (response ? 'Il tuo profilo è pronto.' : 'Raccontami cosa cerchi.')}</p><p className="text-muted-foreground">{question?.reason ?? (!response ? "Scrivi liberamente: userò le tue parole per pesare la scelta." : null)}</p></DecisionMessage>
               <div className="pl-[3.125rem]">
                 {question?.type === 'single_select' ? <QuickChoice key={`${response?.profileVersion}-${error}`} options={choices.map(choice => choice.label)} onSelect={label => void submit(optionValue(label))} /> :
-                question?.type === 'multi_select' ? <PrioritySelector key={`${response?.profileVersion}-${error}`} options={choices.map(choice => choice.label)} max={maxPicks} exclusive={exclusiveLabels} ranked={question.id !== 'constraint_modes'} onConfirm={values => void submit(values.map(optionValue).join(', '))} /> :
+                question?.type === 'multi_select' ? <PrioritySelector key={`${response?.profileVersion}-${error}`} options={choices.map(choice => choice.label)} max={maxPicks} exclusive={exclusiveLabels} ranked={maxSelections !== null} onConfirm={values => void submit(values.map(optionValue).join(', '))} /> :
                 question?.type === 'number' ? <form onSubmit={e => { e.preventDefault(); const data = new FormData(e.currentTarget); void submit(String(data.get('answer'))); }} className="flex flex-wrap gap-3">
                   <label className="sr-only" htmlFor="guided-number">{question.label}</label>
                   <input key={question.id} id="guided-number" name="answer" type="number" required min={question.constraints?.minimum ?? undefined} max={question.constraints?.maximum ?? undefined} step="1" placeholder={question.constraints?.unit ?? 'Valore'} className="h-12 min-w-0 rounded-full border border-border bg-card px-5" />
@@ -140,11 +164,11 @@ export function GuidedCarFlow({ initialQuery }: { initialQuery: string }) {
             </div>}
             {error && <div role="alert" className="rounded-2xl border border-destructive/30 bg-card p-5"><p>{error}</p>{retryable && <button disabled={busy} onClick={() => void submit(retryable.message)} className="mt-3 underline">Riprova</button>}</div>}
             {response?.previewRanking.status === 'insufficient_inventory' && <p role="status" className="text-sm text-muted-foreground">Nessuna offerta verificata corrisponde al profilo. Puoi modificare budget o utilizzo.</p>}
-            {ranking.length > 0 && <button disabled={busy} onClick={() => { if (response) { persist(response); void navigate({ to: '/app/report', search: { s: response.decisionId } }); } }} className="h-12 rounded-full bg-primary px-7 text-[0.95rem] font-medium text-primary-foreground">Mostrami il Decision Report</button>}
+            {ranking.length > 0 && <button disabled={busy} onClick={() => { if (response) { persist(response); void navigate(reportLink(response.decisionId)); } }} className="h-12 rounded-full bg-primary px-7 text-[0.95rem] font-medium text-primary-foreground">Mostrami il Decision Report</button>}
             {response && !capped && <DecisionBar placeholder="Aggiungi o correggi un'esigenza" disabled={busy} onSubmit={v => void submit(v)} />}
           </div>
         </div>
-        <motion.aside className="min-w-0" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.2, ease: EASE }}><MobilePanel><DecisionProfilePanel known={known} missing={response ? response.missingInformation.map(m => ({ id: m.key, label: labels[m.key] ?? m.reason })) : initialMissing.slice(category === null ? 0 : 1).map(label => ({ id: label, label }))} completion={completion} confidence={confidence} ranking={ranking.slice(0, 3).map(toPreview)} /></MobilePanel></motion.aside>
+        <motion.aside className="min-w-0" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.2, ease: EASE }}><MobilePanel><DecisionProfilePanel known={known} missing={response ? response.missingInformation.map(m => ({ id: m.key, label: fieldLabels[m.key] ?? m.reason })) : initialMissing.slice(category === null ? 0 : 1).map(label => ({ id: label, label }))} completion={completion} confidence={confidence} ranking={ranking.slice(0, 3)} /></MobilePanel></motion.aside>
       </div>
     </main>
   </div>;

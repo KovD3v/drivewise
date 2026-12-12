@@ -1,8 +1,5 @@
 import copy
-import hashlib
-import json
-import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
@@ -11,24 +8,23 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from psycopg import sql
-from psycopg.rows import dict_row
 
 from app.api.dependencies import get_advisor_repository, get_vehicles_repository
-from app.db.migrations import MIGRATIONS_PATH, run_migrations
-from app.ingestion.catalog import CatalogValidationError
+from app.db.migrations import MIGRATIONS_PATH
+from app.catalog.contract import CatalogValidationError
 from app.ingestion.catalog_v2 import CatalogV2
 from app.ingestion.catalog_v2_writer import (
     publish_catalog_v2,
     stage_catalog_v2,
-    verify_artifacts,
 )
+from app.ingestion.files import verify_artifacts
 from app.main import app
 from app.repositories.advisor import AdvisorRepository
 from app.repositories.filters import ListingFilters, VehicleFilters
 from app.repositories.listings import ListingsRepository
 from app.repositories.vehicles import VehiclesRepository
 from app.schemas.advisor import AdvisorRecommendationRequest, ModelAnalysisRequest
-from app.services.advisor.scoring import build_recommendations
+from app.services.advisor.scoring import score_recommendations
 from app.schemas.listings import ListingWithVehicle
 from app.schemas.vehicles import VehicleDetail, VehicleResolveRequest, VehicleSpec
 from app.services.advisor.model_analysis import build_model_analysis
@@ -36,53 +32,9 @@ from app.services.guided_decisions.engine import process_guided_decision_turn
 from app.schemas.guided_decisions import DecisionProfile
 from app.services.vehicles.resolver import resolve_vehicle_query
 
+from conftest import add_fact, add_list_price, bundle, publish, vehicle_id
+
 ROOT = Path(__file__).resolve().parents[3]
-
-
-def bundle(tmp_path):
-    data = json.loads(
-        (ROOT / "data/fixtures/catalog/catalog-v2.synthetic.json").read_text()
-    )
-    for snapshot in data["snapshots"]:
-        content = f"Synthetic test evidence {snapshot['id']}".encode()
-        path = tmp_path / snapshot["artifact_path"]
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(content)
-        snapshot["content_sha256"] = hashlib.sha256(content).hexdigest()
-    return data
-
-
-@pytest.fixture
-def conn():
-    url = os.getenv("TEST_DATABASE_URL")
-    if not url:
-        pytest.skip("TEST_DATABASE_URL is not configured")
-    run_migrations(url)
-    with psycopg.connect(url, row_factory=dict_row, autocommit=True) as connection:
-        with connection.transaction(force_rollback=True):
-            schema = f"v2_publication_{uuid4().hex}"
-            connection.execute(
-                sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema))
-            )
-            connection.execute(
-                sql.SQL("SET LOCAL search_path TO {}, public").format(
-                    sql.Identifier(schema)
-                )
-            )
-            for migration in sorted(MIGRATIONS_PATH.glob("*.sql")):
-                if not migration.name.startswith("0001"):
-                    connection.execute(migration.read_text())
-            yield connection
-
-
-def publish(conn, data, root, **kwargs):
-    batch_id = stage_catalog_v2(
-        conn, CatalogV2.model_validate(data), artifact_root=root
-    )
-    assert (
-        publish_catalog_v2(conn, batch_id, artifact_root=root, **kwargs) == "published"
-    )
-    return batch_id
 
 
 def test_artifact_hash_and_symlink_escape(tmp_path):
@@ -107,8 +59,8 @@ def test_staging_publication_retry_and_api(conn, tmp_path):
     assert (
         conn.execute("SELECT count(*) AS n FROM source_snapshots").fetchone()["n"] == 0
     )
-    assert publish_catalog_v2(conn, batch, artifact_root=tmp_path) == "published"
-    assert publish_catalog_v2(conn, batch, artifact_root=tmp_path) == "unchanged"
+    assert publish_catalog_v2(conn, batch, artifact_root=tmp_path, allow_synthetic=True) == "published"
+    assert publish_catalog_v2(conn, batch, artifact_root=tmp_path, allow_synthetic=True) == "unchanged"
     repo = VehiclesRepository(conn)
     vehicles = repo.list_vehicles(VehicleFilters(make="Acme", vehicle_type="car"))
     assert len(vehicles) == 3
@@ -143,7 +95,7 @@ def test_staging_publication_retry_and_api(conn, tmp_path):
         conn, CatalogV2.model_validate(data), artifact_root=tmp_path
     )
     with pytest.raises(CatalogValidationError, match="Immutable"):
-        publish_catalog_v2(conn, batch, artifact_root=tmp_path)
+        publish_catalog_v2(conn, batch, artifact_root=tmp_path, allow_synthetic=True)
     assert (
         conn.execute(
             "SELECT published_at FROM catalog_v2_batches WHERE id = %s", (batch,)
@@ -154,52 +106,6 @@ def test_staging_publication_retry_and_api(conn, tmp_path):
         conn.execute("SELECT count(*) AS n FROM fact_decisions").fetchone()["n"]
         == counts
     )
-
-
-def add_fact(data, metric, value, context=None, variant="metro-g1-ice"):
-    observation = {
-        "id": str(uuid4()),
-        "snapshot_id": data["snapshots"][0]["id"],
-        "variant_key": variant,
-        "metric": metric,
-        "raw_value": str(value),
-        "raw_unit": "count",
-        "value_min": value,
-        "value_max": value,
-        "unit": "count",
-        "context": context or {"market": "IT"},
-        "evidence_excerpt": "Synthetic test fact",
-        "evidence_locator": "test",
-        "extractor_version": "test-1",
-    }
-    units = {
-        "cargo_volume_liters": "l",
-        "liquid_consumption_l_100km": "l/100km",
-        "mass_kg": "kg",
-        "length_mm": "mm",
-        "body_width_mm": "mm",
-        "height_mm": "mm",
-        "engine_power_kw": "kW",
-        "system_power_kw": "kW",
-    }
-    observation["unit"] = observation["raw_unit"] = units.get(metric, "count")
-    decision = {
-        "id": str(uuid4()),
-        "variant_key": variant,
-        "metric": metric,
-        "context": observation["context"],
-        "status": "verified",
-        "selected_observation_id": observation["id"],
-        "evidence_ids": [observation["id"]],
-        "reason": "Synthetic publication test",
-        "actor_kind": "human",
-        "actor_id": "test",
-        "policy_version": "test-1",
-        "decided_at": "2026-09-15T12:00:00Z",
-    }
-    data["observations"].append(observation)
-    data["decisions"].append(decision)
-    return decision
 
 
 def test_revocation_conflicts_contexts_and_stale_replay(conn, tmp_path):
@@ -261,33 +167,13 @@ def test_revocation_conflicts_contexts_and_stale_replay(conn, tmp_path):
         conn, CatalogV2.model_validate(fork), artifact_root=tmp_path
     )
     with pytest.raises(psycopg.errors.UniqueViolation):
-        publish_catalog_v2(conn, batch, artifact_root=tmp_path)
+        publish_catalog_v2(conn, batch, artifact_root=tmp_path, allow_synthetic=True)
     assert (
         conn.execute(
             "SELECT count(*) AS n FROM spec_observations WHERE metric = 'cargo_volume_liters'"
         ).fetchone()["n"]
         == 0
     )
-
-
-def add_list_price(data, value="12200.01", variant="metro-g1-ice", **terms):
-    """Synthetic price-list row printed without VAT; the fact stores the VAT-inclusive value."""
-    decision = add_fact(data, "list_price_eur", value, variant=variant)
-    observation = data["observations"][-1]
-    observation.update(
-        unit="EUR",
-        raw_unit="EUR excl. VAT",
-        raw_value="10000.01",
-        list_price={
-            "printed_amount_eur": "10000.01",
-            "printed_basis": "excl_vat",
-            "vat_rate_percent": "22",
-            "trim_label": "Synthetic Trim 50/68",
-            "price_list_valid_from": "2026-01-01",
-            **terms,
-        },
-    )
-    return decision
 
 
 def test_list_price_is_read_from_permitted_v2_facts_only(conn, tmp_path):
@@ -389,9 +275,9 @@ def test_adoption_preserves_ids_and_blocks_legacy_writes(conn, tmp_path):
         conn, CatalogV2.model_validate(data), artifact_root=tmp_path
     )
     with pytest.raises(CatalogValidationError, match="adopt-legacy"):
-        publish_catalog_v2(conn, batch, artifact_root=tmp_path)
+        publish_catalog_v2(conn, batch, artifact_root=tmp_path, allow_synthetic=True)
     assert (
-        publish_catalog_v2(conn, batch, artifact_root=tmp_path, adopt_legacy=True)
+        publish_catalog_v2(conn, batch, artifact_root=tmp_path, adopt_legacy=True, allow_synthetic=True)
         == "published"
     )
     saved = conn.execute(
@@ -419,7 +305,7 @@ def test_adoption_preserves_ids_and_blocks_legacy_writes(conn, tmp_path):
 
 def test_analysis_does_not_invent_unknown_age_or_use_unreviewed_seed(conn, tmp_path):
     publish(conn, bundle(tmp_path), tmp_path)
-    candidates = AdvisorRepository(conn).list_model_analysis_candidates()
+    candidates = AdvisorRepository(conn).list_model_analysis_candidates(as_of=datetime.now(timezone.utc))
     assert all(not c["listings"] for c in candidates)
     assert all(s["consumption_l_100km"] is None for c in candidates for s in c["specs"])
     unknown = next(c for c in candidates if c["vehicle"]["model_year"] is None)
@@ -524,20 +410,20 @@ def test_permitted_facts_feed_both_consumers_and_revocation_removes_them(
         == expected_identity
     )
     repo = AdvisorRepository(conn)
-    candidates = repo.list_candidates()
+    candidates = repo.list_candidates(as_of=datetime.now(timezone.utc))
     assert len(candidates) == 1
     assert identity(candidates[0]["spec"]) == expected_identity
     assert candidates[0]["spec"]["consumption_l_100km"] == 4.5
-    items = build_recommendations(
-        AdvisorRecommendationRequest(budget_max_eur=15000, primary_use="city"),
-        candidates,
-    )
+    request = AdvisorRecommendationRequest(budget_max_eur=15000, primary_use="city")
+    result = score_recommendations(request, candidates, as_of=datetime.now(timezone.utc))
+    items = result.items
     assert len(items) == 1 and items[0].vehicle.catalog_version == 2
     assert items[0].selected_spec.catalog_version == 2
     assert identity(items[0].selected_spec) == expected_identity
     assert any(p.decision_id for p in items[0].provenance if p.metric == "seats")
-    recommendation_id = repo.create_run({})
-    repo.save_items(recommendation_id, items)
+    recommendation_id = repo.record_run(
+        request, result, assumptions=[], as_of=datetime.now(timezone.utc)
+    )
     saved = conn.execute(
         "SELECT score_breakdown FROM recommendation_items WHERE run_id = %s",
         (recommendation_id,),
@@ -545,30 +431,40 @@ def test_permitted_facts_feed_both_consumers_and_revocation_removes_them(
     assert any(p["decision_id"] for p in saved["provenance"] if p["metric"] == "seats")
     analysis = next(
         c
-        for c in repo.list_model_analysis_candidates()
+        for c in repo.list_model_analysis_candidates(as_of=datetime.now(timezone.utc))
         if c["vehicle"]["id"] == spec["vehicle_id"]
     )
     assert analysis["listings"][0]["price_eur"] == 10000
     assert identity(analysis["specs"][0]) == expected_identity
+    # A used offer of unknown mileage cannot set a reference price.
+    conn.execute("UPDATE listings SET mileage = NULL WHERE id = %s", (listing_id,))
+    assert all(
+        not c["listings"]
+        for c in repo.list_model_analysis_candidates(as_of=datetime.now(timezone.utc))
+    )
+    conn.execute("UPDATE listings SET mileage = 10000 WHERE id = %s", (listing_id,))
     assert analysis["specs"][0]["consumption_l_100km"] == 4.5
+    later = datetime.now(timezone.utc) + timedelta(days=40)
+    assert all(not c["listings"] for c in repo.list_model_analysis_candidates(as_of=later))
     conn.execute(
         "UPDATE listings SET last_seen_at = now() - interval '40 days', first_seen_at = now() - interval '50 days' WHERE id = %s",
         (listing_id,),
     )
-    assert not repo.list_candidates()
-    assert all(not c["listings"] for c in repo.list_model_analysis_candidates())
+    assert not repo.list_candidates(as_of=datetime.now(timezone.utc))
+    analysis = repo.list_model_analysis_candidates(as_of=datetime.now(timezone.utc))
+    assert all(not c["listings"] for c in analysis)
     conn.execute(
         "UPDATE sources SET ranking_permission = 'not_permitted' WHERE id = %s",
         (source_id,),
     )
     analysis = next(
         c
-        for c in repo.list_model_analysis_candidates()
+        for c in repo.list_model_analysis_candidates(as_of=datetime.now(timezone.utc))
         if c["vehicle"]["id"] == spec["vehicle_id"]
     )
     assert analysis["specs"][0]["consumption_l_100km"] is None
     assert analysis["specs"][0]["fuel_type"] is None
-    assert not repo.list_candidates()
+    assert not repo.list_candidates(as_of=datetime.now(timezone.utc))
 
 
 def test_publish_rechecks_artifacts_and_identity_collision_rolls_back(conn, tmp_path):
@@ -580,17 +476,17 @@ def test_publish_rechecks_artifacts_and_identity_collision_rolls_back(conn, tmp_
         "changed after staging"
     )
     with pytest.raises(CatalogValidationError):
-        publish_catalog_v2(conn, batch, artifact_root=tmp_path)
+        publish_catalog_v2(conn, batch, artifact_root=tmp_path, allow_synthetic=True)
     assert (
         conn.execute("SELECT count(*) AS n FROM source_snapshots").fetchone()["n"] == 0
     )
     data = bundle(tmp_path)
-    publish_catalog_v2(conn, batch, artifact_root=tmp_path)
+    publish_catalog_v2(conn, batch, artifact_root=tmp_path, allow_synthetic=True)
     data["vehicles"][0]["canonical_key"] = "duplicate-identity"
     data["variants"][0]["vehicle_key"] = "duplicate-identity"
     bad = stage_catalog_v2(conn, CatalogV2.model_validate(data), artifact_root=tmp_path)
     with pytest.raises(psycopg.errors.UniqueViolation):
-        publish_catalog_v2(conn, bad, artifact_root=tmp_path)
+        publish_catalog_v2(conn, bad, artifact_root=tmp_path, allow_synthetic=True)
     assert (
         conn.execute(
             "SELECT count(*) AS n FROM vehicles WHERE make = 'Acme'"
@@ -690,35 +586,30 @@ def test_detail_reads_same_meaning_fields_from_reviewed_facts(conn, tmp_path):
     publish(conn, data, tmp_path)
     repo = VehiclesRepository(conn)
     def spec(canonical_key, variant_key):
-        detail = repo.get_vehicle(vehicle_id(conn, canonical_key))
-        VehicleDetail.model_validate(detail)
-        return next(s for s in detail["specs"] if s["variant_key"] == variant_key)
+        detail = VehicleDetail.model_validate(
+            repo.get_vehicle(vehicle_id(conn, canonical_key))
+        )
+        return next(s for s in detail.specs if s.variant_key == variant_key)
 
     petrol = spec("metro-g1-2026", "metro-g1-ice")
-    assert petrol["dimensions"]["length_mm"] == 4010
-    assert petrol["dimensions"]["width_mm"] == 1750
-    assert petrol["dimensions"]["height_mm"] is None  # not a whole number
-    assert petrol["dimensions"]["curb_weight_kg"] is None
-    assert petrol["powertrain"]["power_kw"] == 74
-    assert spec("metro-g2-2026", "metro-g2-hev")["powertrain"]["power_kw"] is None
-    assert spec("metro-g2-2026", "metro-g2-phev")["powertrain"]["power_kw"] == 180
+    assert petrol.dimensions.length_mm == 4010
+    assert petrol.dimensions.width_mm == 1750
+    assert petrol.dimensions.height_mm is None  # not a whole number
+    assert petrol.dimensions.curb_weight_kg is None
+    assert petrol.powertrain.power_kw == 74
+    assert spec("metro-g2-2026", "metro-g2-hev").powertrain.power_kw is None
+    assert spec("metro-g2-2026", "metro-g2-phev").powertrain.power_kw == 180
     conn.execute(
         "UPDATE sources SET ranking_permission = 'manual_validation_only' "
         "WHERE source_key = 'synthetic-v2'"
     )
     unreviewed = spec("metro-g1-2026", "metro-g1-ice")
-    assert unreviewed["dimensions"]["length_mm"] is None
-    assert unreviewed["powertrain"]["power_kw"] is None
+    assert unreviewed.dimensions.length_mm is None
+    assert unreviewed.powertrain.power_kw is None
 
 
 RIDGE = "it-acme-ridge-2026"
 GLIDE = "it-acme-glide-2026"
-
-
-def vehicle_id(conn, canonical_key):
-    return conn.execute(
-        "SELECT id FROM vehicles WHERE canonical_key = %s", (canonical_key,)
-    ).fetchone()["id"]
 
 
 def test_two_wheelers_are_listed_typed_and_detailed(conn, tmp_path):
@@ -860,13 +751,14 @@ def test_car_decision_flows_never_return_two_wheelers(conn, tmp_path, vehicle_ty
     spec = publish_offer_ready(conn, tmp_path, vehicle_type)
     is_car = vehicle_type == "car"
     repo = AdvisorRepository(conn)
-    candidates = repo.list_candidates()
+    candidates = repo.list_candidates(as_of=datetime.now(timezone.utc))
     assert [c["vehicle"]["id"] for c in candidates] == (
         [spec["vehicle_id"]] if is_car else []
     )
-    excluded = repo.count_excluded_candidates()
+    excluded = repo.count_excluded_candidates(as_of=datetime.now(timezone.utc))
     assert excluded.get("unsupported_vehicle_type", 0) == (0 if is_car else 1)
-    analysis_ids = {c["vehicle"]["id"] for c in repo.list_model_analysis_candidates()}
+    analysis = repo.list_model_analysis_candidates(as_of=datetime.now(timezone.utc))
+    analysis_ids = {c["vehicle"]["id"] for c in analysis}
     assert (spec["vehicle_id"] in analysis_ids) is is_car
     vehicles = VehiclesRepository(conn)
     app.dependency_overrides[get_vehicles_repository] = lambda: vehicles
@@ -910,7 +802,7 @@ def test_car_decision_flows_never_return_two_wheelers(conn, tmp_path, vehicle_ty
     )
     guided_ids = {
         item.vehicle.id
-        for group in guided.response.preview_ranking.groups
+        for group in guided.preview_ranking.groups
         for item in group.items
     }
     assert (spec["vehicle_id"] in guided_ids) is is_car
@@ -962,7 +854,7 @@ def insert_offer(conn, spec, *, age_days=0):
 def test_variant_without_offer_is_ranked_at_its_list_price(conn, tmp_path):
     spec = publish_list_price_ready(conn, tmp_path)
     repo = AdvisorRepository(conn)
-    candidates = repo.list_candidates()
+    candidates = repo.list_candidates(as_of=datetime.now(timezone.utc))
     assert [(c["spec"]["id"], c["price_basis"]) for c in candidates] == [
         (spec["id"], "list_price")
     ]
@@ -971,14 +863,16 @@ def test_variant_without_offer_is_ranked_at_its_list_price(conn, tmp_path):
     assert candidates[0]["list_price"]["trim_label"] == "Synthetic Trim 50/68"
     assert candidates[0]["list_price"]["decision_id"] is not None
     request = AdvisorRecommendationRequest(budget_max_eur=15000, primary_use="city")
-    items = build_recommendations(request, candidates)
+    result = score_recommendations(request, candidates, as_of=datetime.now(timezone.utc))
+    items = result.items
     assert [(i.price_basis, i.offer, i.list_price.price_eur) for i in items] == [
         ("list_price", None, 12200.01)
     ]
     assert items[0].list_price.computed_from_excl_vat is True
     assert items[0].list_price.substitute_note == "Synthetic: nearest current row."
-    run_id = repo.create_run({})
-    repo.save_items(run_id, items)
+    run_id = repo.record_run(
+        request, result, assumptions=[], as_of=datetime.now(timezone.utc)
+    )
     saved = conn.execute(
         "SELECT listing_id, condition_group, score_breakdown FROM recommendation_items WHERE run_id = %s",
         (run_id,),
@@ -996,7 +890,7 @@ def test_variant_without_offer_is_ranked_at_its_list_price(conn, tmp_path):
         as_of=datetime.now(timezone.utc),
     )
     guided_items = [
-        item for group in guided.response.preview_ranking.groups for item in group.items
+        item for group in guided.preview_ranking.groups for item in group.items
     ]
     assert [(i.selected_spec.id, i.price_basis) for i in guided_items] == [
         (spec["id"], "list_price")
@@ -1004,10 +898,10 @@ def test_variant_without_offer_is_ranked_at_its_list_price(conn, tmp_path):
 
     # A stale offer is not eligible, so the list price still stands in for it.
     insert_offer(conn, spec, age_days=40)
-    assert [c["price_basis"] for c in repo.list_candidates()] == ["list_price"]
+    assert [c["price_basis"] for c in repo.list_candidates(as_of=datetime.now(timezone.utc))] == ["list_price"]
     # An eligible offer replaces the list-price candidate: current behaviour.
     insert_offer(conn, spec)
-    candidates = repo.list_candidates()
+    candidates = repo.list_candidates(as_of=datetime.now(timezone.utc))
     assert [c["price_basis"] for c in candidates] == ["offer"]
     assert candidates[0]["offer"]["price_eur"] == 11000
 
@@ -1015,17 +909,17 @@ def test_variant_without_offer_is_ranked_at_its_list_price(conn, tmp_path):
 def test_list_price_from_an_unreviewed_source_is_excluded_and_counted(conn, tmp_path):
     publish_list_price_ready(conn, tmp_path, permission="manual_validation_only")
     repo = AdvisorRepository(conn)
-    assert repo.list_candidates() == []
-    excluded = repo.count_excluded_candidates()
+    assert repo.list_candidates(as_of=datetime.now(timezone.utc)) == []
+    excluded = repo.count_excluded_candidates(as_of=datetime.now(timezone.utc))
     # The other synthetic cars have no list price at all.
     assert excluded["missing_list_price"] >= 1
     conn.execute(
         "UPDATE sources SET ranking_permission = 'permitted' WHERE source_key = 'synthetic-v2'"
     )
-    permitted = repo.count_excluded_candidates()
+    permitted = repo.count_excluded_candidates(as_of=datetime.now(timezone.utc))
     # Seed offers from unreviewed sources keep their own count; the variant leaves it.
     assert permitted.get("source_not_permitted", 0) == excluded["source_not_permitted"] - 1
-    assert [c["price_basis"] for c in repo.list_candidates()] == ["list_price"]
+    assert [c["price_basis"] for c in repo.list_candidates(as_of=datetime.now(timezone.utc))] == ["list_price"]
 
 
 def publish_phev_ready(conn, tmp_path, data=None):
@@ -1070,15 +964,15 @@ def test_plug_in_hybrids_get_the_advisor_fuel_names_and_petrol_ones_rank(
         "metro-g2-phev-diesel": "plug_in_hybrid_diesel",
     }
     repo = AdvisorRepository(conn)
-    candidates = repo.list_candidates()
+    candidates = repo.list_candidates(as_of=datetime.now(timezone.utc))
     assert [(c["spec"]["variant_key"], c["spec"]["fuel_type"]) for c in candidates] == [
         ("metro-g2-phev", "plug_in_hybrid_petrol")
     ]
-    assert repo.count_excluded_candidates()["unsupported_fuel_type"] == 1
-    items = build_recommendations(
+    assert repo.count_excluded_candidates(as_of=datetime.now(timezone.utc))["unsupported_fuel_type"] == 1
+    items = score_recommendations(
         AdvisorRecommendationRequest(budget_max_eur=15000, primary_use="city"),
-        candidates,
-    )
+        candidates, as_of=datetime.now(timezone.utc),
+    ).items
     assert [i.selected_spec.variant_key for i in items] == ["metro-g2-phev"]
 
 
@@ -1116,9 +1010,9 @@ def test_exclusion_counts_count_alternatives_not_vehicles(conn, tmp_path):
         "SELECT * FROM vehicle_specs WHERE variant_key = 'metro-g1-ice'"
     ).fetchone()
     repo = AdvisorRepository(conn)
-    before = repo.count_excluded_candidates()
+    before = repo.count_excluded_candidates(as_of=datetime.now(timezone.utc))
     insert_offer(conn, spec, age_days=40)
-    after = repo.count_excluded_candidates()
+    after = repo.count_excluded_candidates(as_of=datetime.now(timezone.utc))
     assert after.get("stale_offer", 0) == before.get("stale_offer", 0) + 1
     # The same variant still counts once for its missing list price: every v2 car
     # variant of the fixture lacks one, this one included.

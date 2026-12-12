@@ -1438,12 +1438,12 @@ export interface components {
             /** Assumptions */
             assumptions: string[];
             /** Checklist */
-            checklist: string[];
+            checklist: ("verify_service_history" | "inspect_brakes_and_tires" | "confirm_no_warning_lights" | "check_battery_health_report" | "check_hybrid_system_diagnostics" | "test_transmission_shift_quality" | "negotiate_against_reference_price")[];
             /** Confidence */
             confidence: number;
             estimated_costs: components["schemas"]["ModelAnalysisCostSummary"];
             /** Missing Data */
-            missing_data: string[];
+            missing_data: ("resolved_vehicle" | "resolved_spec" | "asking_price_eur" | "current_km" | "market_reference_price_eur" | "maintenance_inputs" | "energy_consumption")[];
             /** Next Actions */
             next_actions: ("modify_parameters" | "open_checklist" | "compare_alternatives" | "generate_report")[];
             /**
@@ -1452,7 +1452,7 @@ export interface components {
              */
             price_assessment: "in_range" | "above_range" | "below_range" | "unknown";
             /** Red Flags */
-            red_flags: string[];
+            red_flags: ("asking_price_above_reference" | "high_mileage_for_age")[];
             resolved_spec: components["schemas"]["VehicleSpec"] | null;
             resolved_vehicle: components["schemas"]["VehicleSummary"] | null;
             /**
@@ -1466,7 +1466,7 @@ export interface components {
              */
             verdict: "interesting_with_checks" | "risky_at_price" | "not_enough_data";
             /** Warnings */
-            warnings: string[];
+            warnings: ("vehicle_resolution_no_match" | "vehicle_resolution_ambiguous" | "resolved_vehicle_not_found" | "requested_spec_not_found" | "resolved_spec_missing" | "asking_price_above_market_reference" | "asking_price_below_market_reference")[];
         };
         /** NextQuestion */
         NextQuestion: {
@@ -1522,6 +1522,8 @@ export interface components {
         };
         /** QuestionConstraints */
         QuestionConstraints: {
+            /** Maxselections */
+            maxSelections: number | null;
             /** Maximum */
             maximum: number | null;
             /** Minimum */

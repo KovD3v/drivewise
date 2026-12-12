@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from "react";
-import { useScrollProgress } from "./useScrollProgress";
+import { useScrollProgress } from "@/components/motion/use-scroll-progress";
 
 /**
  * Ingresso "a finestra di prodotto" legato allo scroll (stile sezione Platform di Keyvo):

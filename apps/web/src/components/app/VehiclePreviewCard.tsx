@@ -1,12 +1,12 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { EASE } from "@/lib/motion";
-import { useCountUp } from "@/lib/use-count-up";
-import type { PreviewVehicle } from "@/lib/decision-engine";
-import { categoryText } from "@/lib/category-labels";
+import { useCountUp } from "@/components/motion/use-count-up";
+import { decisionStatusLabel, type ScoredVehicle } from "@/lib/decision-engine";
+import { categoryLabel } from "@/lib/category-labels";
 
-export function VehiclePreviewCard({ vehicle, index }: { vehicle: PreviewVehicle; index: number }) {
+export function VehiclePreviewCard({ item, index }: { item: ScoredVehicle; index: number }) {
   const reduce = useReducedMotion();
-  const score = useCountUp(vehicle.score, 800, !!reduce);
+  const score = useCountUp(item.score, 800);
 
   return (
     <motion.li
@@ -20,8 +20,8 @@ export function VehiclePreviewCard({ vehicle, index }: { vehicle: PreviewVehicle
       <div className="block">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate text-[0.9rem] font-medium text-foreground">{vehicle.name}</p>
-          <p className="mt-0.5 text-[0.75rem] text-muted-foreground">{categoryText(vehicle.segment)}</p>
+          <p className="truncate text-[0.9rem] font-medium text-foreground">{`${item.vehicle.brand} ${item.vehicle.model}`}</p>
+          <p className="mt-0.5 text-[0.75rem] text-muted-foreground">{categoryLabel(item.vehicle.category)}</p>
         </div>
         <span className="font-heading text-[1.05rem] font-bold tabular-nums text-foreground">
           {score}%
@@ -30,14 +30,14 @@ export function VehiclePreviewCard({ vehicle, index }: { vehicle: PreviewVehicle
       <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-muted">
         <motion.div
           className="h-full origin-left rounded-full bg-primary"
-          animate={{ scaleX: vehicle.score / 100 }}
+          animate={{ scaleX: item.score / 100 }}
           initial={{ scaleX: 0 }}
           transition={{ duration: reduce ? 0 : 0.9, ease: EASE }}
           style={{ width: "100%" }}
         />
       </div>
       <p className="mt-2 text-[0.7rem] tracking-[0.1em] text-muted-foreground uppercase">
-        {vehicle.decisionStatus === 'insufficient_data' ? 'Valutazione provvisoria: dati insufficienti' : 'Compatibilità'}
+        {decisionStatusLabel(item.decisionStatus, 'Compatibilità')}
       </p>
       </div>
     </motion.li>

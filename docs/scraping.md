@@ -108,6 +108,11 @@ corroboration.
   and unsupported number formats are rejected for investigation, not guessed.
   A single comma followed by three digits, such as `1,490 cc`, is ambiguous
   between decimal and thousands notation and remains a gap, including in ranges.
+- Observation and decision proposals are catalog v2 observations and decisions
+  without their ID, extractor or actor, checked by the same validators. One
+  conversions table in `scraping_contract.py` drives the check; a test keeps
+  the prompt's conversion list in line with it. IDs hash the proposal JSON, so
+  `tests/test_scraping_golden.py` pins it byte for byte.
 - Pass 2 receives the extraction in a fresh conversation. It can read more sources
   and add observations, but cannot rewrite the first pass or change identities.
   A `verified` proposal requires re-reading the text containing every cited quote

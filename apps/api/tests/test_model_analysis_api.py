@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from uuid import UUID
 
 import pytest
@@ -5,8 +6,14 @@ from fastapi.testclient import TestClient
 
 from app.api.dependencies import get_advisor_repository, get_vehicles_repository
 from app.main import app
+from app.repositories.catalog_read import spec_from_row
 from app.schemas.advisor import ModelAnalysisRequest
+from app.services.advisor import messages_it
+from app.services.advisor.energy_prices import energy_rate
 from app.services.advisor.model_analysis import build_model_analysis
+from app.services.advisor.policy import DEFAULT_ANNUAL_KM
+
+from conftest import catalog_row
 
 
 FIAT_ID = UUID("00000000-0000-4000-8000-000000000001")
@@ -34,7 +41,7 @@ def vehicle_row(
     wltp_range_km: int | None = None,
     co2_g_km: int | None = None,
 ) -> dict:
-    return {
+    return catalog_row({
         "id": vehicle_id,
         "make": make,
         "model": model,
@@ -56,7 +63,7 @@ def vehicle_row(
         "euro_emission_standard": "Euro 6e",
         "seats": 5,
         "cargo_volume_liters": 300.00,
-    }
+    })
 
 
 def candidate_from_row(row: dict, *, listing_price: float, mileage: int) -> dict:
@@ -92,6 +99,7 @@ def candidate_from_row(row: dict, *, listing_price: float, mileage: int) -> dict
             {
                 "id": FIAT_LISTING_ID,
                 "vehicle_id": row["id"],
+                "spec_id": row["spec_id"],
                 "source_id": UUID("10000000-0000-4000-8000-000000000001"),
                 "listing_ref": f"seed-{row['make']}-{row['model']}",
                 "title": f"{row['make']} {row['model']} {row['trim']}",
@@ -156,16 +164,20 @@ class FakeVehiclesRepository:
         self.rows = rows
         self.last_resolve_market = None
 
-    def list_resolve_candidates(self, market):
+    def list_resolve_candidates(self, market, *, cars_only=False):
         self.last_resolve_market = market
-        return [row for row in self.rows if row["market"] == market]
+        return [
+            {**row, "spec": spec_from_row(row)}
+            for row in self.rows
+            if row["market"] == market
+        ]
 
 
 class FakeAdvisorRepository:
     def __init__(self, candidates: list[dict]) -> None:
         self.candidates = candidates
 
-    def list_candidates(self):
+    def list_model_analysis_candidates(self, *, as_of):
         return self.candidates
 
 
@@ -303,7 +315,6 @@ def test_model_analysis_uses_only_offers_for_the_selected_variant(
         "list_price_eur": 32000,
     }
     candidate["specs"].append(alternate_spec)
-    candidate["listings"][0]["spec_id"] = FIAT_SPEC_ID
     candidate["listings"].append(
         {
             **candidate["listings"][0],
@@ -437,7 +448,7 @@ def test_model_analysis_uses_exact_selected_variant_for_price_energy_and_checks(
             usage_profile=["mixed"],
             analysis_scope=["price", "maintenance", "red_flags", "tco"],
         ),
-        [candidate],
+        [candidate], as_of=datetime.now(timezone.utc),
     )
     assert electric.resolved_spec is not None
     assert electric.resolved_spec.id == electric_spec_id
@@ -455,7 +466,7 @@ def test_model_analysis_uses_exact_selected_variant_for_price_energy_and_checks(
             usage_profile=["mixed"],
             analysis_scope=["price", "maintenance", "red_flags", "tco"],
         ),
-        [candidate],
+        [candidate], as_of=datetime.now(timezone.utc),
     )
     assert default_variant.resolved_spec is not None
     assert default_variant.resolved_spec.id == petrol_spec["id"]
@@ -465,16 +476,15 @@ def test_model_analysis_uses_exact_selected_variant_for_price_energy_and_checks(
 
 
 @pytest.mark.parametrize(
-    ("listings", "list_price", "base_price", "expected_price", "says"),
+    ("listings", "list_price", "expected_price", "says"),
     [
-        ([{"price_eur": 21_000, "condition": "new"}], 20_000, 19_000, 21_000, "fresh offers"),
-        ([], 20_000, 19_000, 20_000, "list price of the selected variant"),
-        ([], None, 19_000, 19_000, "model's base price"),
-        ([], None, None, None, "No reference price is available"),
+        ([{"price_eur": 21_000, "condition": "new"}], 20_000, 21_000, "offerte recenti"),
+        ([], 20_000, 20_000, "prezzo di listino di questa versione"),
+        ([], None, None, "Non abbiamo un prezzo di riferimento"),
     ],
 )
 def test_model_analysis_says_where_its_reference_price_comes_from(
-    listings, list_price, base_price, expected_price, says
+    listings, list_price, expected_price, says
 ):
     spec_id = UUID("20000000-0000-4000-8000-0000000000c1")
     vehicle_id = UUID("00000000-0000-4000-8000-0000000000c1")
@@ -482,7 +492,6 @@ def test_model_analysis_says_where_its_reference_price_comes_from(
         "vehicle": {
             "id": vehicle_id, "make": "Zephra", "model": "Tavo", "model_year": 2026,
             "body_style": "hatchback", "fuel_type": "petrol", "market": "IT",
-            "base_price_eur": base_price,
         },
         "specs": [
             {
@@ -495,8 +504,46 @@ def test_model_analysis_says_where_its_reference_price_comes_from(
     }
     result = build_model_analysis(
         ModelAnalysisRequest(vehicle_id=vehicle_id, analysis_scope=["price"]),
-        [candidate],
+        [candidate], as_of=datetime.now(timezone.utc),
     )
     assert result.estimated_costs.market_reference_price_eur == expected_price
-    reference = [line for line in result.assumptions if "reference price" in line.lower()]
+    reference = [line for line in result.assumptions if "prezzo di riferimento" in line.lower()]
     assert len(reference) == 1 and says in reference[0]
+
+
+@pytest.mark.parametrize("fuel_type", ["diesel", "petrol_lpg"])
+def test_model_analysis_prices_each_fuel_at_its_own_rate(fuel_type):
+    spec_id = UUID("20000000-0000-4000-8000-0000000000c3")
+    vehicle_id = UUID("00000000-0000-4000-8000-0000000000c3")
+    candidate = {
+        "vehicle": {
+            "id": vehicle_id, "make": "Zephra", "model": "Tavo", "model_year": 2026,
+            "body_style": "hatchback", "fuel_type": fuel_type, "market": "IT",
+        },
+        "specs": [
+            {
+                "id": spec_id, "variant_key": "zephra-tavo", "is_default": True,
+                "trim": "Synthetic", "body_style": "hatchback", "fuel_type": fuel_type,
+                "consumption_l_100km": 6.0,
+            }
+        ],
+        "listings": [],
+    }
+    result = build_model_analysis(
+        ModelAnalysisRequest(
+            vehicle_id=vehicle_id, usage_profile=["mixed"], analysis_scope=["tco"]
+        ),
+        [candidate], as_of=datetime.now(timezone.utc),
+    )
+    annual_km = DEFAULT_ANNUAL_KM["mixed"]
+    expected = round(annual_km * 6.0 / 100 * energy_rate(fuel_type).price / 12, 2)
+    assert result.estimated_costs.estimated_monthly_energy_eur == expected
+
+
+def test_model_analysis_quotes_the_ranking_energy_prices():
+    result = build_model_analysis(
+        ModelAnalysisRequest(vehicle_id=UUID("00000000-0000-4000-8000-0000000000c2")),
+        [],
+        as_of=datetime.now(timezone.utc),
+    )
+    assert set(messages_it.energy_assumptions()) <= set(result.assumptions)

@@ -4,7 +4,6 @@ deterministic, so the same run directory always yields the same bundle."""
 
 import hashlib
 import json
-import os
 import re
 import unicodedata
 from collections.abc import Callable, Iterator
@@ -15,7 +14,9 @@ from pathlib import Path
 from urllib.parse import quote, urlencode, urlsplit
 from uuid import NAMESPACE_URL, uuid5
 
-from app.ingestion.catalog_v2 import METRIC_UNITS, CatalogV2, SourceSnapshot
+from app.catalog.contract import METRIC_UNITS, SUPPORTED_MARKET
+from app.ingestion.catalog_v2 import CatalogV2, SourceSnapshot
+from app.ingestion.files import write_atomic
 
 VERSION = "open-data-v1"
 EEA_YEAR = 2024
@@ -228,7 +229,7 @@ def _eea_url(source: dict) -> str:
 
 def _eea_filter() -> list[dict]:
     return [
-        {"term": {"MS": "IT"}},
+        {"term": {"MS": SUPPORTED_MARKET}},
         {"term": {"year": EEA_YEAR}},
         {"term": {"Status": EEA_STATUS}},
     ]
@@ -703,8 +704,7 @@ class Run:
                 f"{request.artifact_path} is evidence of a bundle in {self.root}; "
                 "fetch into a new run folder."
             )
-        path.parent.mkdir(parents=True, exist_ok=True)
-        _replace(path, data)
+        write_atomic(path, data)
         self.manifest[request.artifact_path] = {
             "url": request.url,
             "retrieved_at": retrieved_at.astimezone(UTC).isoformat(timespec="seconds"),
@@ -712,27 +712,11 @@ class Run:
         }
         # The artifact lands first: a crash in between leaves it unrecorded, so the
         # next fetch stores it again instead of trusting a half-written file.
-        _replace(
+        write_atomic(
             self.manifest_path,
             (json.dumps(self.manifest, indent=1, sort_keys=True) + "\n").encode(),
         )
         self._verified.add((request.artifact_path, sha256))
-
-
-def _replace(path: Path, data: bytes) -> None:
-    """Write a file whole or not at all: a temporary sibling, then an atomic rename.
-
-    The temporary name never ends in .json, so no bundle glob can read it."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    try:
-        with open(temporary, "wb") as handle:
-            handle.write(data)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, path)
-    finally:
-        temporary.unlink(missing_ok=True)
 
 
 def resolve_families(
@@ -911,11 +895,6 @@ def _rdw_counts(rows: list[dict], field: str) -> dict[Decimal, int]:
     return counts
 
 
-def _same_make(family_make: str, rdw_rows: list[dict]) -> bool:
-    """Exact after normalisation: one approval version can be registered by two makes."""
-    return bool(make_rows(family_make, rdw_rows))
-
-
 def make_rows(family_make: str, rdw_rows: list[dict]) -> list[dict]:
     """The rows registered under the family's make, compared after normalisation.
 
@@ -1088,19 +1067,12 @@ def _code(value: str | None) -> str | None:
 
 
 def _same_code(left: str | None, right: str | None) -> bool:
-    """True when both codes are present and equal without leading zeros."""
     return _code(left) is not None and _code(left) == _code(right)
 
 
 def _plain(value: Decimal) -> str:
     """Shortest plain form: 100, never 1E+2 or 100.0."""
     return format(value.normalize(), "f")
-
-
-def _acquisition(snapshot: dict) -> tuple:
-    return tuple(
-        snapshot[k] for k in ("source_key", "url", "retrieved_at", "content_sha256")
-    )
 
 
 class _Bundle:
@@ -1112,7 +1084,8 @@ class _Bundle:
         # the same acquisition, so it keeps the snapshot (ID and path) it was published
         # with; catalog v2 refuses one acquisition under two snapshots.
         self.earlier = {
-            _acquisition(s): s for s in (previous or {}).get("snapshots", [])
+            SourceSnapshot.model_validate(s).acquisition: s
+            for s in (previous or {}).get("snapshots", [])
         }
         self.vehicles, self.variants = [], []
         self.snapshots: dict[str, dict] = {}
@@ -1133,9 +1106,8 @@ class _Bundle:
             "media_type": "application/json",
             "evidence_kind": "sourced",
         }
-        # Compared as the contract writes them (URL and time formats).
-        written = SourceSnapshot.model_validate(snapshot).model_dump(mode="json")
-        snapshot = self.earlier.get(_acquisition(written), snapshot)
+        acquisition = SourceSnapshot.model_validate(snapshot).acquisition
+        snapshot = self.earlier.get(acquisition, snapshot)
         self.snapshots[snapshot["id"]] = snapshot
         return snapshot["id"]
 
@@ -1160,7 +1132,7 @@ class _Bundle:
         Different values across registrations of one version are an interval."""
         low, high = _number(low), _number(high)
         raw = _plain(low) if low == high else f"{_plain(low)}..{_plain(high)}"
-        context = {"market": "IT", **(context or {})}
+        context = {"market": SUPPORTED_MARKET, **(context or {})}
         observation_id = _uuid(
             "observation",
             variant_key,
@@ -1207,9 +1179,7 @@ class _Bundle:
     def result(self) -> dict | None:
         if not self.vehicles:
             return None
-        used = {s for o in self.observations for s in [o["snapshot_id"]]}
-        for record in [*self.vehicles, *self.variants]:
-            used.update(record["evidence_snapshot_ids"])
+        used = _used_snapshot_ids(self.observations, [*self.vehicles, *self.variants])
         source_keys = {self.snapshots[s]["source_key"] for s in used}
         bundle = {
             "schema_version": 2,
@@ -1224,14 +1194,15 @@ class _Bundle:
         return CatalogV2.model_validate(bundle).model_dump(mode="json")
 
 
-BUNDLE_PARTS = (
-    "sources",
-    "vehicles",
-    "variants",
-    "snapshots",
-    "observations",
-    "decisions",
-)
+def _used_snapshot_ids(observations: list[dict], records: list[dict]) -> set:
+    """The snapshots behind the observations and the vehicle and variant identities."""
+    used = {o["snapshot_id"] for o in observations}
+    for record in records:
+        used.update(record["evidence_snapshot_ids"])
+    return used
+
+
+BUNDLE_PARTS = tuple(name for name in CatalogV2.model_fields if name != "schema_version")
 
 
 def _scope(record: dict) -> tuple:
@@ -1374,11 +1345,10 @@ def continue_bundle(
         merged["decisions"].append(decision)
         heads[scope] = decision
     report["kept_without_fresh_value"] = len(set(heads) - refreshed)
-    used = {o["snapshot_id"] for o in merged["observations"]}
-    for record in [*merged["vehicles"], *merged["variants"]]:
-        used.update(record["evidence_snapshot_ids"])
-    snapshots = {s["id"]: s for s in [*previous["snapshots"], *fresh["snapshots"]]}
-    merged["snapshots"] = [snapshots[snapshot_id] for snapshot_id in sorted(used)]
+    used = _used_snapshot_ids(
+        merged["observations"], [*merged["vehicles"], *merged["variants"]]
+    )
+    merged["snapshots"] = [all_snapshots[snapshot_id] for snapshot_id in sorted(used)]
     sources = {s["source_key"]: s for s in [*fresh["sources"], *previous["sources"]]}
     merged["sources"] = [sources[key] for key in sorted(sources)]
     return CatalogV2.model_validate(merged).model_dump(mode="json"), report
@@ -1389,7 +1359,6 @@ def _moment(value: str) -> datetime:
 
 
 def _approval(variant: dict) -> tuple:
-    """The variant's approval references, each with its namespace."""
     return tuple(
         sorted((r["namespace"], r["value"]) for r in variant["external_references"])
     )
@@ -1557,7 +1526,7 @@ def build_cars(
                 "phase_key": None,
                 "body_style": None,
                 "model_year": None,
-                "market": "IT",
+                "market": SUPPORTED_MARKET,
                 "evidence_snapshot_ids": [eea_snapshot],
             }
         )
@@ -1591,8 +1560,8 @@ def registered_body(family_make: str, rows: list[dict]) -> tuple[str | None, dic
 
     Codes held by under 2% of the registrations are entry errors, as for values."""
     counts: dict[str, int] = {}
-    for row in rows:
-        if row.get("inrichting") and _same_make(family_make, [row]):
+    for row in make_rows(family_make, rows):
+        if row.get("inrichting"):
             counts[row["inrichting"]] = counts.get(row["inrichting"], 0) + int(row["n"])
     total = sum(counts.values())
     kept = sorted(code for code, n in counts.items() if n >= total * RARE_SHARE)
@@ -1943,7 +1912,7 @@ def build_two_wheelers(
                 "phase_key": None,
                 "body_style": None,
                 "model_year": None,
-                "market": "IT",
+                "market": SUPPORTED_MARKET,
                 "evidence_snapshot_ids": [versions_snapshot],
             }
         )
@@ -2157,7 +2126,7 @@ def gap_register(
         "version": VERSION,
         "data_retrieved_at": max(e["retrieved_at"] for e in run.manifest.values()),
         "scope": {
-            "market": "IT",
+            "market": SUPPORTED_MARKET,
             "eea_year": EEA_YEAR,
             "car_families": len(cars["families"]),
             "car_variants": sum(len(f["variants"]) for f in cars["families"]),

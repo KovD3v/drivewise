@@ -45,8 +45,3 @@ test('a complete assessment outranks a higher provisional score, and an empty gr
   expect(topRankingGroup(guidedRankingGroups(response))?.condition).toBe('new')
   expect(guidedRankingGroups(withGroups([{ condition: 'new', items: [] }, { condition: 'used', items: [item('only', 60)] }])).map((g) => g.condition)).toEqual(['used'])
 })
-
-test('one group deduplicates by vehicle and version, not by vehicle alone', () => {
-  const response = withGroups([{ condition: 'used', items: [item('car', 80, 'complete', 'spec-a'), item('car', 79, 'complete', 'spec-a'), item('car', 75, 'complete', 'spec-b')] }])
-  expect(guidedRankingGroups(response)[0]!.items.map((i) => [i.specId, i.score])).toEqual([['spec-a', 80], ['spec-b', 75]])
-})

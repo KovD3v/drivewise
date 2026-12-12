@@ -10,8 +10,29 @@ from pydantic import (
     model_validator,
 )
 
+from app.catalog.contract import (
+    SUPPORTED_MARKET,
+    BodyStyle,
+    FuelType,
+    HttpsUrl,
+    OfferCondition,
+)
 from app.schemas.base import ApiModel
-from app.schemas.vehicles import ListPrice, VehicleSpec, VehicleSummary
+from app.schemas.vehicles import (
+    ListPrice,
+    Market,
+    ResolveQuery,
+    VehicleSpec,
+    VehicleSummary,
+)
+from app.services.advisor.policy import (
+    ConditionGroup,
+    DEFAULT_ANNUAL_KM,
+    PrimaryUse,
+    UsageProfile,
+    condition_group,
+    effective_use,
+)
 
 # Realistic upper bounds: larger integers fail with 422 instead of overflowing
 # float arithmetic in scoring and Model Analysis.
@@ -20,7 +41,6 @@ MAX_ANNUAL_KM = 500_000
 MAX_ODOMETER_KM = 5_000_000
 MAX_PEOPLE = 20
 
-PrimaryUse = Literal["city", "highway", "family", "work", "new_driver"]
 ConstraintMode = Literal["hard", "soft"]
 AdvisorPriority = Literal[
     "price",
@@ -37,28 +57,6 @@ AdvisorPriority = Literal[
     "powertrain_fit",
 ]
 AdvisorCondition = Literal["any", "new", "used"]
-AdvisorOfferCondition = Literal["new", "used", "certified"]
-AdvisorFuelType = Literal[
-    "diesel",
-    "electric",
-    "full_hybrid_petrol",
-    "hybrid_petrol",
-    "mild_hybrid_petrol",
-    "petrol",
-    "petrol_lpg",
-    "plug_in_hybrid_petrol",
-]
-AdvisorBodyStyle = Literal[
-    "city_car",
-    "crossover",
-    "hatchback",
-    "mpv",
-    "sedan",
-    "small_hatchback",
-    "suv",
-    "van",
-    "wagon",
-]
 AdvisorScoreComponent = Literal[
     "price_fit",
     "use_case_fit",
@@ -66,7 +64,6 @@ AdvisorScoreComponent = Literal[
     "space",
     "efficiency_range",
 ]
-UsageProfile = Literal["city", "mixed", "highway", "family", "work"]
 AnalysisScope = Literal["price", "maintenance", "red_flags", "tco"]
 FlowStatus = Literal["completed", "needs_input", "low_confidence", "error"]
 ModelAnalysisVerdict = Literal[
@@ -80,6 +77,34 @@ NextAction = Literal[
     "open_checklist",
     "compare_alternatives",
     "generate_report",
+]
+ModelAnalysisWarning = Literal[
+    "vehicle_resolution_no_match",
+    "vehicle_resolution_ambiguous",
+    "resolved_vehicle_not_found",
+    "requested_spec_not_found",
+    "resolved_spec_missing",
+    "asking_price_above_market_reference",
+    "asking_price_below_market_reference",
+]
+ModelAnalysisRedFlag = Literal["asking_price_above_reference", "high_mileage_for_age"]
+ModelAnalysisCheck = Literal[
+    "verify_service_history",
+    "inspect_brakes_and_tires",
+    "confirm_no_warning_lights",
+    "check_battery_health_report",
+    "check_hybrid_system_diagnostics",
+    "test_transmission_shift_quality",
+    "negotiate_against_reference_price",
+]
+ModelAnalysisMissingData = Literal[
+    "resolved_vehicle",
+    "resolved_spec",
+    "asking_price_eur",
+    "current_km",
+    "market_reference_price_eur",
+    "maintenance_inputs",
+    "energy_consumption",
 ]
 
 
@@ -119,8 +144,8 @@ class AdvisorRecommendationRequest(ApiModel):
     annual_km: int | None = Field(default=None, gt=0, le=MAX_ANNUAL_KM)
     # Reliable charging access: True, no reliable access: False, unknown: None.
     charging_context: bool | None = None
-    preferred_fuel_type: AdvisorFuelType | None = None
-    preferred_body_style: AdvisorBodyStyle | None = None
+    preferred_fuel_type: FuelType | None = None
+    preferred_body_style: BodyStyle | None = None
     max_mileage: int | None = Field(default=None, ge=0, le=MAX_ODOMETER_KM)
     priorities: list[AdvisorPriority] = Field(default_factory=list)
 
@@ -133,13 +158,7 @@ class AdvisorRecommendationRequest(ApiModel):
             raise ValueError("budget_min_eur must be less than budget_max_eur")
         if self.annual_km is None:
             self._annual_km_was_defaulted = True
-            self.annual_km = {
-                "city": 10_000,
-                "new_driver": 10_000,
-                "family": 14_000,
-                "highway": 18_000,
-                "work": 18_000,
-            }[self.primary_use]
+            self.annual_km = DEFAULT_ANNUAL_KM[effective_use(self.primary_use)]
         if self.usage is None:
             self.usage = [self.primary_use]
         return self
@@ -170,10 +189,10 @@ class AdvisorRecommendationRequest(ApiModel):
 
 
 class ModelAnalysisRequest(ApiModel):
-    query: str | None = Field(default=None, min_length=2, max_length=160)
+    query: ResolveQuery | None = None
     vehicle_id: UUID | None = None
     spec_id: UUID | None = None
-    market: str = "IT"
+    market: Market = SUPPORTED_MARKET
     model_year: int | None = Field(default=None, ge=1980, le=2100)
     fuel_type: str | None = None
     body_style: str | None = None
@@ -184,21 +203,6 @@ class ModelAnalysisRequest(ApiModel):
         default_factory=lambda: ["price", "maintenance", "red_flags", "tco"],
         min_length=1,
     )
-
-    @field_validator("query")
-    @classmethod
-    def strip_query(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        query = value.strip()
-        if len(query) < 2:
-            raise ValueError("query must contain at least 2 characters")
-        return query
-
-    @field_validator("market")
-    @classmethod
-    def normalize_market(cls, value: str) -> str:
-        return value.strip().upper() or "IT"
 
     @model_validator(mode="after")
     def validate_model_reference(self) -> "ModelAnalysisRequest":
@@ -225,12 +229,12 @@ class ModelAnalysisResponse(ApiModel):
     verdict: ModelAnalysisVerdict
     price_assessment: PriceAssessment
     estimated_costs: ModelAnalysisCostSummary
-    red_flags: list[str]
-    checklist: list[str]
+    red_flags: list[ModelAnalysisRedFlag]
+    checklist: list[ModelAnalysisCheck]
     confidence: float
     assumptions: list[str]
-    warnings: list[str]
-    missing_data: list[str]
+    warnings: list[ModelAnalysisWarning]
+    missing_data: list[ModelAnalysisMissingData]
     next_actions: list[NextAction]
 
 
@@ -243,30 +247,19 @@ class AdvisorOffer(ApiModel):
     title: str
     price_eur: float
     mileage: int | None = None
-    condition: AdvisorOfferCondition
+    condition: OfferCondition
     location_region: str | None = None
-    source_url: str
+    source_url: HttpsUrl
     listed_at: date | None = None
     last_seen_at: datetime
     valid_until: datetime | None = None
     is_active: bool
 
-    @field_validator("source_url")
-    @classmethod
-    def require_https_source_url(cls, value: str) -> str:
-        if not value.strip().startswith("https://"):
-            raise ValueError("source_url must use https")
-        return value
-
-
-# The list-price block is shared with vehicle detail (ADR-013, ADR-015).
-AdvisorListPrice = ListPrice
-
 
 class AdvisorSelectedSpec(VehicleSpec):
     variant_key: str
-    body_style: AdvisorBodyStyle
-    fuel_type: AdvisorFuelType
+    body_style: BodyStyle
+    fuel_type: FuelType
 
 
 class AdvisorVehicleSummary(VehicleSummary):
@@ -288,17 +281,10 @@ class AdvisorMetricProvenance(ApiModel):
     observation_id: UUID | None = None
     metric: str
     source_name: str
-    source_url: str
+    source_url: HttpsUrl
     # Licence or attribution text the product shows next to the source name.
     source_license: str | None = None
     observed_at: date | datetime
-
-    @field_validator("source_url")
-    @classmethod
-    def require_https_source_url(cls, value: str) -> str:
-        if not value.strip().startswith("https://"):
-            raise ValueError("source_url must use https")
-        return value
 
 
 class AdvisorRecommendationItem(ApiModel):
@@ -307,7 +293,8 @@ class AdvisorRecommendationItem(ApiModel):
     # Null when the variant has no eligible offer and is evaluated at list price.
     offer: AdvisorOffer | None
     price_basis: Literal["offer", "list_price"] = "offer"
-    list_price: AdvisorListPrice | None = None
+    # Shared with vehicle detail (ADR-013, ADR-015).
+    list_price: ListPrice | None = None
     score: float
     decision_status: Literal["complete", "insufficient_data"] = "insufficient_data"
     decision_score: float | None = None
@@ -342,12 +329,12 @@ class AdvisorRecommendationItem(ApiModel):
         return self.offer.price_eur if self.offer else self.list_price.price_eur
 
     @property
-    def condition_group(self) -> Literal["new", "used"]:
-        return "used" if self.offer and self.offer.condition != "new" else "new"
+    def condition_group(self) -> ConditionGroup:
+        return condition_group(self.offer.condition) if self.offer else "new"
 
 
 class AdvisorRecommendationGroup(ApiModel):
-    condition: Literal["new", "used"]
+    condition: ConditionGroup
     items: list[AdvisorRecommendationItem]
 
 

@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Annotated
 from uuid import UUID, uuid4
 
@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.api.dependencies import (
     get_advisor_repository,
+    get_clock,
     get_guided_decisions_repository,
 )
 from app.repositories.advisor import AdvisorRepository
@@ -30,10 +31,6 @@ from app.services.guided_decisions.engine import (
 router = APIRouter(prefix="/guided-decisions", tags=["guided-decisions"])
 
 
-def get_guided_decision_clock() -> datetime:
-    return datetime.now(timezone.utc)
-
-
 @router.post(
     "",
     response_model=GuidedDecisionResponse,
@@ -49,9 +46,9 @@ def create_guided_decision(
         AdvisorRepository,
         Depends(get_advisor_repository),
     ],
-    as_of: Annotated[datetime, Depends(get_guided_decision_clock)],
+    as_of: Annotated[datetime, Depends(get_clock)],
 ) -> GuidedDecisionResponse:
-    result = process_guided_decision_turn(
+    response = process_guided_decision_turn(
         decision_id=uuid4(),
         profile_version=1,
         current_profile=DecisionProfile(),
@@ -60,12 +57,12 @@ def create_guided_decision(
         as_of=as_of,
     )
     decisions_repository.create(
-        response=result.response,
+        response=response,
         locale=request.locale,
         market=request.market,
         user_message=request.message,
     )
-    return result.response
+    return response
 
 
 @router.post(
@@ -83,7 +80,7 @@ def add_guided_decision_turn(
         AdvisorRepository,
         Depends(get_advisor_repository),
     ],
-    as_of: Annotated[datetime, Depends(get_guided_decision_clock)],
+    as_of: Annotated[datetime, Depends(get_clock)],
 ) -> GuidedDecisionResponse:
     try:
         record = decisions_repository.get_at_version(
@@ -105,7 +102,7 @@ def add_guided_decision_turn(
                 detail={"code": "max_turns_reached"},
             )
 
-        result = process_guided_decision_turn(
+        response = process_guided_decision_turn(
             decision_id=decision_id,
             profile_version=record.profile_version + 1,
             current_profile=record.decision_profile,
@@ -114,11 +111,11 @@ def add_guided_decision_turn(
             as_of=as_of,
         )
         decisions_repository.update(
-            response=result.response,
+            response=response,
             previous_profile_version=record.profile_version,
             user_message=request.message,
         )
-        return result.response
+        return response
     except GuidedDecisionNotFoundError as error:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -145,7 +142,7 @@ def get_guided_decision(
         AdvisorRepository,
         Depends(get_advisor_repository),
     ],
-    as_of: Annotated[datetime, Depends(get_guided_decision_clock)],
+    as_of: Annotated[datetime, Depends(get_clock)],
 ) -> GuidedDecisionResponse:
     try:
         record = decisions_repository.get(decision_id)

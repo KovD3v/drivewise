@@ -4,43 +4,6 @@ Drivewise stores optional pgvector embeddings on `documents`. Real external
 providers are not configured yet. The only executable provider is a local
 deterministic fake provider for tests and controlled development writes.
 
-## Planning Command
-
-Run the planner against the database configured by `DATABASE_URL`:
-
-```bash
-python apps/api/scripts/plan_embeddings.py
-```
-
-Options:
-
-- `--limit`: maximum documents to include, default `20`, valid range `1..100`.
-- `--document-type`: optional exact `documents.document_type` filter.
-- `--model`: model name to include in the plan, default `text-embedding-3-small`.
-
-Example:
-
-```bash
-python apps/api/scripts/plan_embeddings.py \
-  --limit 10 \
-  --document-type vehicle_profile \
-  --model text-embedding-3-small
-```
-
-## Behavior
-
-The planner reads documents where `embedding IS NULL`, ordered by oldest
-`created_at` first. For each candidate it prints:
-
-- `id`
-- `title`
-- `document_type`
-- estimated character count
-- rough token estimate
-- short preview
-
-It does not print full document content.
-
 ## Fake Provider Command
 
 Use `embed_documents.py` for the controlled fake-provider pipeline:
@@ -50,7 +13,9 @@ python apps/api/scripts/embed_documents.py --provider fake
 ```
 
 The command is dry-run by default. It selects documents missing embeddings,
-prints the same short plan shape, and does not generate vectors or write to the
+oldest `created_at` first, and prints for each one its `id`, `title`,
+`document_type`, estimated character count, rough token estimate and a short
+preview, never the full content. It does not generate vectors or write to the
 database unless `--write` is provided.
 
 Options:
@@ -98,7 +63,7 @@ non-deterministic random source.
 
 ## Safety
 
-The planner and fake-provider pipeline:
+The fake-provider pipeline:
 
 - does not call OpenAI or any other provider;
 - does not require API keys;

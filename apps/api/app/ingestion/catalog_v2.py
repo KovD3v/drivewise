@@ -1,16 +1,14 @@
 """Catalog v2 evidence contract. Validation only; publication is a separate step."""
 
 import json
-from datetime import date
+from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Context, Decimal, localcontext
 from pathlib import Path
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from pydantic import (
-    AfterValidator,
     AwareDatetime,
-    BaseModel,
     ConfigDict,
     Field,
     HttpUrl,
@@ -19,115 +17,31 @@ from pydantic import (
     model_validator,
 )
 
-from app.ingestion.catalog import CatalogValidationError, SourceRecord
+from app.catalog.contract import (
+    METRIC_UNITS,
+    Applicability,
+    CatalogValidationError,
+    ContractModel,
+    ExternalReference,
+    FactStatus,
+    Key,
+    Market,
+    MeasurementContext,
+    Metric,
+    PrintedBasis,
+    SourceRecord,
+    Text,
+    VehicleType,
+)
 
 
-Key = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9._-]*$", max_length=240)]
-Text = Annotated[str, Field(min_length=1, max_length=500)]
 Number = Annotated[Decimal, Field(allow_inf_nan=False)]
-VehicleType = Literal["car", "motorcycle", "scooter"]
-Metric = Literal[
-    "engine_power_kw",
-    "system_power_kw",
-    "continuous_power_kw",
-    "engine_displacement_cc",
-    "cylinders",
-    "battery_gross_kwh",
-    "battery_usable_kwh",
-    "liquid_consumption_l_100km",
-    "electric_consumption_kwh_100km",
-    "electric_range_km",
-    "co2_g_km",
-    "length_mm",
-    "body_width_mm",
-    "width_with_mirrors_mm",
-    "height_mm",
-    "seats",
-    "cargo_volume_liters",
-    "mass_kg",
-    "ac_charge_power_kw",
-    "dc_peak_charge_power_kw",
-    # Two-wheel registry (motorcycle, scooter); wet weight is mass_kg, method "wet".
-    "seat_height_mm",
-    "fuel_tank_capacity_liters",
-    "underseat_storage_liters",
-    # Public list price including VAT (ADR-015); terms ride on the observation.
-    "list_price_eur",
-]
-# The unit is part of the metric definition, never guessed from a source label.
-METRIC_UNITS = {
-    "engine_power_kw": "kW",
-    "system_power_kw": "kW",
-    "continuous_power_kw": "kW",
-    "engine_displacement_cc": "cm3",
-    "cylinders": "count",
-    "battery_gross_kwh": "kWh",
-    "battery_usable_kwh": "kWh",
-    "liquid_consumption_l_100km": "l/100km",
-    "electric_consumption_kwh_100km": "kWh/100km",
-    "electric_range_km": "km",
-    "co2_g_km": "g/km",
-    "length_mm": "mm",
-    "body_width_mm": "mm",
-    "width_with_mirrors_mm": "mm",
-    "height_mm": "mm",
-    "seats": "count",
-    "cargo_volume_liters": "l",
-    "mass_kg": "kg",
-    "ac_charge_power_kw": "kW",
-    "dc_peak_charge_power_kw": "kW",
-    "seat_height_mm": "mm",
-    "fuel_tank_capacity_liters": "l",
-    "underseat_storage_liters": "l",
-    "list_price_eur": "EUR",
-}
 MEASURED_METRICS = {
     "liquid_consumption_l_100km",
     "electric_consumption_kwh_100km",
     "electric_range_km",
     "co2_g_km",
 }
-
-
-def _country(value: str) -> str:
-    if value in {"EU", "ZZ", "XX"}:
-        raise ValueError("a national market is required, not a regional/unknown code")
-    return value
-
-
-Market = Annotated[str, Field(pattern=r"^[A-Z]{2}$"), AfterValidator(_country)]
-
-
-class ContractModel(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-        str_strip_whitespace=True,
-        allow_inf_nan=False,
-    )
-
-
-class Applicability(ContractModel):
-    valid_from: date | None = None
-    valid_to: date | None = None
-
-    @model_validator(mode="after")
-    def ordered_dates(self) -> Self:
-        if self.valid_from and self.valid_to and self.valid_from > self.valid_to:
-            raise ValueError("valid_to precedes valid_from")
-        return self
-
-    def overlaps(self, other: "Applicability") -> bool:
-        return not (
-            self.valid_from and other.valid_to and other.valid_to < self.valid_from
-        ) and not (
-            self.valid_to and other.valid_from and other.valid_from > self.valid_to
-        )
-
-
-class ExternalReference(ContractModel):
-    namespace: Key
-    value: Text
-    # References are evidence identifiers, not globally unique commercial keys.
 
 
 class VehicleIdentity(ContractModel):
@@ -177,6 +91,11 @@ class SourceSnapshot(ContractModel):
     media_type: Text
     evidence_kind: Literal["sourced", "synthetic", "legacy"]
 
+    @property
+    def acquisition(self) -> tuple[str, str, datetime, str]:
+        """One retrieval of one document; catalog v2 stores it under one snapshot."""
+        return (self.source_key, str(self.url), self.retrieved_at, self.content_sha256)
+
     @model_validator(mode="after")
     def safe_artifact_path(self) -> Self:
         # Plain HTTP provenance can be altered in transit; evidence must be HTTPS.
@@ -190,28 +109,6 @@ class SourceSnapshot(ContractModel):
         return self
 
 
-class MeasurementContext(Applicability):
-    market: Market
-    procedure: Literal["WLTP", "NEDC", "declared", "measured", "unknown"] | None = None
-    cycle: (
-        Literal["combined", "urban", "highway", "weighted_combined", "unknown"] | None
-    ) = None
-    configuration_key: Key | None = None
-    method: Text | None = None
-    seating_configuration: Text | None = None
-    battery_condition: (
-        Literal["charge_depleting", "charge_sustaining", "weighted", "unknown"] | None
-    ) = None
-
-    @model_validator(mode="after")
-    def fits_storage_key(self) -> Self:
-        # Keep the complete context in composite FKs, within PostgreSQL's B-tree limit.
-        encoded = json.dumps(self.model_dump(mode="json"), ensure_ascii=False)
-        if len(encoded.encode("utf-8")) > 1800:
-            raise ValueError("measurement context exceeds 1800 UTF-8 bytes")
-        return self
-
-
 CENT = Decimal("0.01")
 # Every amount fits the legacy numeric(12, 2) list price column.
 LIST_PRICE_LIMIT = Decimal("10000000000")
@@ -221,7 +118,6 @@ _MONEY_CONTEXT = Context(prec=40, rounding=ROUND_HALF_UP)
 
 
 def _in_cents(value: Decimal, limit: Decimal = LIST_PRICE_LIMIT) -> bool:
-    """A finite amount below the limit with at most two decimals."""
     if not value.is_finite() or not Decimal(0) <= value < limit:
         return False
     with localcontext(_MONEY_CONTEXT):
@@ -234,7 +130,6 @@ def with_vat(amount: Decimal, vat_rate_percent: Decimal) -> Decimal:
         return (amount * (100 + vat_rate_percent) / 100).quantize(CENT)
 
 
-ListPriceDerivation = Literal["printed", "computed_from_excl_vat", "computed_from_turnkey"]
 # Terms added after the first published bundles: omitted from canonical JSON when
 # absent, so a bundle staged before they existed keeps its dataset hash.
 _OPTIONAL_TURNKEY_TERMS = ("on_road_charge_eur", "on_road_charge_includes_vat")
@@ -245,10 +140,8 @@ class ListPriceTerms(ContractModel):
 
     # The amount as printed: the list price, or the turnkey price for `turnkey`.
     printed_amount_eur: Number
-    printed_basis: Literal["incl_vat", "excl_vat", "turnkey"]
-    # Required when a printed amount or on-road charge excludes VAT.
+    printed_basis: PrintedBasis
     vat_rate_percent: Number | None = None
-    # Required exactly for `turnkey`: the on-road charge the price list states.
     on_road_charge_eur: Number | None = None
     on_road_charge_includes_vat: bool | None = None
     trim_label: Text
@@ -263,18 +156,6 @@ class ListPriceTerms(ContractModel):
             if data.get(key) is None:
                 data.pop(key, None)
         return data
-
-    @property
-    def derivation(self) -> ListPriceDerivation:
-        return {
-            "incl_vat": "printed",
-            "excl_vat": "computed_from_excl_vat",
-            "turnkey": "computed_from_turnkey",
-        }[self.printed_basis]
-
-    @property
-    def computed_from_excl_vat(self) -> bool:
-        return self.printed_basis == "excl_vat"
 
     def on_road_charge_incl_vat(self) -> Decimal | None:
         if self.on_road_charge_eur is None:
@@ -328,10 +209,9 @@ class ListPriceTerms(ContractModel):
         return self
 
 
-class SpecObservation(ContractModel):
-    model_config = ConfigDict(json_schema_extra={"x-metric-units": METRIC_UNITS})
+class ObservationClaim(ContractModel):
+    """A measurement as cited; a SpecObservation once it has an ID and extractor."""
 
-    id: UUID
     snapshot_id: UUID
     variant_key: Key | None
     candidate_variant_keys: list[Key] = Field(default_factory=list)
@@ -344,13 +224,13 @@ class SpecObservation(ContractModel):
     context: MeasurementContext
     evidence_excerpt: Annotated[str, Field(min_length=1, max_length=4000)]
     evidence_locator: Text
-    extractor_version: Key
     list_price: ListPriceTerms | None = None
 
     @model_serializer(mode="wrap")
     def _omit_absent_list_price(self, handler):
         # Added after the first published bundles: an observation without terms
         # serializes as before, so re-staging such a bundle keeps its dataset hash.
+        # Scraped observation IDs hash this dump too.
         data = handler(self)
         if data.get("list_price") is None:
             data.pop("list_price", None)
@@ -400,20 +280,22 @@ class SpecObservation(ContractModel):
         return self
 
 
-class FactDecision(ContractModel):
+class SpecObservation(ObservationClaim):
+    model_config = ConfigDict(json_schema_extra={"x-metric-units": METRIC_UNITS})
+
     id: UUID
+    extractor_version: Key
+
+
+# Named for the scraping agent's tool schema: a FactDecision without ID and actor.
+class DecisionProposal(ContractModel):
     variant_key: Key
     metric: Metric
     context: MeasurementContext
-    status: Literal["verified", "unknown", "not_applicable", "conflicted"]
+    status: FactStatus
     selected_observation_id: UUID | None = None
     evidence_ids: list[UUID] = Field(default_factory=list)
-    supersedes_id: UUID | None = None
     reason: Text
-    actor_kind: Literal["human", "rule", "agent"]
-    actor_id: Key
-    policy_version: Key
-    decided_at: AwareDatetime
 
     @model_validator(mode="after")
     def valid_selection(self) -> Self:
@@ -428,6 +310,19 @@ class FactDecision(ContractModel):
             raise ValueError("selected observation must be included in evidence_ids")
         if self.status == "conflicted" and len(self.evidence_ids) < 2:
             raise ValueError("conflicted decisions require competing observations")
+        return self
+
+
+class FactDecision(DecisionProposal):
+    id: UUID
+    supersedes_id: UUID | None = None
+    actor_kind: Literal["human", "rule", "agent"]
+    actor_id: Key
+    policy_version: Key
+    decided_at: AwareDatetime
+
+    @model_validator(mode="after")
+    def no_self_supersession(self) -> Self:
         if self.supersedes_id == self.id:
             raise ValueError("a decision cannot supersede itself")
         return self
@@ -459,15 +354,9 @@ class CatalogV2(ContractModel):
         _index(self.decisions, "id")
         snapshot_acquisitions = set()
         for snapshot in self.snapshots:
-            acquisition = (
-                snapshot.source_key,
-                str(snapshot.url),
-                snapshot.retrieved_at,
-                snapshot.content_sha256,
-            )
-            if acquisition in snapshot_acquisitions:
+            if snapshot.acquisition in snapshot_acquisitions:
                 raise ValueError("duplicate snapshot acquisition")
-            snapshot_acquisitions.add(acquisition)
+            snapshot_acquisitions.add(snapshot.acquisition)
         identities = set()
         for vehicle in self.vehicles:
             identity = (

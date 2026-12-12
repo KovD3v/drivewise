@@ -1,13 +1,11 @@
 import argparse
-import os
 import sys
 from pathlib import Path
 
 import psycopg
-from psycopg.rows import dict_row
 
-from app.core.config import PROJECT_ROOT, load_env_file
-from app.core.database_url import contains_placeholder_database_url
+from app.core.config import PROJECT_ROOT
+from app.core.database_url import connect, script_database_url
 from app.ingestion.local import (
     IngestionResult,
     UnsafeIngestionPathError,
@@ -20,27 +18,16 @@ DEFAULT_FIXTURE_PATH = PROJECT_ROOT / "data/fixtures/ingestion"
 
 def main(argv: list[str] | None = None, env_path: Path = PROJECT_ROOT / ".env") -> int:
     args = parse_args(argv)
-    load_env_file(env_path)
-    database_url = os.getenv("DATABASE_URL", "").strip()
-
-    if not database_url:
-        print(
-            "DATABASE_URL is not set. Create .env from .env.example and set "
-            "DATABASE_URL, or export DATABASE_URL in your shell.",
-            file=sys.stderr,
-        )
-        return 1
-
-    if contains_placeholder_database_url(database_url):
-        print(
-            "DATABASE_URL still contains placeholders. Replace .env values with "
-            "your Neon connection string before running ingestion.",
-            file=sys.stderr,
-        )
+    database_url = script_database_url(
+        env_path,
+        placeholder="DATABASE_URL still contains placeholders. Replace .env values "
+        "with your Neon connection string before running ingestion.",
+    )
+    if database_url is None:
         return 1
 
     try:
-        with psycopg.connect(database_url, row_factory=dict_row) as conn:
+        with connect(database_url) as conn:
             result = ingest_local_documents(
                 conn,
                 args.path,

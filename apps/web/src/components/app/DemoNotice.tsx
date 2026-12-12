@@ -3,12 +3,8 @@
  * One public build variable decides it: VITE_SYNTHETIC_DATA=true. The API exposes
  * no source list before a vehicle loads, so the notice cannot come from the data.
  */
-export function isSyntheticDemo(env: Record<string, unknown> = import.meta.env): boolean {
-  return env["VITE_SYNTHETIC_DATA"] === "true";
-}
-
-export function DemoNotice({ show = isSyntheticDemo() }: { show?: boolean }) {
-  if (!show) return null;
+export function DemoNotice() {
+  if (import.meta.env.VITE_SYNTHETIC_DATA !== "true") return null;
   return (
     <p
       role="note"

@@ -26,7 +26,10 @@ v2 payloads, preventing accidental publication through the existing import path.
 ## Contract
 
 The executable authority is
-[`catalog_v2.py`](../apps/api/app/ingestion/catalog_v2.py).
+[`catalog_v2.py`](../apps/api/app/ingestion/catalog_v2.py), with the vocabulary
+it shares with the API and the Advisor (metrics and units, keys, sources,
+measurement context, fact status) in
+[`contract.py`](../apps/api/app/catalog/contract.py).
 [`catalog-v2.schema.json`](catalog-v2.schema.json) is generated from its models.
 The `x-metric-units` annotation documents canonical units. Cross-record and
 semantic checks require the Python validator; JSON Schema alone is insufficient.

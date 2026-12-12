@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from app.core import version as version_module
 from app.db.migrations import iter_migration_files
 from app.main import app
-from app.services.advisor.scoring import SCORING_VERSION
+from app.services.advisor.policy import SCORING_VERSION
 
 
 EXPECTED_KEYS = {

@@ -1,49 +1,37 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion, useReducedMotion } from "framer-motion";
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, Minus } from "lucide-react";
 import { AppHeader } from "@/components/app/AppHeader";
+import { MessagePage, messageActionClass } from "@/components/app/MessagePage";
 import { ScoreCelebration } from "@/components/app/ScoreCelebration";
 import { SaveAnalysisPrompt } from "@/components/app/SaveAnalysisPrompt";
 import { DynamicSections } from "@/components/vehicle/DynamicSections";
 import { VSection } from "@/components/vehicle/primitives";
 import { PriceLine } from "@/components/vehicle/PriceLine";
 import { ListPricePanel, SourceCredits } from "@/components/vehicle/source-facts";
-import { loadDecisionReport, loadGuidedDecisionReport, topRankingGroup, type RankingGroup, type ScoredVehicle, type VehicleCondition } from "@/lib/decision-engine";
-import {
-  dnaLabels,
-  usageLabels,
-  vehicleTypeLabels,
-  type DecisionProfile,
-} from "@/lib/decision-profile";
-import { clearState, loadState } from "@/lib/decision-state";
+import type { VehicleCondition } from "@/api/drivewise";
+import { decisionStatusLabel, topRankingGroup, type RankingGroup, type ScoredVehicle } from "@/lib/decision-engine";
+import { primaryUseLabels, priorityLabels, type DecisionProfile } from "@/lib/decision-profile";
+import { vehicleTypeLabels } from "@/lib/vehicle-format";
+import { validateDecisionSearch, vehicleLink } from "@/lib/decision-search";
+import { useDecisionReport } from "@/lib/use-decision-report";
 import { describeAdvisorGaps } from "@/lib/advisor-gaps";
 import { safeHttpsUrl } from "@/lib/safe-url";
 import { EASE } from "@/lib/motion";
 import { buildReportSections } from "@/lib/report-sections";
-import { useCountUp } from "@/lib/use-count-up";
+import { useCountUp } from "@/components/motion/use-count-up";
 import { Button } from "@/components/ui/button";
-import { categoryLabel, categoryText } from "@/lib/category-labels";
+import { categoryLabel } from "@/lib/category-labels";
+import { pageHead } from "@/lib/page-head";
 
 const title = "Riepilogo della scelta | DriveWise";
 const description =
   "Il tuo Riepilogo della scelta DriveWise: punteggio, motivazioni, compromessi e alternative calcolati sul tuo profilo.";
 
 export const Route = createFileRoute("/app/report")({
-  validateSearch: (search: Record<string, unknown>) => ({
-    s: typeof search['s'] === "string" ? (search['s'] as string) : undefined,
-  }),
-  head: () => ({
-    meta: [
-      { title },
-      { name: "description", content: description },
-      { property: "og:title", content: title },
-      { property: "og:description", content: description },
-      { property: "og:type", content: "article" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "robots", content: "noindex" },
-    ],
-  }),
+  validateSearch: validateDecisionSearch,
+  head: () => pageHead({ title, description, type: "article", noindex: true }),
   component: ReportPage,
   errorComponent: ReportUnavailable,
   notFoundComponent: ReportNotFound,
@@ -60,78 +48,24 @@ function ReportUnavailable() {
 
 function ReportMissing() {
   return (
-    <div className="min-h-screen bg-background">
-      <AppHeader label="Riepilogo della scelta" maxWidth="max-w-[70rem]" />
-      <main className="mx-auto w-full max-w-[46rem] px-6 py-24 text-center sm:px-8">
-        <h1 className="font-heading text-[2rem] font-extrabold tracking-[-0.03em]">
-          Nessun profilo decisionale attivo.
-        </h1>
-        <p className="mt-4 text-[0.95rem] text-muted-foreground">
-          Completa la Scelta Guidata: il report viene calcolato sulle tue risposte.
-        </p>
-        <Link
-          to="/app/start"
-          className="mt-8 inline-flex h-12 items-center rounded-full bg-primary px-7 text-[0.95rem] font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
-        >
-          Vai alla Scelta Guidata
-        </Link>
-      </main>
-    </div>
+    <MessagePage
+      label="Riepilogo della scelta"
+      headerMaxWidth="max-w-[70rem]"
+      title="Nessun profilo decisionale attivo."
+      body="Completa la Scelta Guidata: il report viene calcolato sulle tue risposte."
+    >
+      <Link to="/app/start" className={messageActionClass}>
+        Vai alla Scelta Guidata
+      </Link>
+    </MessagePage>
   );
 }
 
 function ReportPage() {
   const { s } = Route.useSearch();
-  const [profile, setProfile] = useState<DecisionProfile | null>(null);
-  const [confidence, setConfidence] = useState<number | null>(null);
-  const [error, setError] = useState("");
-  // The Advisor's condition groups (new, used), each in its own rank order.
-  const [ranking, setRanking] = useState<RankingGroup[] | null>(null);
+  const decision = useDecisionReport(s);
 
-  useEffect(() => {
-    let alive = true;
-    // A new decision id starts from a clean slate: no result or error of the previous one lingers.
-    setError("");
-    setRanking(null);
-    setConfidence(null);
-    setProfile(null);
-    const fail = (e: unknown) => {
-      if (!alive) return;
-      setError(e instanceof Error ? e.message : "Report non disponibile.");
-      setRanking([]);
-    };
-
-    if (s) {
-      // The URL names the decision: the Guided Decision API alone describes it, so a shared or
-      // reopened link works in any browser, with or without local state.
-      void loadGuidedDecisionReport(s).then((report) => {
-        if (!alive) return;
-        setProfile(report.profile);
-        setConfidence(report.confidence);
-        setRanking(report.groups);
-      }).catch(fail);
-    } else {
-      // Without ?s= the last decision saved in this browser is the only fallback.
-      const state = loadState();
-      if (!state) {
-        setRanking([]);
-      } else {
-        setProfile(state.profile);
-        // Ranking and confidence come from the Guided Decision API, never from local storage.
-        void loadDecisionReport(state.profile).then((report) => {
-          if (!alive) return;
-          setConfidence(report.confidence);
-          setRanking(report.groups);
-        }).catch(fail);
-      }
-    }
-
-    return () => {
-      alive = false;
-    };
-  }, [s]);
-
-  if (ranking === null) {
+  if (decision.status === "loading") {
     return (
       <div className="min-h-screen bg-background">
         <AppHeader label="Riepilogo della scelta" maxWidth="max-w-[70rem]" />
@@ -142,11 +76,24 @@ function ReportPage() {
     );
   }
 
-  if (error || (profile && ranking.length === 0)) return <div className="min-h-screen bg-background"><AppHeader label="Decision Report" /><main className="mx-auto max-w-2xl px-8 py-24"><h1 className="font-heading text-3xl">Report non disponibile</h1><p role="alert" className="mt-5">{error || 'Nessun veicolo del catalogo corrisponde al profilo.'}</p><Link to="/app/start" className="mt-6 inline-block underline">Rivedi la Scelta Guidata</Link></main></div>;
-  // A ranking only exists for a guided car decision, which always carries the API confidence.
-  if (!profile || confidence === null) return <ReportMissing />;
-
-  return <ReportContent profile={profile} groups={ranking} confidence={confidence} />;
+  if (decision.status === "none") return <ReportMissing />;
+  if (decision.status === "failed" || decision.report.groups.length === 0) {
+    return (
+      <MessagePage
+        label="Riepilogo della scelta"
+        headerMaxWidth="max-w-[70rem]"
+        title="Report non disponibile"
+        body={decision.status === "failed" ? decision.error : "Nessun veicolo del catalogo corrisponde al profilo."}
+        bodyRole="alert"
+      >
+        <Link to="/app/start" className={messageActionClass}>
+          Rivedi la Scelta Guidata
+        </Link>
+      </MessagePage>
+    );
+  }
+  const { profile, groups, confidence } = decision.report;
+  return <ReportContent sessionId={decision.decisionId} profile={profile} groups={groups} confidence={confidence} />;
 }
 
 const conditionLabels: Record<VehicleCondition, string> = { new: "Nuove", used: "Usate" };
@@ -156,10 +103,12 @@ const conditionLabels: Record<VehicleCondition, string> = { new: "Nuove", used: 
  * winner ranks highest and lets the user switch; with one group it shows no extra control.
  */
 function ReportContent({
+  sessionId,
   profile,
   groups,
   confidence,
 }: {
+  sessionId: string;
   profile: DecisionProfile;
   groups: RankingGroup[];
   confidence: number;
@@ -167,14 +116,12 @@ function ReportContent({
   const [picked, setPicked] = useState<VehicleCondition | null>(null);
   const selected = groups.find((g) => g.condition === picked) ?? topRankingGroup(groups)!;
   const winner = selected.items[0]!;
-  const { s: searchSessionId } = Route.useSearch();
-  const sessionId = searchSessionId ?? profile.decisionId;
   const chips = [
     vehicleTypeLabels[profile.vehicleType],
     profile.category ? categoryLabel(profile.category) : null,
     profile.budgetMax ? `Budget ${profile.budgetMax.toLocaleString("it-IT")} €` : null,
-    ...(profile.usage ?? []).map((u) => usageLabels[u] ?? u),
-    ...(profile.priorities ?? []).map((p) => dnaLabels[p] ?? p),
+    ...(profile.usage ?? []).map((u) => primaryUseLabels[u]),
+    ...(profile.priorities ?? []).map((p) => priorityLabels[p]),
   ].filter((x): x is string => Boolean(x));
 
   return (
@@ -201,7 +148,7 @@ function ReportContent({
             </p>
           </div>
         )}
-        <ReportRanking key={selected.condition} profile={profile} ranking={selected.items} confidence={confidence} sessionId={sessionId} chips={chips}
+        <ReportRanking key={selected.condition} ranking={selected.items} confidence={confidence} sessionId={sessionId} chips={chips}
           // With both groups the same version can rank new and used: the link names which entry to show.
           condition={groups.length > 1 ? selected.condition : undefined} />
       </main>
@@ -212,12 +159,9 @@ function ReportContent({
           vehicleId: winner.vehicle.id,
           brand: winner.vehicle.brand,
           model: winner.vehicle.model,
-          category: winner.vehicle.category,
-          vehicleType: profile.vehicleType,
           score: winner.score,
           confidence,
           tags: chips.slice(0, 6),
-          profile,
         }}
       />
     </div>
@@ -226,14 +170,12 @@ function ReportContent({
 
 /** Winner, reasons and alternatives of one condition group; keyed by condition so its animations restart. */
 function ReportRanking({
-  profile,
   ranking,
   confidence,
   sessionId,
   chips,
   condition,
 }: {
-  profile: DecisionProfile;
   ranking: ScoredVehicle[];
   confidence: number;
   sessionId: string | undefined;
@@ -244,10 +186,10 @@ function ReportRanking({
   const winner = ranking[0]!;
   const offerUrl = safeHttpsUrl(winner.offer?.source_url);
   const checks = describeAdvisorGaps(winner.missingFactors ?? [], winner.warnings ?? []);
-  const shownConfidence = useCountUp(confidence, reduce ? 0 : 1400, !!reduce);
+  const shownConfidence = useCountUp(confidence, 1400);
   const [celebrated, setCelebrated] = useState(false);
   const alternatives = ranking.slice(1, 5);
-  const sections = buildReportSections(winner.vehicle, profile);
+  const sections = buildReportSections(winner.vehicle);
 
   return (
     <>
@@ -364,9 +306,7 @@ function ReportRanking({
               className="h-auto min-h-14 w-full gap-3 whitespace-normal rounded-full px-6 py-3 text-[0.95rem] font-semibold leading-snug"
             >
               <Link
-                to="/app/vehicle/$id"
-                params={{ id: winner.vehicle.id }}
-                search={{ spec: winner.specId, s: sessionId, condition }}
+                {...vehicleLink(winner.vehicle.id, { spec: winner.specId, s: sessionId, condition })}
               >
                 <span className="min-w-0 text-center">Apri la scheda {winner.vehicle.model}</span>
                 <ArrowRight className="size-4 shrink-0" aria-hidden />
@@ -377,7 +317,7 @@ function ReportRanking({
               variant="outline"
               className="h-auto min-h-14 w-full gap-3 whitespace-normal rounded-full border-border/70 bg-card px-6 py-3 text-[0.95rem] font-semibold leading-snug"
             >
-              <Link to="/app/start" onClick={clearState}>
+              <Link to="/app/start">
                 <ArrowLeft className="size-4 shrink-0" aria-hidden />
                 <span className="min-w-0 text-center">Rifai la Scelta Guidata</span>
               </Link>
@@ -400,9 +340,7 @@ function ReportRanking({
               {alternatives.map((a) => (
                 <li key={a.vehicle.id} className="w-full min-w-0">
                   <Link
-                    to="/app/vehicle/$id"
-                    params={{ id: a.vehicle.id }}
-                    search={{ spec: a.specId, s: sessionId, condition }}
+                    {...vehicleLink(a.vehicle.id, { spec: a.specId, s: sessionId, condition })}
                     className="flex w-full min-h-11 min-w-0 items-center justify-between gap-4 rounded-2xl border border-border/70 bg-card px-4 py-3.5 text-sm transition-colors hover:border-primary/40"
                   >
                     <span className="min-w-0 flex-1">
@@ -410,7 +348,7 @@ function ReportRanking({
                         {a.vehicle.brand} {a.vehicle.model}
                       </span>
                       <span className="mt-0.5 block truncate text-[0.8rem] text-muted-foreground">
-                        {a.decisionStatus === 'insufficient_data' ? 'Valutazione provvisoria: dati insufficienti' : categoryText(a.why[0] ?? a.vehicle.category)}
+                        {decisionStatusLabel(a.decisionStatus, a.why[0] ?? categoryLabel(a.vehicle.category))}
                       </span>
                     </span>
                     <span className="font-heading shrink-0 font-semibold tabular-nums">

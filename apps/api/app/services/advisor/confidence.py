@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.services.advisor.decision import ModuleAssessment
+from app.services.advisor.decision import ModuleAssessment, clamp_score
 
 
 CONFIDENCE_VERSION = "decision-confidence-v1"
@@ -21,10 +21,6 @@ def decision_confidence(
     return ModuleAssessment(
         status="available",
         version=CONFIDENCE_VERSION,
-        value=round(_bounded(value), 1),
+        value=round(clamp_score(value), 1),
         details=components,
     )
-
-
-def _bounded(value: float) -> float:
-    return max(0.0, min(100.0, float(value)))

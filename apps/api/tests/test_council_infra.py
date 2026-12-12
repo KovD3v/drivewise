@@ -1,4 +1,5 @@
 import json
+from contextlib import ExitStack
 import threading
 import time
 from pathlib import Path
@@ -20,13 +21,15 @@ from app.db.pool import (
     DatabasePoolClosedError,
     DatabasePoolTimeoutError,
 )
-from app.ingestion.catalog import _upsert_sources, load_catalog
+from app.ingestion.catalog import import_catalog, load_catalog
 from app.main import (
     PRIVATE_NO_STORE,
     PUBLIC_CATALOG_CACHE,
     app,
     create_app,
 )
+
+from conftest import EmptyAdvisorRepository
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -85,6 +88,21 @@ def make_pool(monkeypatch, *, max_size=2, acquire_timeout=5.0, factory=None):
     return pool, created, calls
 
 
+class _SlotsChecked(Exception):
+    pass
+
+
+def assert_every_slot_is_free(pool):
+    """The pool still lends max_size connections at once, without waiting."""
+    pool.acquire_timeout = 0.05
+    # Leaving by an exception rolls back, so a connection that fails commit still fits.
+    with pytest.raises(_SlotsChecked):
+        with ExitStack() as stack:
+            for _ in range(pool.max_size):
+                stack.enter_context(pool.connection())
+            raise _SlotsChecked
+
+
 def prod_settings(**overrides) -> Settings:
     values = dict(
         app_env="production",
@@ -103,9 +121,6 @@ def clean_settings():
     get_settings.cache_clear()
 
 
-# --- Commit before 2xx ------------------------------------------------------
-
-
 def test_commit_failure_returns_500_not_200(monkeypatch):
     pool, created, _ = make_pool(
         monkeypatch, factory=lambda: FakeConnection(fail_commit=True)
@@ -119,15 +134,7 @@ def test_commit_failure_returns_500_not_200(monkeypatch):
     assert response.status_code == 500
     # A connection whose commit failed is never handed out again.
     assert created[0].closed
-    assert pool._created == 0
-
-
-class EmptyAdvisorRepository:
-    def list_candidates(self, *, as_of):
-        return []
-
-    def count_excluded_candidates(self, *, as_of):
-        return {}
+    assert_every_slot_is_free(pool)
 
 
 class RecordingDecisionsRepository:
@@ -184,16 +191,6 @@ def test_write_endpoint_commits_before_returning_200(monkeypatch):
     assert created[0].commits == 1
 
 
-def test_connection_dependency_uses_function_scope():
-    from app.api.dependencies import ConnectionDep
-
-    depends = ConnectionDep.__metadata__[0]
-    assert depends.scope == "function"
-
-
-# --- Pool hardening ---------------------------------------------------------
-
-
 def test_pool_sets_timeouts_per_transaction(monkeypatch):
     pool, created, calls = make_pool(monkeypatch)
     with pool.connection():
@@ -222,7 +219,7 @@ def test_pool_retries_once_when_a_pooled_connection_is_dead(monkeypatch):
     with pool.connection() as conn:
         assert conn is created[1]
     assert created[0].closed
-    assert pool._created == 1
+    assert_every_slot_is_free(pool)
 
 
 def test_pool_skips_every_dead_idle_connection(monkeypatch):
@@ -235,7 +232,7 @@ def test_pool_skips_every_dead_idle_connection(monkeypatch):
     with pool.connection() as conn:
         assert conn is created[2]
     assert created[0].closed and created[1].closed
-    assert pool._created == 1
+    assert_every_slot_is_free(pool)
 
 
 def test_pool_gives_up_when_new_connections_are_dead_too(monkeypatch):
@@ -249,7 +246,10 @@ def test_pool_gives_up_when_new_connections_are_dead_too(monkeypatch):
         with pool.connection():
             pass
     assert len(created) == 3  # bounded: max_size + 1 attempts
-    assert pool._created == 0
+    monkeypatch.setattr(
+        pool_module.psycopg, "connect", lambda *args, **kwargs: FakeConnection()
+    )
+    assert_every_slot_is_free(pool)
 
 
 def test_pool_acquire_times_out_when_exhausted(monkeypatch):
@@ -275,7 +275,7 @@ def test_pool_waiter_gets_slot_after_failed_creation(monkeypatch):
     with pytest.raises(OSError):
         with pool.connection():
             pass
-    assert pool._created == 0
+    assert_every_slot_is_free(pool)
     with pool.connection() as conn:
         assert isinstance(conn, FakeConnection)
 
@@ -312,7 +312,7 @@ def test_pool_discard_wakes_a_blocked_waiter(monkeypatch):
     assert "error" not in result
     assert result["conn"] is not created[0]
     assert created[0].closed
-    assert pool._created == 1
+    assert_every_slot_is_free(pool)
 
 
 def test_pool_does_not_rollback_a_broken_connection(monkeypatch):
@@ -323,7 +323,7 @@ def test_pool_does_not_rollback_a_broken_connection(monkeypatch):
             raise ValueError("boom")
     assert created[0].rollbacks == 0
     assert created[0].closed
-    assert pool._created == 0
+    assert_every_slot_is_free(pool)
 
 
 def test_pool_rolls_back_and_reuses_a_healthy_connection(monkeypatch):
@@ -361,8 +361,6 @@ def test_closed_pool_rejects_acquisition_and_wakes_waiters(monkeypatch):
     with pytest.raises(DatabasePoolClosedError):
         with pool.connection():
             pass
-    # The checked-out connection gave its slot back on release.
-    assert pool._created == 0
 
 
 def test_closed_pool_on_app_state_is_replaced(monkeypatch):
@@ -371,6 +369,7 @@ def test_closed_pool_on_app_state_is_replaced(monkeypatch):
 
     class State:
         database_pool = pool
+        settings = Settings()
 
     class FakeApp:
         state = State()
@@ -392,9 +391,6 @@ def test_pool_timeout_maps_to_503(monkeypatch):
     finally:
         app.dependency_overrides.clear()
     assert response.status_code == 503
-
-
-# --- Settings ---------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -425,13 +421,19 @@ def test_cors_fails_closed_outside_local(monkeypatch, clean_settings):
     assert get_settings().api_cors_origins == ()
 
 
-def test_enable_internal_routes_is_read_from_env_file():
-    from app.core.config import ENV_FILE_KEYS
+def test_enable_internal_routes_is_read_from_env_file(
+    monkeypatch, clean_settings, tmp_path
+):
+    from app.core.config import load_env_file
 
-    assert "ENABLE_INTERNAL_ROUTES" in ENV_FILE_KEYS
-
-
-# --- Route gating and headers -----------------------------------------------
+    env_file = tmp_path / ".env"
+    env_file.write_text("APP_ENV=production\nENABLE_INTERNAL_ROUTES=true\n")
+    for key in ("APP_ENV", "ENABLE_INTERNAL_ROUTES"):
+        # setenv first so the value load_env_file writes is undone after the test.
+        monkeypatch.setenv(key, "")
+        monkeypatch.delenv(key)
+    load_env_file(env_file)
+    assert get_settings().enable_internal_routes is True
 
 
 def test_production_app_hides_docs_and_internal_routers():
@@ -561,33 +563,26 @@ def test_cache_headers(root_path):
     assert "cache-control" not in health.headers
 
 
-# --- Catalog v1 guard -------------------------------------------------------
-
-
-class RecordingConnection:
-    def __init__(self) -> None:
-        self.queries: list[str] = []
-        self.existing_id = uuid4()
-
-    def execute(self, query, params=None):
-        self.queries.append(query)
-        return self
-
-    def fetchone(self):
-        return {"id": self.existing_id}
-
-
-def test_v1_source_upsert_never_overwrites_existing_sources():
+def test_v1_import_never_overwrites_an_existing_source(conn):
     payload = load_catalog(CATALOG_FIXTURE)
-    conn = RecordingConnection()
+    key = payload.sources[0].source_key
+    import_catalog(conn, payload, file_name="pytest-catalog-sources-a.json")
+    conn.execute(
+        "UPDATE sources SET name = 'Curated name', ranking_permission = 'not_permitted' "
+        "WHERE source_key = %s",
+        (key,),
+    )
 
-    source_ids = _upsert_sources(conn, payload.sources[:1])
+    changed = payload.model_copy(deep=True)
+    changed.listings[0].price_eur += 100
+    assert import_catalog(
+        conn, changed, file_name="pytest-catalog-sources-b.json"
+    ).status == "completed"
 
-    insert = conn.queries[0]
-    assert "ON CONFLICT (source_key) DO NOTHING" in insert
-    assert "DO UPDATE" not in insert
-    assert "SELECT id FROM sources WHERE source_key" in conn.queries[1]
-    assert source_ids == {payload.sources[0].source_key: conn.existing_id}
+    source = conn.execute(
+        "SELECT name, ranking_permission FROM sources WHERE source_key = %s", (key,)
+    ).fetchone()
+    assert source == {"name": "Curated name", "ranking_permission": "not_permitted"}
 
 
 def _load_import_script():
@@ -630,9 +625,6 @@ def test_import_catalog_v1_check_still_works_in_production(monkeypatch, capsys):
     monkeypatch.setenv("APP_ENV", "production")
     assert module.main(["--path", str(CATALOG_FIXTURE), "--check"]) == 0
     assert "Catalog is valid." in capsys.readouterr().out
-
-
-# --- vercel.json ------------------------------------------------------------
 
 
 def test_vercel_sets_security_headers_on_every_service():

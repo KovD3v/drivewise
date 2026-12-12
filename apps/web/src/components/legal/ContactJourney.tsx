@@ -1,8 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { Check } from "lucide-react";
-import { MotionPause } from "@/components/landing/MotionPause";
-import type { ContactReason } from "@/lib/contact-validation";
-import type { ContactTicketRow } from "@/lib/contact-journey-policy";
+import { MotionPause } from "@/components/motion/MotionPause";
+import { usePauseOffscreen } from "@/components/motion/use-pause-offscreen";
+import type { ContactReason } from "./contact-validation";
+import type { ContactTicketRow } from "./contact-journey-policy";
 
 export type JourneyCard = { id: string; label: string; version: string };
 export function ticketArrival(reason: ContactReason, due: string) {
@@ -28,13 +29,7 @@ export function ContactTicket({ rows, arrival, cards = [], sent, code, compact =
 }
 export function ContactJourney({ reason, due, rows, cards, sent, code }: { reason: ContactReason; due: string; rows: ContactTicketRow[]; cards: JourneyCard[]; sent: boolean; code: string }) {
   const stage = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = stage.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(([entry]) => el.classList.toggle("cj-outside", !entry?.isIntersecting), { threshold: 0 });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
+  usePauseOffscreen(stage);
   const arrival = ticketArrival(reason, due);
   // Announce blur-validated information, not every keystroke in the visual preview.
   return <>
