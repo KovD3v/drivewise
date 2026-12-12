@@ -2,7 +2,7 @@ import { useScrollReveal } from "@/components/motion/use-scroll-reveal";
 import { CHAT_MESSAGE_INTERVAL_MS } from "@/components/motion/reveal-policy";
 import { TiltCard, RevealText } from "@/components/motion/DesignEffects";
 import { useEffect, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
 import { Check } from "lucide-react";
 import { Section, Eyebrow } from "./Section";
 import { RevealItem } from "@/components/motion/Reveal";
@@ -40,28 +40,22 @@ const analysis = [
 ];
 
 export function Demo() {
-  const { ref, revealed: started, immediate } = useScrollReveal<HTMLDivElement>();
-  const reduce = useReducedMotion();
-  // SSR/no-JS render the complete story; JS progressively refines ordinary arrivals.
+  const { ref, reveal } = useScrollReveal<HTMLDivElement>({ playOnTarget: true });
+  // SSR/no-JS render the complete story; JS plays it for ordinary arrivals and for #demo links.
   const [step, setStep] = useState(1);
   const [phase, setPhase] = useState(0);
   const [done, setDone] = useState(false);
-  const showAll = !started || immediate || reduce;
+  const showAll = reveal === "ssr" || reveal === "instant";
   const visibleStep = showAll ? turns.length : step;
   const visiblePhase = showAll ? analysis.length : phase;
   const completeStory = Boolean(showAll || done);
 
   useEffect(() => {
-    if (!started) return;
-    if (reduce || immediate) {
-      setStep(turns.length);
-      setPhase(analysis.length);
-      setDone(true);
-      return;
-    }
+    if (reveal === "ssr" || reveal === "instant") return;
     setStep(1);
     setPhase(0);
     setDone(false);
+    if (reveal === "waiting") return;
     const timers: number[] = [];
     turns.slice(1).forEach((_, i) => {
       timers.push(window.setTimeout(() => setStep(i + 2), (i + 1) * CHAT_MESSAGE_INTERVAL_MS));
@@ -72,11 +66,10 @@ export function Demo() {
     });
     timers.push(window.setTimeout(() => setDone(true), base + analysis.length * ANALYSIS_STEP_MS + ANALYSIS_STEP_MS));
     return () => timers.forEach(clearTimeout);
-  }, [started, reduce, immediate]);
+  }, [reveal]);
 
   return (
     <Section id={HOME_SECTION.howItWorks} className="dw-band scroll-mt-24 pb-16 md:pb-20 lg:pb-24">
-      <span id={HOME_SECTION.demo} className="block -translate-y-24" aria-hidden />
       <div>
         <RevealItem>
           <Eyebrow>Esempio</Eyebrow>
@@ -103,7 +96,7 @@ export function Demo() {
         ))}
       </ol>
 
-      <div ref={ref} className="dw-scroll-reveal mt-16 grid gap-10 lg:grid-cols-2 lg:items-start">
+      <div id={HOME_SECTION.demo} ref={ref} className="dw-scroll-reveal mt-16 grid scroll-mt-28 gap-10 lg:grid-cols-2 lg:items-start">
         <div className="space-y-4">
           {turns.slice(0, visibleStep).map((t) => (
             <motion.div

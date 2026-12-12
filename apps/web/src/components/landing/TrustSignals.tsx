@@ -24,9 +24,9 @@ export function TrustSignals() {
         </RevealItem>
         <RevealItem>
           <p className="mt-6 max-w-[40rem] text-[1.0625rem] leading-relaxed text-muted-foreground">
-            Partiamo da chi sei e controlliamo ogni dettaglio concreto: misure, patente, costi,
-            spazio. Poi pesiamo 9 criteri e oltre 120 parametri sul tuo modo di vivere. Nessuna
-            opinione generata al volo.
+            Cambia profilo per vedere come budget, spazio e abitudini influenzano la scelta.
+            Questa simulazione usa dati e punteggi di esempio. La scelta guidata calcola
+            il Decision Score solo per le auto.
           </p>
         </RevealItem>
       </div>
