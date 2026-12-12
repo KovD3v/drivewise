@@ -5,28 +5,27 @@ import { PastelCar, PastelMoto, PastelScooter } from "./PastelVehicles";
  * Vignetta 16:9 "La pipeline delle informazioni".
  * Sinistra: un flusso continuo di schede-dato entra nel motore.
  * Centro: il veicolo (auto → moto → scooter, a rotazione) con i dati agganciati alle sue parti.
- * Destra: la card con il Decision Score, i motivi e il compromesso.
+ * Destra: esempio di scelta guidata per l'auto o scheda del catalogo per le due ruote.
  *
  * - Animazione solo CSS, in loop (18 s, 6 s per veicolo); in pausa quando non è visibile.
  * - prefers-reduced-motion: scena dell'auto ferma, completa.
- * - Sotto i 640 px di larghezza il layout diventa verticale (4:5).
+ * - Fino a 640 px di larghezza il layout diventa verticale.
  * - Per i render 3D definitivi basta impostare `src` (e, se serve, `aspect` e gli hotspot).
  */
 
 type Tone = "mint" | "sky" | "peach" | "lavender" | "butter";
 type Hotspot = { x: number; y: number; label: string; value: string; side?: "left" | "right" };
 type Vehicle = {
-  key: string;
   name: string;
   kind: string;
-  score: number;
   aspect: number; // larghezza / altezza dell'immagine
   src?: string; // render 3D definitivo (WebP/PNG trasparente)
   placeholder: ReactNode;
   hotspots: Hotspot[];
-  reasons: string[];
-  tradeoff: string;
-};
+} & (
+  | { key: "auto"; score: number; reasons: string[]; tradeoff: string }
+  | { key: "moto" | "scooter" }
+);
 
 const VEHICLES: Vehicle[] = [
   {
@@ -38,7 +37,7 @@ const VEHICLES: Vehicle[] = [
     placeholder: <PastelCar />,
     hotspots: [
       { x: 8, y: 40, label: "Bagagliaio", value: "608 L", side: "left" },
-      { x: 44, y: 26, label: "Abitacolo", value: "5 posti · Isofix" },
+      { x: 44, y: 26, label: "Abitacolo", value: "5 posti · Isofix", side: "left" },
       { x: 88, y: 50, label: "Consumo reale", value: "5,1 l/100 km", side: "left" },
     ],
     reasons: ["Costi d'uso bassi", "Bagagliaio da famiglia", "Entra nel tuo box"],
@@ -48,7 +47,6 @@ const VEHICLES: Vehicle[] = [
     key: "moto",
     kind: "Moto",
     name: "Naked 700 cc",
-    score: 78,
     aspect: 190 / 124,
     placeholder: <PastelMoto />,
     hotspots: [
@@ -56,56 +54,41 @@ const VEHICLES: Vehicle[] = [
       { x: 66, y: 20, label: "Peso", value: "184 kg" },
       { x: 56, y: 62, label: "Consumo", value: "4,2 l/100 km" },
     ],
-    reasons: ["Sella adatta alla tua altezza", "Peso gestibile", "Consumi contenuti"],
-    tradeoff: "Poca protezione dal vento",
   },
   {
     key: "scooter",
     kind: "Scooter",
     name: "Scooter 300 cc",
-    score: 91,
     aspect: 176 / 162,
     placeholder: <PastelScooter />,
     hotspots: [
-      { x: 32, y: 48, label: "Sottosella", value: "1 casco integrale", side: "left" },
-      { x: 80, y: 36, label: "Autostrada", value: "sì, oltre 150 cc" },
-      { x: 26, y: 82, label: "Consumo", value: "3,1 l/100 km", side: "left" },
+      { x: 32, y: 48, label: "Sottosella", value: "1 casco", side: "left" },
+      { x: 80, y: 36, label: "Cilindrata", value: "300 cc" },
+      { x: 46, y: 72, label: "Consumo", value: "3,1 l/100 km" },
     ],
-    reasons: ["Casco integrale nel sottosella", "Tangenziale e autostrada", "Agile in città"],
-    tradeoff: "Spazio per un solo bagaglio",
   },
 ];
 
 const DATA: { label: string; value: string; tone: Tone }[] = [
   { label: "Consumo reale", value: "5,1 l/100 km", tone: "mint" },
-  { label: "Assicurazione RC", value: "~640 €/anno", tone: "sky" },
+  { label: "RC", value: "~640 €/anno", tone: "mint" },
   { label: "Furti in Italia", value: "bassi", tone: "peach" },
   { label: "Richiami", value: "0 aperti", tone: "lavender" },
-  { label: "Svalutazione 3 anni", value: "−31%", tone: "butter" },
-  { label: "Tagliando", value: "280 €", tone: "mint" },
-  { label: "Bagagliaio", value: "608 L", tone: "sky" },
-  { label: "Lunghezza", value: "4,65 m", tone: "lavender" },
-  { label: "Sicurezza", value: "5 stelle", tone: "mint" },
-  { label: "Bollo", value: "212 €/anno", tone: "butter" },
-  { label: "Recensioni", value: "4,4 / 5", tone: "peach" },
-  { label: "Altezza sella", value: "805 mm", tone: "lavender" },
+  { label: "Svalutazione", value: "−31% in 3 anni", tone: "butter" },
+  { label: "Lunghezza", value: "4,65 m", tone: "sky" },
 ];
 const LANES = [27, 37, 47, 57, 67, 77]; // % dall'alto
 
-/*
- * Impronta: ogni barra è un parametro, il colore è la sua famiglia.
- * I conteggi devono rispecchiare le metriche che il catalogo considera davvero:
- * il totale mostrato in pagina è la loro somma.
- */
-const FAMILIES: { tone: Tone; label: string; count: number }[] = [
-  { tone: "mint", label: "costi", count: 30 },
-  { tone: "sky", label: "spazio e misure", count: 25 },
-  { tone: "lavender", label: "sicurezza", count: 25 },
-  { tone: "peach", label: "rischi", count: 20 },
-  { tone: "butter", label: "valore nel tempo", count: 20 },
+// Le barre distinguono le categorie dell'esempio. Non rappresentano misure del catalogo.
+const FAMILIES: { tone: Tone; label: string }[] = [
+  { tone: "mint", label: "costi" },
+  { tone: "sky", label: "spazio e misure" },
+  { tone: "lavender", label: "sicurezza" },
+  { tone: "peach", label: "rischi" },
+  { tone: "butter", label: "valore nel tempo" },
 ];
-const TOTAL = FAMILIES.reduce((n, f) => n + f.count, 0);
-const BAR_STEP_S = 0.02;
+const BARS_PER_GROUP = 16;
+const BAR_STEP_S = 0.03;
 /** Altezza deterministica (30–100%) di una barra: diversa per ogni veicolo, stabile tra SSR e client. */
 function barHeight(n: number, vehicle: number) {
   return `${30 + ((n * 37 + vehicle * 53 + ((n * n) % 11) * 7) % 71)}%`;
@@ -129,7 +112,7 @@ export function DecisionPipeline({ className = "" }: { className?: string }) {
       ref={ref}
       className={`dp ${className}`}
       role="img"
-      aria-label="DriveWise incrocia decine di informazioni (consumi, costi, sicurezza, furti, richiami, misure, svalutazione) su auto, moto e scooter e le trasforma in un Decision Score con i motivi della scelta."
+      aria-label="Esempio di scelta guidata per un’auto con Decision Score, vantaggi e compromessi. Per moto e scooter puoi confrontare le schede del catalogo."
     >
       <style>{CSS}</style>
       <div className="dp-stage">
@@ -139,7 +122,7 @@ export function DecisionPipeline({ className = "" }: { className?: string }) {
         {/* intestazione */}
         <div className="dp-head" aria-hidden>
           <span className="dp-live" />
-          DriveWise Motore decisionale
+          Dati di esempio
         </div>
 
         {/* linee della pipeline */}
@@ -156,9 +139,8 @@ export function DecisionPipeline({ className = "" }: { className?: string }) {
             const lane = LANES[i % LANES.length] ?? 50;
             const style: Vars = {
               "--lane": `${lane}%`,
-              "--dy": `${((55 - lane) / 100) * 56.25}cqw`,
               "--delay": `${-(i * 7) / DATA.length}s`,
-              "--mdelay": `${-(i / 3) * 4}s`,
+              "--mdelay": `${-i * 4}s`,
             };
             return (
               <div key={d.label} className={`dp-card dp-${d.tone}`} style={style} aria-hidden="true">
@@ -173,42 +155,24 @@ export function DecisionPipeline({ className = "" }: { className?: string }) {
         {/* scene: una per veicolo */}
         {VEHICLES.map((veh, i) => (
           <div key={veh.key} className="dp-scene" data-i={i} style={{ "--delay": `${i * 6}s` } as Vars} aria-hidden>
-            {/* impronta: ogni barra è un parametro, il colore è la sua famiglia */}
             <div className="dp-print">
-              <div className="dp-print-top">
-                <strong className="dp-total" style={{ "--t": `${TOTAL * BAR_STEP_S + 0.25}s` } as Vars}>
-                  {TOTAL}
-                </strong>
-                <span className="dp-print-label">
-                  parametri incrociati
-                  <br />
-                  per ogni {veh.kind.toLowerCase()}
-                </span>
+              <div className="dp-bars">
+                {FAMILIES.map((f, g) => (
+                  <div key={f.tone} className={`dp-group dp-${f.tone}`}>
+                    {Array.from({ length: BARS_PER_GROUP }, (_, b) => {
+                      const n = g * BARS_PER_GROUP + b;
+                      return <i key={b} style={{ "--h": barHeight(n, i), "--t": `${n * BAR_STEP_S}s` } as Vars} />;
+                    })}
+                  </div>
+                ))}
               </div>
-              <div className="dp-print-body">
-                <div className="dp-bars">
-                  {FAMILIES.map((f, g) => {
-                    const first = FAMILIES.slice(0, g).reduce((n, x) => n + x.count, 0);
-                    return (
-                      <div key={f.tone} className={`dp-group dp-${f.tone}`}>
-                        {Array.from({ length: f.count }, (_, b) => (
-                          <i key={b} style={{ "--h": barHeight(first + b, i), "--t": `${(first + b) * BAR_STEP_S}s` } as Vars} />
-                        ))}
-                      </div>
-                    );
-                  })}
-                </div>
-                <ul className="dp-legend">
-                  {FAMILIES.map((f, g) => {
-                    const last = FAMILIES.slice(0, g + 1).reduce((n, x) => n + x.count, 0);
-                    return (
-                      <li key={f.tone} className={`dp-${f.tone}`} style={{ "--t": `${last * BAR_STEP_S}s` } as Vars}>
-                        {f.label}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
+              <ul className="dp-legend">
+                {FAMILIES.map((f, g) => (
+                  <li key={f.tone} className={`dp-${f.tone}`} style={{ "--t": `${(g + 1) * BARS_PER_GROUP * BAR_STEP_S}s` } as Vars}>
+                    {f.label}
+                  </li>
+                ))}
+              </ul>
             </div>
 
             {/* veicolo */}
@@ -235,28 +199,39 @@ export function DecisionPipeline({ className = "" }: { className?: string }) {
 
             {/* decisione */}
             <div className="dp-card-out">
-              <div className="dp-label">Decision Score</div>
-              <p className="mt-1 text-xs text-muted-foreground">Punteggio DriveWise</p>
-              <div className="dp-ring">
-                <svg viewBox="0 0 100 100">
-                  <circle cx="50" cy="50" r="42" pathLength={100} className="dp-track" />
-                  <circle cx="50" cy="50" r="42" pathLength={100} className="dp-arc" style={{ "--to": veh.score } as Vars} />
-                </svg>
-                <strong style={{ "--to": veh.score } as Vars} />
-              </div>
+              <div className="dp-label">{veh.key === "auto" ? "Decision Score" : "Scheda catalogo"}</div>
+              {veh.key === "auto" && (
+                <div className="dp-ring">
+                  <svg viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="42" pathLength={100} className="dp-track" />
+                    <circle cx="50" cy="50" r="42" pathLength={100} className="dp-arc" style={{ "--to": veh.score } as Vars} />
+                  </svg>
+                  <strong style={{ "--to": veh.score } as Vars} />
+                </div>
+              )}
               <div className="dp-name">{veh.name}</div>
-              <ul>
-                {veh.reasons.map((r, k) => (
-                  <li key={r} style={{ "--k": k } as Vars}>
-                    <i>✓</i>
-                    {r}
+              {veh.key === "auto" ? (
+                <ul>
+                  {veh.reasons.map((r, k) => (
+                    <li key={r} style={{ "--k": k } as Vars}>
+                      <i>✓</i>
+                      {r}
+                    </li>
+                  ))}
+                  <li className="dp-trade" style={{ "--k": veh.reasons.length } as Vars}>
+                    <i>~</i>
+                    {veh.tradeoff}
                   </li>
-                ))}
-                <li className="dp-trade" style={{ "--k": 3 } as Vars}>
-                  <i>~</i>
-                  {veh.tradeoff}
-                </li>
-              </ul>
+                </ul>
+              ) : (
+                <ul className="dp-specs">
+                  {veh.hotspots.map(({ label, value }, k) => (
+                    <li key={label} style={{ "--k": k } as Vars}>
+                      {label} <b>{value}</b>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
         ))}
@@ -293,7 +268,7 @@ const CSS = `
   background-image:radial-gradient(rgba(31,42,68,.07) 1px, transparent 1.2px); background-size:1.6cqw 1.6cqw;
   -webkit-mask-image:radial-gradient(45% 55% at 50% 55%, #000, transparent 75%); mask-image:radial-gradient(45% 55% at 50% 55%, #000, transparent 75%); }
 
-/* intestazione e contatore centrati, sull'asse del titolo dell'hero */
+/* intestazione e legenda */
 .dp-head{ position:absolute; left:50%; top:3.5%; transform:translateX(-50%); display:flex; align-items:center; gap:.7cqw; white-space:nowrap;
   font:600 .9cqw/1 ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:.16em; text-transform:uppercase; color:var(--muted); }
 .dp-head::before{ content:""; position:absolute; left:50%; bottom:calc(100% + .8cqw); height:2.2cqw; border-left:1.5px dashed rgba(31,42,68,.2); }
@@ -320,21 +295,16 @@ const CSS = `
 .dp-scene{ position:absolute; inset:0; opacity:0; animation:dp-scene 18s ease-in-out infinite both; animation-delay:var(--delay); }
 .dp-scene *{ animation-delay:var(--delay); }
 
-.dp-print{ position:absolute; left:50%; top:7%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:1cqw; white-space:nowrap; }
-.dp-print-top{ display:flex; align-items:center; gap:1cqw; }
-.dp-total{ font-family:var(--font-heading,inherit); font-weight:800; font-size:3.6cqw; line-height:.85; letter-spacing:-.04em;
-  animation:dp-stamp 18s cubic-bezier(.2,.9,.25,1.2) infinite both; animation-delay:calc(var(--delay) + var(--t)); }
-.dp-print-body{ display:flex; flex-direction:column; align-items:center; gap:.7cqw; }
-.dp-bars{ display:flex; align-items:flex-end; gap:.5cqw; height:2.4cqw; }
+.dp-print{ position:absolute; left:28%; width:44%; top:9%; display:flex; flex-direction:column; align-items:center; gap:.7cqw; }
+.dp-bars{ display:flex; align-items:flex-end; gap:.5cqw; height:3.2cqw; }
 .dp-group{ display:flex; align-items:flex-end; gap:.1cqw; height:100%; }
-.dp-group i{ display:block; width:.16cqw; min-width:1px; height:var(--h); border-radius:99px; background:var(--tone-ink); transform-origin:bottom;
+.dp-group i{ display:block; width:.26cqw; height:var(--h); border-radius:99px; background:var(--tone-ink); transform-origin:bottom;
   animation:dp-bar 18s cubic-bezier(.2,.8,.2,1) infinite both; animation-delay:calc(var(--delay) + var(--t)); }
-.dp-legend{ list-style:none; margin:0; padding:0; display:flex; gap:1cqw; }
-.dp-legend li{ display:flex; align-items:center; gap:.35cqw; font-size:.78cqw; color:var(--muted);
+.dp-legend{ list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; justify-content:center; gap:.4cqw 1cqw; }
+.dp-legend li{ display:flex; align-items:center; gap:.35cqw; white-space:nowrap; line-height:1.2; color:var(--muted);
   animation:dp-leg 18s ease-out infinite both; animation-delay:calc(var(--delay) + var(--t)); }
 .dp-legend li::before{ content:""; width:.55cqw; height:.55cqw; border-radius:50%; background:var(--tone-ink); }
 .dp-mint{--tone-ink:#2F8F7A} .dp-sky{--tone-ink:#4A86C8} .dp-peach{--tone-ink:#D07A52} .dp-lavender{--tone-ink:#7E6FE0} .dp-butter{--tone-ink:#C99A1E}
-.dp-print-label{ font-size:.95cqw; color:var(--muted); line-height:1.3; text-align:left; }
 
 .dp-veh{ position:absolute; left:30%; width:40%; top:12%; height:70%; }
 .dp-podium{ position:absolute; left:6%; right:6%; bottom:6%; height:12%; border-radius:50%;
@@ -366,7 +336,9 @@ const CSS = `
 .dp-ring strong{ position:absolute; inset:0; display:grid; place-items:center; font-family:var(--font-heading,inherit); font-weight:800; font-size:2.9cqw;
   counter-reset:n var(--dp-n); --dp-n:var(--to); animation:dp-score 18s ease-out infinite both; animation-delay:var(--delay); }
 .dp-ring strong::after{ content:counter(n); }
-.dp-name{ text-align:center; font-weight:700; font-size:1.15cqw; margin-bottom:1cqw; }
+.dp-name{ text-align:center; font-weight:700; font-size:max(14px, 1.15cqw); margin-bottom:1cqw; }
+.dp-label + .dp-name{ margin-top:1.2cqw; text-align:left; }
+.dp-card-out .dp-specs li{ justify-content:space-between; flex-wrap:wrap; }
 .dp-card-out ul{ list-style:none; margin:0; padding:0; display:grid; gap:.55cqw; }
 .dp-card-out li{ display:flex; align-items:center; gap:.6cqw; font-size:.9cqw; line-height:1.25; padding:.5cqw .6cqw; border-radius:.7cqw; background:#F6FAF8;
   opacity:0; animation:dp-li 18s ease-out infinite both; animation-delay:calc(var(--delay) + var(--k) * .35s); }
@@ -384,80 +356,83 @@ const CSS = `
 @keyframes dp-flow{
   0%{ left:-18%; opacity:0; transform:translateY(-50%) scale(1); }
   10%{ opacity:1; }
-  50%{ opacity:1; transform:translateY(calc(-50% + var(--dy) * .45)) scale(.95); }
-  72%{ left:21%; opacity:0; transform:translateY(calc(-50% + var(--dy) * .9)) scale(.7); }
-  100%{ left:21%; opacity:0; }
+  65%{ left:5%; opacity:1; }
+  100%{ left:12%; opacity:0; transform:translateY(-50%) scale(.75); }
 }
 @keyframes dp-scene{ 0%{opacity:0} 2.5%{opacity:1} 31%{opacity:1} 33.3%,100%{opacity:0} }
 @keyframes dp-car{ 0%{ transform:translateX(-38%); opacity:0 } 5%{ transform:translateX(-50%); opacity:1 } 30%{ transform:translateX(-50%); opacity:1 } 33.3%,100%{ transform:translateX(-62%); opacity:0 } }
 @keyframes dp-hot{ 0%,7%{ opacity:0; transform:scale(.6) } 9%,31%{ opacity:1; transform:scale(1) } 33.3%,100%{ opacity:0 } }
 @keyframes dp-bar{ 0%{ transform:scaleY(.06); opacity:.2 } 2.5%,60%{ transform:scaleY(1); opacity:.9 } 61%,100%{ transform:scaleY(.06); opacity:0 } }
 @keyframes dp-leg{ 0%{ opacity:0; transform:translateY(.4cqw) } 2%,60%{ opacity:1; transform:none } 61%,100%{ opacity:0 } }
-@keyframes dp-stamp{ 0%{ opacity:0; transform:scale(1.6); filter:blur(.6cqw) } 2.5%,60%{ opacity:1; transform:scale(1); filter:none } 61%,100%{ opacity:0 } }
 @keyframes dp-out{ 0%,8%{ opacity:0; transform:translateY(1.5cqw) } 11%,31%{ opacity:1; transform:none } 33.3%,100%{ opacity:0; transform:translateY(-1cqw) } }
 @keyframes dp-score{ 0%,9%{ --dp-n:0 } 17%,100%{ --dp-n:var(--to) } }
 @keyframes dp-li{ 0%,14%{ opacity:0; transform:translateX(1cqw) } 16%,31%{ opacity:1; transform:none } 33.3%,100%{ opacity:0 } }
 
-/* ------------ mobile: 4:5 verticale ------------ */
+/* Nelle vignette strette mostriamo solo le due etichette esterne. */
+@container (max-width: 860px){
+  .dp-img .dp-hot:nth-of-type(2){ display:none; }
+  .dp-card-out{ top:9%; }
+  .dp-card{ padding-block:.35cqw; }
+}
+
+/* Le scene condividono la stessa cella. La scheda più alta determina l'altezza della griglia. */
 @container (max-width: 640px){
-  .dp-stage{ aspect-ratio:2/3; -webkit-mask-image:none; mask-image:none; }
-  .dp-head{ font-size:2.4cqw; top:4%; left:5%; transform:none; }
+  .dp-stage{ display:grid; aspect-ratio:auto; -webkit-mask-image:none; mask-image:none; }
+  .dp-scene{ position:relative; grid-area:1/1; min-width:0; padding:82cqw 5cqw 5cqw; }
+  .dp-head{ top:3cqw; gap:2cqw; }
   .dp-live{ width:1.8cqw; height:1.8cqw; }
   .dp-head::before{ display:none; }
-  .dp-lines{ display:none; }
-  .dp-card{ top:15%; padding:1.6cqw 2.2cqw; min-width:34cqw; border-radius:2.4cqw; column-gap:1.8cqw; animation-name:dp-flow-m; animation-duration:16s; animation-delay:var(--mdelay); }
-  .dp-card:not(:nth-child(3n+1)){ display:none; }
+  .dp-lines, .dp-print{ display:none; }
+  .dp-card{ top:19cqw; padding:1.6cqw 2.2cqw; min-width:34cqw; border-radius:2.4cqw; column-gap:1.8cqw; animation-name:dp-flow-m; animation-duration:16s; animation-delay:var(--mdelay); }
+  .dp-card:nth-child(n+5){ display:none; }
   .dp-card i{ width:4.4cqw; height:4.4cqw; border-radius:1.2cqw; }
   .dp-card span{ font-size:2.2cqw; } .dp-card b{ font-size:2.8cqw; }
-  .dp-head{ display:none; }
-  .dp-print{ left:5%; top:2.5%; transform:none; gap:2cqw; align-items:flex-start; }
-  .dp-total{ font-size:8cqw; }
-  .dp-print-body{ display:none; }
-  .dp-print-label{ font-size:2.2cqw; }
-  .dp-veh{ left:5%; width:90%; top:20%; height:32%; }
-  .dp-img{ width:min(100%, calc(30cqw * var(--ar))); }
+  .dp-veh{ left:5%; width:90%; top:29cqw; height:48cqw; }
+  .dp-img{ width:min(100%, calc(30cqw * var(--ar))); bottom:15%; }
   .dp-kind{ font-size:2.2cqw; padding:1cqw 2.4cqw; }
   .dp-hot > i{ width:2.6cqw; height:2.6cqw; left:-1.3cqw; top:-1.3cqw; }
-  .dp-hot > div{ top:-9cqw; left:2.6cqw; padding:1.2cqw 1.8cqw; border-radius:2cqw; }
+  .dp-hot > div{ top:auto; bottom:1cqw; left:2.6cqw; padding:1.2cqw 1.8cqw; border-radius:2cqw; }
   .dp-hot-l > div{ left:auto; right:2.6cqw; }
   .dp-hot-edge > div{ left:2.6cqw; right:auto; }
-  .dp-img .dp-hot:nth-of-type(2){ display:none; } /* tre etichette non stanno in 390 px senza coprirsi */
   .dp-hot span{ font-size:2cqw; } .dp-hot b{ font-size:2.5cqw; }
-  .dp-card-out{ left:5%; width:90%; top:56%; padding:3cqw 4cqw; border-radius:4cqw; display:grid; grid-template-columns:auto 1fr; column-gap:4cqw; align-items:center; }
-  .dp-label{ grid-column:1 / -1; font-size:2.1cqw; }
-  .dp-ring{ width:20cqw; height:20cqw; margin:2cqw 0; grid-row:span 2; }
+  .dp-card-out{ position:relative; inset:auto; width:auto; padding:4cqw; border-radius:4cqw; display:grid; grid-template-columns:1fr auto; column-gap:3cqw; align-items:center; }
+  .dp-label{ align-self:end; }
+  .dp-ring{ width:16cqw; height:16cqw; margin:0; grid-column:2; grid-row:1 / 3; }
   .dp-ring strong{ font-size:7cqw; }
-  .dp-name{ text-align:left; font-size:3.2cqw; margin:0; align-self:end; }
-  .dp-card-out ul{ gap:1.2cqw; align-self:start; margin-top:1.6cqw; }
+  .dp-name{ text-align:left; margin:1.2cqw 0 0; align-self:start; grid-column:1; }
+  .dp-card-out ul{ grid-column:1 / -1; gap:1.2cqw; margin-top:3cqw; }
   .dp-card-out li{ font-size:2.5cqw; padding:1cqw 1.4cqw; border-radius:1.8cqw; gap:1.6cqw; }
-  .dp-card-out li:nth-child(n+3):not(.dp-trade){ display:none; }
   .dp-card-out li i{ width:3.6cqw; height:3.6cqw; font-size:2cqw; }
 }
 @keyframes dp-flow-m{
   0%{ left:100%; opacity:0; transform:translateY(-50%); }
   8%{ opacity:1; } 85%{ opacity:1; }
-  100%{ left:-40%; opacity:0; transform:translateY(-50%); }
+  100%{ left:-100%; opacity:0; transform:translateY(-50%); }
 }
 
 /* ------------ riduci movimento: auto ferma, completa ------------ */
-@media (prefers-reduced-motion: reduce){
+@media (prefers-reduced-motion: reduce), (scripting: none){
   .dp *, .dp *::after{ animation:none !important; }
+  .dp-stage, .dp-flow{ -webkit-mask-image:none; mask-image:none; }
   .dp-scene{ opacity:0; } .dp-scene[data-i="0"]{ opacity:1; }
   .dp-card{ opacity:1; left:3%; }
-  .dp-card:nth-child(n+7){ display:none; }
   .dp-hot, .dp-card-out li{ opacity:1; }
+  @container (max-width: 640px){
+    .dp-card:nth-child(2){ left:auto; right:3%; }
+    .dp-card:nth-child(n+3){ display:none; }
+  }
 }
 
 /* leggibilità: nessun testo sotto i 12 px */
 .dp-head{ font-size:max(12px, .9cqw); }
 .dp-card span, .dp-label{ font-size:max(12px, .78cqw); }
 .dp-card b, .dp-hot b{ font-size:max(13px, 1.02cqw); }
-.dp-print-label, .dp-card-out li{ font-size:max(13px, .95cqw); }
+.dp-card-out li{ font-size:max(13px, .95cqw); }
 .dp-legend li{ font-size:max(12px, .78cqw); }
 .dp-kind{ font-size:max(12px, .85cqw); }
 .dp-hot span{ font-size:max(12px, .72cqw); }
 @container (max-width: 640px){
-  .dp-head, .dp-card span, .dp-kind, .dp-hot span, .dp-label, .dp-print-label{ font-size:max(12px, 2.2cqw); }
+  .dp-head, .dp-card span, .dp-kind, .dp-hot span, .dp-label{ font-size:max(12px, 2.2cqw); }
   .dp-card b, .dp-hot b, .dp-card-out li{ font-size:max(13px, 2.8cqw); }
   .dp-name{ font-size:max(13px, 3.2cqw); }
 }
