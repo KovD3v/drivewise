@@ -238,8 +238,9 @@ entry to `0008` in the migration transaction without replaying SQL or changing d
 The same transaction moves `0006_catalog_publication.sql` to `0009` when present.
 An occupied destination version fails and rolls back instead of overwriting history.
 
-Tests use disposable PostgreSQL 16 + pgvector, matching the existing CI database.
-Point `TEST_DATABASE_URL` and `DATABASE_URL` only at a disposable database:
+Tests use disposable PostgreSQL 18 + pgvector, matching the existing CI database.
+`bun run test:api:db` starts one and runs the suite on it. To use your own, point
+`TEST_DATABASE_URL` and `DATABASE_URL` only at a disposable database:
 
 ```sh
 APP_ENV=test .venv/bin/python -m pytest apps/api -q

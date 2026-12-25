@@ -21,6 +21,8 @@ went to `main` without one.
   variant, and its value is a number or a code. The design is accepted and not
   built yet. ([#24])
 - This changelog. ([#24])
+- `bun run test:api:db`, which runs the API tests against a throwaway local
+  PostgreSQL 18 with pgvector, without Docker.
 - A daily workflow that deletes Guided Decision sessions older than 30 days.
   ([#23])
 - A secret scan with gitleaks and a dependency audit in CI. ([#23])
