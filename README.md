@@ -259,7 +259,16 @@ The report shows rankable listings, exclusion reasons, price coverage, and
 body-style or fuel-type blind spots. Pass `--as-of <ISO8601>` to reproduce a
 historical readiness check.
 
-To run the optional database integration test, set `TEST_DATABASE_URL` to a disposable PostgreSQL database that supports pgvector, then run `pytest apps/api`. CI provides this with a local `pgvector/pgvector:pg18` service; no Neon database is required for CI.
+To include the database tests, which plain `pytest apps/api` skips, run them
+against a throwaway local PostgreSQL 18 with pgvector. It needs no Docker, and
+the server is stopped and deleted at the end:
+
+```bash
+bun run test:api:db
+bun run test:api:db apps/api/tests/test_migrations.py -x
+```
+
+To use another disposable database that supports pgvector, set `TEST_DATABASE_URL` and run `pytest apps/api`. Keep it close: the suite makes many round trips, so a remote database turns seconds into minutes. CI provides this with a local `pgvector/pgvector:pg18` service; no Neon database is required for CI.
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs with read-only
 repository permissions and pins every third-party action to a commit SHA. Besides

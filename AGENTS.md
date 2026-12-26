@@ -27,5 +27,6 @@ Operational rules for Codex and other coding agents working on Drivewise.
 ## Verification
 
 - Run the smallest relevant checks before reporting completion.
+- Run database tests with `bun run test:api:db [pytest arguments]`. It starts a throwaway local PostgreSQL with pgvector, without Docker. Do not point `TEST_DATABASE_URL` at a remote database: the suite then takes minutes instead of seconds.
 - If a check cannot run, report the exact command and failure.
 - Do not claim a build, test suite, or integration works without fresh command output.

@@ -20,6 +20,10 @@ dev = [
   "pytest>=8.0.0",
   "ruff>=0.8.0"
 ]
+# PostgreSQL 18 and pgvector binaries for scripts/test_with_local_db.py.
+local-db = [
+  "pixeltable-pgserver>=0.7.2"
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["app"]
