@@ -496,7 +496,7 @@ export function WeightsVignette({
 
         {/* 3 · classifica */}
         <div className="wv-col wv-rank">
-          <div className="wv-label">3 · La classifica per te</div>
+          <div className="wv-label">3 · Classifica di esempio</div>
           <div className="wv-rlist" data-cur="top">
             {(Object.keys(VEHICLES) as VKey[]).map((k) => {
               const pos = order.indexOf(k);
@@ -515,7 +515,7 @@ export function WeightsVignette({
                   </span>
                   <strong
                     style={{ "--wv-n": p.scores[k] } as Vars}
-                    aria-label={`Decision Score ${p.scores[k]}`}
+                    aria-label={`Punteggio di esempio ${p.scores[k]}`}
                   />
                 </div>
               );

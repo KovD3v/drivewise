@@ -61,8 +61,8 @@ export function Hero() {
           <RevealItem as="p"
             className="mt-8 max-w-xl text-[1.0625rem] leading-[1.7] text-muted-foreground"
           >
-            DriveWise analizza migliaia di informazioni per aiutarti a scegliere il veicolo più
-            adatto alle tue esigenze, spiegandoti sempre il perché.
+            Trova l’auto adatta alle tue esigenze con la scelta guidata oppure confronta
+            moto e scooter nel catalogo.
           </RevealItem>
 
           <Reveal
