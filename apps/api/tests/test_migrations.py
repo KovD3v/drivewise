@@ -69,6 +69,7 @@ def test_migration_files_are_ordered():
         "0014_body_style_provenance.sql",
         "0015_catalog_v2_read_view_pivot.sql",
         "0016_security_and_integrity_hardening.sql",
+        "0017_running_cost_metric.sql",
     ]
 
 

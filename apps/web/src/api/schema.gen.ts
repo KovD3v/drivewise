@@ -750,7 +750,7 @@ export interface components {
              * Metric
              * @enum {string}
              */
-            metric: "engine_power_kw" | "system_power_kw" | "continuous_power_kw" | "engine_displacement_cc" | "cylinders" | "battery_gross_kwh" | "battery_usable_kwh" | "liquid_consumption_l_100km" | "electric_consumption_kwh_100km" | "electric_range_km" | "co2_g_km" | "length_mm" | "body_width_mm" | "width_with_mirrors_mm" | "height_mm" | "seats" | "cargo_volume_liters" | "mass_kg" | "ac_charge_power_kw" | "dc_peak_charge_power_kw" | "seat_height_mm" | "fuel_tank_capacity_liters" | "underseat_storage_liters" | "list_price_eur";
+            metric: "engine_power_kw" | "system_power_kw" | "continuous_power_kw" | "engine_displacement_cc" | "cylinders" | "battery_gross_kwh" | "battery_usable_kwh" | "liquid_consumption_l_100km" | "electric_consumption_kwh_100km" | "electric_range_km" | "co2_g_km" | "length_mm" | "body_width_mm" | "width_with_mirrors_mm" | "height_mm" | "seats" | "cargo_volume_liters" | "mass_kg" | "ac_charge_power_kw" | "dc_peak_charge_power_kw" | "seat_height_mm" | "fuel_tank_capacity_liters" | "underseat_storage_liters" | "list_price_eur" | "running_cost_eur_km";
             /** Policy Version */
             policy_version: string;
             /** Published Basis */

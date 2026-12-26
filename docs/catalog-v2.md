@@ -67,6 +67,7 @@ globally unique commercial identifiers.
 | Charging | `ac_charge_power_kw`, `dc_peak_charge_power_kw`: kW |
 | Two-wheel | `seat_height_mm`: mm; `fuel_tank_capacity_liters`, `underseat_storage_liters`: l |
 | Price | `list_price_eur`: EUR, the public list price including VAT |
+| Running cost | `running_cost_eur_km`: EUR/km, the ACI total running cost at 15,000 km a year |
 
 `vehicle_type` is `car`, `motorcycle` or `scooter`; variant fields are shared.
 Two-wheel wet weight is not a separate metric: it is `mass_kg` with
@@ -74,6 +75,15 @@ Two-wheel wet weight is not a separate metric: it is `mass_kg` with
 is an interval. Licence category (AM, A1, A2, A) is not in the contract because
 metrics are numeric; subjective scores such as agility or comfort are never
 catalog facts.
+
+### Running cost per km
+
+`running_cost_eur_km` is ACI's total running cost per km at 15,000 km a year,
+as printed in the national table. The context says what the number is:
+`method` names the ACI table and the yearly distance, and `valid_from` and
+`valid_to` span the table's year. A new year's table is a new context, not a
+revision. The metric is stored only: no read view, ranking or API column uses
+it. See [aci-costs-import.md](aci-costs-import.md).
 
 ### List price (ADR-015)
 

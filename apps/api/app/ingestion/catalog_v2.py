@@ -53,6 +53,8 @@ Metric = Literal[
     "underseat_storage_liters",
     # Public list price including VAT (ADR-015); terms ride on the observation.
     "list_price_eur",
+    # ACI total running cost per km at 15,000 km a year; method and year on the context.
+    "running_cost_eur_km",
 ]
 # The unit is part of the metric definition, never guessed from a source label.
 METRIC_UNITS = {
@@ -80,6 +82,7 @@ METRIC_UNITS = {
     "fuel_tank_capacity_liters": "l",
     "underseat_storage_liters": "l",
     "list_price_eur": "EUR",
+    "running_cost_eur_km": "EUR/km",
 }
 MEASURED_METRICS = {
     "liquid_consumption_l_100km",

@@ -130,7 +130,7 @@ One row is one value that a snapshot states for one metric.
 | `evidence_excerpt`, `evidence_locator` | The quoted text and where it is in the document. |
 | `list_price` | The terms of a list price (ADR-015). Present only for `list_price_eur`. |
 
-The `catalog_metric` domain has 24 names. A value is always numeric.
+The `catalog_metric` domain has 25 names. A value is always numeric.
 
 ### `fact_decisions`
 
@@ -271,6 +271,7 @@ lock, so two runs cannot apply the same file.
 | `0014` | Provenance for a body style filled after publication. |
 | `0015` | A single pivot for version 2 values in the read views. |
 | `0016` | No truncation of evidence, HTTPS snapshots, valid context dates, human or rule sign-off, and lookup indexes. |
+| `0017` | The ACI running cost per km metric, stored only. |
 
 ## Limits of this model
 
