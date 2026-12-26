@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 import { useEffect, useRef, useState } from "react";
-import type { ContactField } from "@/lib/contact-validation";
+import type { ContactField } from "./contact-validation";
 
 export const contactFieldClass = "w-full rounded-2xl border border-border bg-background px-4 py-3 text-[0.95rem] text-foreground placeholder:text-muted-foreground transition-all duration-150 motion-reduce:transition-none focus:-translate-y-0.5 motion-reduce:focus:translate-y-0 focus:border-primary/50 focus:shadow-[var(--shadow-focus)]";
 export function ContactInput({ name, label, value, error, onChange, onBlur, required = false, type = "text", autoComplete, help }: {

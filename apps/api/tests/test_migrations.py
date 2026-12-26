@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 import os
 import re
 from pathlib import Path
@@ -14,8 +15,9 @@ from app.repositories.listings import ListingsRepository
 from app.repositories.vehicles import VehiclesRepository
 from app.ingestion.catalog import import_catalog, load_catalog
 from app.schemas.advisor import AdvisorRecommendationRequest
-from app.services.advisor.scoring import build_recommendations
-from app.db.migrations import MIGRATIONS_PATH, apply_migrations, iter_migration_files
+from app.schemas.vehicles import VehicleDetail
+from app.services.advisor.scoring import score_recommendations
+from app.db.migrations import MIGRATIONS_PATH, run_migrations, iter_migration_files
 
 
 REQUIRED_TABLES = {
@@ -338,7 +340,7 @@ def test_migrations_apply_to_configured_test_database():
 
     database_url = os.environ["TEST_DATABASE_URL"]
 
-    apply_migrations(database_url)
+    run_migrations(database_url)
 
     with psycopg.connect(database_url, row_factory=dict_row) as conn:
         extension_name = conn.execute(
@@ -412,10 +414,14 @@ def test_migrations_apply_to_configured_test_database():
             primary_use="city",
             priorities=["price"],
         )
-        items = build_recommendations(request, advisor_repository.list_candidates())
-        run_id = advisor_repository.create_run(request.model_dump(mode="json"))
-        advisor_repository.save_items(run_id, items)
-        advisor_repository.mark_run_completed(run_id)
+        as_of = datetime.now(timezone.utc)
+        result = score_recommendations(
+            request, advisor_repository.list_candidates(as_of=as_of), as_of=as_of
+        )
+        items = result.items
+        run_id = advisor_repository.record_run(
+            request, result, assumptions=[], as_of=as_of
+        )
         saved_items = conn.execute(
             "SELECT count(*) AS count FROM recommendation_items WHERE run_id = %s",
             (run_id,),
@@ -526,7 +532,9 @@ def test_vehicle_repository_returns_imported_knowledge_profile():
                 """
             ).fetchone()["id"]
 
-            vehicle = VehiclesRepository(conn).get_vehicle(enriched_vehicle_id)
+            vehicle = VehicleDetail.model_validate(
+                VehiclesRepository(conn).get_vehicle(enriched_vehicle_id)
+            ).model_dump()
         finally:
             conn.execute("SET search_path TO public")
             conn.execute(

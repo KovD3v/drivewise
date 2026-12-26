@@ -1,18 +1,19 @@
-import { SectionAurora, TiltCard, RevealText } from "./DesignEffects";
+import { SectionAurora, RevealText } from "@/components/motion/DesignEffects";
 import { RiseOnScroll } from "./RiseOnScroll";
 import { WeightsVignette } from "./WeightsVignette";
-import { MotionPause } from "./MotionPause";
+import { MotionPause } from "@/components/motion/MotionPause";
 import { Section, Eyebrow } from "./Section";
-import { RevealGroup, RevealItem } from "./Reveal";
+import { RevealItem } from "@/components/motion/Reveal";
+import { HOME_SECTION } from "@/components/site/home-sections";
 
 export function TrustSignals() {
   return (
     <Section
-      id="analisi"
+      id={HOME_SECTION.choice}
       className="dw-band dw-band-card relative isolate pt-20 pb-10 md:pt-24 md:pb-10 lg:pt-28 lg:pb-10"
     >
       <SectionAurora variant="mint" />
-      <RevealGroup stagger={0.09}>
+      <div>
         <RevealItem>
           <Eyebrow>Capitolo 1 · La scelta</Eyebrow>
         </RevealItem>
@@ -23,12 +24,12 @@ export function TrustSignals() {
         </RevealItem>
         <RevealItem>
           <p className="mt-6 max-w-[40rem] text-[1.0625rem] leading-relaxed text-muted-foreground">
-            Partiamo da chi sei e controlliamo ogni dettaglio concreto: misure, patente, costi,
-            spazio. Poi pesiamo 9 criteri e oltre 120 parametri sul tuo modo di vivere. Nessuna
-            opinione generata al volo.
+            Cambia profilo per vedere come budget, spazio e abitudini influenzano la scelta.
+            Questa simulazione usa dati e punteggi di esempio. La scelta guidata calcola
+            il Decision Score solo per le auto.
           </p>
         </RevealItem>
-      </RevealGroup>
+      </div>
 
       <RiseOnScroll className="mt-12">
         <MotionPause>

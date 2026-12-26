@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { useScrollProgress } from "./useScrollProgress";
+import { useScrollProgress } from "@/components/motion/use-scroll-progress";
+import { PASTEL } from "./PastelVehicles";
 import { getStoryPick, subscribeStoryPick, type StoryVehicle } from "./storyStore";
 
 /**
@@ -26,7 +27,7 @@ function TopView({ v }: { v: StoryVehicle }) {
         <rect x="32" y="12" width="5" height="12" rx="2" fill="#3B4458" />
         <rect x="3" y="54" width="5" height="12" rx="2" fill="#3B4458" />
         <rect x="32" y="54" width="5" height="12" rx="2" fill="#3B4458" />
-        <rect x="6" y="4" width="28" height="72" rx="11" fill="#BFE8DA" stroke="#9ED6C3" strokeWidth="1.5" />
+        <rect x="6" y="4" width="28" height="72" rx="11" fill={PASTEL.auto.color} stroke={PASTEL.auto.shade} strokeWidth="1.5" />
         <path d="M10 22 Q20 18 30 22 L28 32 H12 Z" fill="#D9E8F5" />
         <path d="M11 58 Q20 62 29 58 L28 52 H12 Z" fill="#D9E8F5" />
         <rect x="12" y="34" width="16" height="16" rx="3" fill="#CFEFE4" />
@@ -40,7 +41,7 @@ function TopView({ v }: { v: StoryVehicle }) {
         <rect x="16" y="2" width="8" height="18" rx="4" fill="#3B4458" />
         <rect x="16" y="60" width="8" height="18" rx="4" fill="#3B4458" />
         <path d="M6 58 L34 58" stroke="#334155" strokeWidth="3" strokeLinecap="round" />
-        <rect x="13" y="16" width="14" height="40" rx="7" fill="#D9D1FA" stroke="#BCB0F0" strokeWidth="1.5" />
+        <rect x="13" y="16" width="14" height="40" rx="7" fill={PASTEL.moto.color} stroke={PASTEL.moto.shade} strokeWidth="1.5" />
         <rect x="15" y="20" width="10" height="14" rx="4" fill="#4A5366" />
         <circle cx="20" cy="62" r="4" fill="#FFF6D8" />
       </svg>
@@ -50,9 +51,9 @@ function TopView({ v }: { v: StoryVehicle }) {
       <rect x="16" y="4" width="8" height="14" rx="4" fill="#3B4458" />
       <rect x="16" y="62" width="8" height="14" rx="4" fill="#3B4458" />
       <path d="M8 60 L32 60" stroke="#334155" strokeWidth="3" strokeLinecap="round" />
-      <rect x="11" y="10" width="18" height="40" rx="9" fill="#FFD6C4" stroke="#F4B9A0" strokeWidth="1.5" />
+      <rect x="11" y="10" width="18" height="40" rx="9" fill={PASTEL.scooter.color} stroke={PASTEL.scooter.shade} strokeWidth="1.5" />
       <rect x="13" y="14" width="14" height="18" rx="6" fill="#6E5A52" />
-      <path d="M12 50 Q20 66 28 50 Z" fill="#FFD6C4" stroke="#F4B9A0" strokeWidth="1.5" />
+      <path d="M12 50 Q20 66 28 50 Z" fill={PASTEL.scooter.color} stroke={PASTEL.scooter.shade} strokeWidth="1.5" />
       <circle cx="20" cy="64" r="3.5" fill="#FFF6D8" />
     </svg>
   );

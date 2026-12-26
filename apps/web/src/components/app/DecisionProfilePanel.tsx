@@ -5,7 +5,7 @@ import { ProfileCompletion } from "./ProfileCompletion";
 import { DecisionConfidence } from "./DecisionConfidence";
 import { PreviewRanking } from "./PreviewRanking";
 import type { MissingItem } from "@/lib/decision-profile";
-import type { PreviewVehicle } from "@/lib/decision-engine";
+import type { ScoredVehicle } from "@/lib/decision-engine";
 
 type Props = {
   known: string[];
@@ -13,7 +13,7 @@ type Props = {
   completion: number;
   /** From the Guided Decision API; null until the API has answered. */
   confidence: number | null;
-  ranking: PreviewVehicle[];
+  ranking: ScoredVehicle[];
 };
 
 export function DecisionProfilePanel({ known, missing, completion, confidence, ranking }: Props) {

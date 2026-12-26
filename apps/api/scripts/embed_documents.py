@@ -1,28 +1,19 @@
 import argparse
-import os
 import sys
 from pathlib import Path
 
-API_ROOT = Path(__file__).resolve().parents[1]
-if str(API_ROOT) not in sys.path:
-    sys.path.insert(0, str(API_ROOT))
+import psycopg
 
-import psycopg  # noqa: E402
-from psycopg.rows import dict_row  # noqa: E402
-
-from app.core.config import PROJECT_ROOT, load_env_file  # noqa: E402
-from app.core.database_url import contains_placeholder_database_url  # noqa: E402
-from app.embeddings.pipeline import (  # noqa: E402
-    EmbeddingExecutionResult,
-    embed_document_batch,
-)
-from app.embeddings.planner import (  # noqa: E402
+from app.core.config import PROJECT_ROOT
+from app.core.database_url import connect, script_database_url
+from app.embeddings.pipeline import (
     DEFAULT_EMBEDDING_BATCH_LIMIT,
+    EmbeddingExecutionResult,
     EmbeddingPlanError,
-    validate_document_type,
-    validate_embedding_limit,
+    embed_document_batch,
+    validate_embedding_request,
 )
-from app.embeddings.providers import (  # noqa: E402
+from app.embeddings.providers import (
     DEFAULT_FAKE_EMBEDDING_MODEL,
     EmbeddingProviderError,
     get_embedding_provider,
@@ -37,34 +28,24 @@ def main(argv: list[str] | None = None, env_path: Path = PROJECT_ROOT / ".env") 
 
     try:
         provider = get_embedding_provider(args.provider)
-        validate_embedding_limit(args.limit)
-        validate_document_type(args.document_type)
-        if not args.model.strip():
-            raise EmbeddingPlanError("model must not be empty")
+        validate_embedding_request(
+            model=args.model, limit=args.limit, document_type=args.document_type
+        )
     except (EmbeddingPlanError, EmbeddingProviderError) as error:
         print(str(error), file=sys.stderr)
         return 1
 
-    load_env_file(env_path, allowed_keys=DATABASE_ENV_KEYS)
-    database_url = os.getenv("DATABASE_URL", "").strip()
-    if not database_url:
-        print(
-            "DATABASE_URL is not set. Create .env from .env.example and set "
-            "DATABASE_URL, or export DATABASE_URL in your shell.",
-            file=sys.stderr,
-        )
-        return 1
-
-    if contains_placeholder_database_url(database_url):
-        print(
-            "DATABASE_URL still contains placeholders. Replace .env values with "
-            "your Neon connection string before embedding documents.",
-            file=sys.stderr,
-        )
+    database_url = script_database_url(
+        env_path,
+        placeholder="DATABASE_URL still contains placeholders. Replace .env values "
+        "with your Neon connection string before embedding documents.",
+        allowed_keys=DATABASE_ENV_KEYS,
+    )
+    if database_url is None:
         return 1
 
     try:
-        with psycopg.connect(database_url, row_factory=dict_row) as conn:
+        with connect(database_url) as conn:
             result = embed_document_batch(
                 conn,
                 provider=provider,

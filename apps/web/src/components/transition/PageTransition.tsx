@@ -1,9 +1,8 @@
 import { useEffect, useMemo } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { EASE } from "@/lib/motion";
-import { endAppTransition, useAppTransition } from "@/lib/app-transition";
+import { READY_STEP, endAppTransition, transitionSteps, useAppTransition } from "./app-transition";
 
-const DEFAULT_STEPS = ["Analisi in corso...", "Preparazione profilo...", "Pronto."];
 // 260ms cover, route swap behind the opaque layer, then destination reveal.
 const DURATION = 1380;
 
@@ -49,7 +48,7 @@ function Particles({ x, y }: { x: number; y: number }) {
 
 export function PageTransition() {
   const { active, origin, id, steps } = useAppTransition();
-  const messages = steps?.length ? steps : DEFAULT_STEPS;
+  const messages = [...transitionSteps[steps], READY_STEP];
   const reduce = useReducedMotion();
 
   useEffect(() => {

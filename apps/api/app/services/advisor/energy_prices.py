@@ -13,6 +13,7 @@ and `ENERGY_ASSUMPTION_VERSION` together.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date
 
 ENERGY_ASSUMPTION_VERSION = "it-energy-2026-07-16-v1"
@@ -42,33 +43,37 @@ LIQUID_ENERGY_PRICES_EUR_PER_LITER: dict[str, float] = {
 }
 ELECTRICITY_PRICE_EUR_PER_KWH = 0.29593
 
-# Flat liquid-fuel rate for call sites that do not distinguish between
-# petrol/diesel/LPG (e.g. Model Analysis V1's single-rate cost estimate).
-DEFAULT_FUEL_PRICE_EUR_PER_LITER = LIQUID_ENERGY_PRICES_EUR_PER_LITER["petrol"]
-
-ENERGY_ASSUMPTIONS = [
-    (
-        f"{ENERGY_ASSUMPTION_VERSION}: MIMIT arithmetic mean of published "
-        "regional/provincial averages on 2026-07-16: petrol EUR 1.91662/L, "
-        "diesel EUR 2.04276/L, LPG EUR 0.77695/L."
-    ),
-    (
-        f"{ENERGY_ASSUMPTION_VERSION}: electricity EUR 0.29593/kWh, inferred "
-        "from the ARERA Q3 2026 vulnerable-household reference of EUR 591.86 "
-        "for 2,000 kWh/year; this is not a public-charging tariff."
-    ),
-]
 
 
-def flat_rate_assumption_sentence() -> str:
-    """Prose summary of the flat fuel/electricity rates.
+@dataclass(frozen=True)
+class EnergyRate:
+    """The price a fuel type pays, the spec consumption it multiplies, and its source."""
 
-    For call sites (like Model Analysis) whose assumptions list quotes a
-    single number per energy type, this derives the sentence directly from
-    the shared constants so the prose can never drift from the numbers.
-    """
-    return (
-        f"Fuel is estimated at EUR {DEFAULT_FUEL_PRICE_EUR_PER_LITER:.2f}/L "
-        f"and electricity at EUR {ELECTRICITY_PRICE_EUR_PER_KWH:.2f}/kWh "
-        f"({ENERGY_ASSUMPTION_VERSION})."
+    price: float
+    metric: str
+    consumption_key: str
+    source_name: str
+    source_url: str
+
+
+def energy_rate(fuel_type: str | None) -> EnergyRate | None:
+    """The rate for a fuel type; None for a fuel with no sourced price."""
+    if fuel_type == "electric":
+        return EnergyRate(
+            ELECTRICITY_PRICE_EUR_PER_KWH,
+            "electricity_price_eur_kwh",
+            "energy_consumption_kwh_100km",
+            ARERA_SOURCE_NAME,
+            ARERA_SOURCE_URL,
+        )
+    price = LIQUID_ENERGY_PRICES_EUR_PER_LITER.get(str(fuel_type))
+    if price is None:
+        return None
+    return EnergyRate(
+        price,
+        "fuel_price_eur_liter",
+        "consumption_l_100km",
+        MIMIT_SOURCE_NAME,
+        MIMIT_SOURCE_URL,
     )
+

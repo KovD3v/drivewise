@@ -1,21 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { LegalPage, type LegalSection } from "@/components/legal/LegalLayout";
+import { pageHead } from "@/lib/page-head";
 
 const title = "Termini | DriveWise";
 const description =
   "Le regole d'uso di DriveWise: natura dei suggerimenti generati da IA, limiti di responsabilità e legge applicabile.";
 
 export const Route = createFileRoute("/terms")({
-  head: () => ({
-    meta: [
-      { title },
-      { name: "description", content: description },
-      { property: "og:title", content: title },
-      { property: "og:description", content: description },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
+  head: () => pageHead({ title, description }),
   component: TermsPage,
 });
 

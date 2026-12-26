@@ -8,19 +8,19 @@ export function PrioritySelector({
   options,
   onConfirm,
   confirmLabel = "Conferma selezione",
-  max = 3,
+  max,
   exclusive = [],
-  ranked = true,
+  ranked,
 }: {
   options: string[];
   onConfirm: (picked: string[]) => void;
   confirmLabel?: string;
   /** How many options one answer may hold. */
-  max?: number;
+  max: number;
   /** Options that stand alone, such as "none": picking one clears the others, and the reverse. */
   exclusive?: string[];
   /** Whether the pick order is a ranking, shown as 1°, 2°, 3°. */
-  ranked?: boolean;
+  ranked: boolean;
 }) {
   const [picked, setPicked] = useState<string[]>([]);
 

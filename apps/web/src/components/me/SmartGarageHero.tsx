@@ -69,7 +69,7 @@ export function SmartGarageHero({ feature }: { feature: Feature }) {
         <AppTransitionLink
           to="/app/me/$slug"
           params={{ slug: feature.slug }}
-          steps={["Apertura anteprima...", "Preparazione contenuti...", "Pronto."]}
+          steps="openPreview"
           className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary/12 px-5 py-3 text-sm font-medium text-primary transition-all duration-300 hover:bg-primary/18 [&_svg]:transition-transform [&_svg]:duration-300 motion-safe:hover:[&_svg]:translate-x-[3px]"
         >
           Scopri di più

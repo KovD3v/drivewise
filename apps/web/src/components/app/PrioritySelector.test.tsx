@@ -6,9 +6,9 @@ afterEach(cleanup)
 
 const pressed = () => screen.getAllByRole('button', { pressed: true }).map((b) => b.textContent?.replace(/\d°/, ''))
 
-test('priorities stay a top 3 by default', () => {
+test('a ranked pick stops at its max', () => {
   const onConfirm = vi.fn()
-  render(<PrioritySelector options={['A', 'B', 'C', 'D']} onConfirm={onConfirm} />)
+  render(<PrioritySelector options={['A', 'B', 'C', 'D']} max={3} ranked onConfirm={onConfirm} />)
   for (const o of ['A', 'B', 'C', 'D']) fireEvent.click(screen.getByRole('button', { name: o }))
   expect(pressed()).toEqual(['A', 'B', 'C'])
   expect(screen.getByText('3/3 selezionate')).toBeInTheDocument()

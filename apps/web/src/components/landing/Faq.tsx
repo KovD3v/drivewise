@@ -1,13 +1,13 @@
-import { SectionAurora, TiltCard, RevealText } from "./DesignEffects";
+import { RevealText } from "@/components/motion/DesignEffects";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { Section, Eyebrow } from "./Section";
-import { Reveal } from "./Reveal";
+import { Reveal } from "@/components/motion/Reveal";
 import { EASE } from "@/lib/motion";
 import { homeFaqs as faqs } from "@/lib/home-faqs";
+import { HOME_SECTION } from "@/components/site/home-sections";
 
-/** Progressive "typing" of an answer, character by character. */
 function Typewriter({ text, enabled }: { text: string; enabled: boolean }) {
   const [count, setCount] = useState(enabled ? 0 : text.length);
 
@@ -66,7 +66,7 @@ export function Faq() {
   const progress = seen.length / faqs.length;
 
   return (
-    <Section id="faq" className="dw-band py-20 md:py-24 lg:py-24">
+    <Section id={HOME_SECTION.faq} className="dw-band py-20 md:py-24 lg:py-24">
       <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:items-start lg:gap-20">
         <Reveal className="lg:sticky lg:top-32">
           <Eyebrow>FAQ</Eyebrow>
@@ -75,9 +75,8 @@ export function Faq() {
           </h2>
         </Reveal>
 
-        <Reveal delay={0.06}>
+        <Reveal>
           <div className="relative pl-6">
-            {/* vertical completion bar */}
             <div aria-hidden className="absolute top-0 bottom-0 left-0 w-px bg-border">
               <motion.div
                 className="absolute inset-x-0 top-0 origin-top bg-primary"
@@ -98,7 +97,6 @@ export function Faq() {
                     transition={{ duration: 0.4, ease: EASE }}
                     className="group relative border-b border-border"
                   >
-                    {/* magnetic left bar */}
                     <span
                       aria-hidden
                       className={`absolute top-0 -left-6 w-[2px] origin-top rounded-full bg-primary transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -156,7 +154,7 @@ export function Faq() {
             </ul>
 
             <a
-              href="#decision-bar"
+              href={`#${HOME_SECTION.decisionBar}`}
               className="group mt-8 inline-flex min-h-6 items-center gap-2 py-2 max-sm:min-h-11 max-sm:py-3 text-sm font-medium text-muted-foreground transition-colors duration-300 hover:text-foreground"
             >
               Altre domande? Inizia la scelta guidata

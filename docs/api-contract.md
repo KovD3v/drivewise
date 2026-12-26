@@ -999,7 +999,7 @@ Response:
   "red_flags": [],
   "checklist": ["verify_service_history"],
   "confidence": 0.86,
-  "assumptions": ["No live market sources are used in Model Analysis V1."],
+  "assumptions": ["L’analisi V1 non usa fonti di mercato in tempo reale."],
   "warnings": [],
   "missing_data": [],
   "next_actions": [

@@ -21,11 +21,10 @@ from app.api.dependencies import (
     get_advisor_repository,
     get_guided_decisions_repository,
 )
-from app.api.routers.advisor import get_advisor_clock
-from app.api.routers.guided_decisions import get_guided_decision_clock
+from app.api.dependencies import get_clock
 from app.main import app
 from app.schemas.advisor import AdvisorConstraintModes, AdvisorRecommendationRequest
-from app.schemas.guided_decisions import DecisionFact, DecisionProfile, GarageProfile
+from app.schemas.guided_decisions import DecisionProfile, GarageProfile
 from app.services.advisor import messages_it
 from app.services.advisor.garage import garage_fit
 from app.services.advisor.scoring import build_assumptions, score_recommendations
@@ -34,17 +33,15 @@ from app.services.guided_decisions.engine import (
     RECOMPUTE_FALLBACK_WARNING,
     process_guided_decision_turn,
 )
-from app.services.guided_decisions.garage import (
-    VehicleDimensions,
-    evaluate_garage_compatibility,
-)
+from app.services.guided_decisions.garage import evaluate_garage_compatibility
 from app.services.guided_decisions.interpreter import extract_profile_updates
 from app.services.guided_decisions.questions import QUESTION_DEFINITIONS
-from test_advisor_scoring import candidate as scoring_candidate
-from test_guided_decisions import (
+from conftest import (
     CandidateAdvisorRepository,
     EmptyAdvisorRepository,
     InMemoryGuidedDecisionsRepository,
+    candidate as scoring_candidate,
+    decision_fact,
 )
 
 
@@ -60,12 +57,6 @@ DIMENSIONS = {
 }
 
 
-def _fact(value):
-    return DecisionFact(
-        value=value, confidence=1, source="user", confirmed=True, updated_at=AS_OF
-    )
-
-
 def _extract(message: str, expected_question_id: str | None = None, profile=None):
     return extract_profile_updates(
         message,
@@ -78,9 +69,9 @@ def _extract(message: str, expected_question_id: str | None = None, profile=None
 def _ready_profile(**overrides) -> DecisionProfile:
     """A profile that unblocks the preview, so the Advisor request is built."""
     values = {
-        "budget_eur": _fact(30_000),
-        "primary_use": _fact("city"),
-        "annual_km": _fact(15_000),
+        "budget_eur": decision_fact(30_000),
+        "primary_use": decision_fact("city"),
+        "annual_km": decision_fact(15_000),
         **overrides,
     }
     return DecisionProfile(**values)
@@ -110,13 +101,9 @@ def guided_api():
     advisor = SwappableAdvisorRepository()
     app.dependency_overrides[get_guided_decisions_repository] = lambda: decisions
     app.dependency_overrides[get_advisor_repository] = lambda: advisor
-    app.dependency_overrides[get_guided_decision_clock] = lambda: AS_OF
-    app.dependency_overrides[get_advisor_clock] = lambda: AS_OF
+    app.dependency_overrides[get_clock] = lambda: AS_OF
     yield TestClient(app), decisions, advisor
     app.dependency_overrides.clear()
-
-
-# --- C1: live recompute and turn cap -------------------------------------
 
 
 def _create(client) -> str:
@@ -153,7 +140,7 @@ def test_reopened_decision_falls_back_to_stored_answer_for_legacy_profile(guided
     stored_ranking = decisions.record.last_response["previewRanking"]
     # A legacy profile that today's Advisor validation rejects.
     legacy = decisions.record.decision_profile.model_copy(
-        update={"passengers_usual": _fact(0)}
+        update={"passengers_usual": decision_fact(0)}
     )
     decisions.record = decisions.record.model_copy(update={"decision_profile": legacy})
 
@@ -218,9 +205,6 @@ def test_preview_runs_a_single_catalogue_query():
         as_of=AS_OF,
     )
     assert repository.calls == [("list", AS_OF)]
-
-
-# --- H1/L5: interpreter -----------------------------------------------------
 
 
 ADVERSARIAL_PAYLOADS = {
@@ -319,9 +303,9 @@ def test_out_of_range_counts_never_reach_the_advisor_request(message):
         advisor_repository=CandidateAdvisorRepository(),
         as_of=AS_OF,
     )
-    assert result.profile.passengers_usual is None
-    assert result.profile.children_count is None
-    assert result.response.preview_ranking.status != "blocked"
+    assert result.decision_profile.passengers_usual is None
+    assert result.decision_profile.children_count is None
+    assert result.preview_ranking.status != "blocked"
 
 
 def test_budget_answer_with_distance_unit_is_rejected():
@@ -346,9 +330,7 @@ def test_plug_in_terms_win_over_generic_hybrid(message):
 
 
 def test_plug_in_is_a_fuel_option():
-    definition = next(
-        item for item in QUESTION_DEFINITIONS if item.key == "preferred_fuel_type"
-    )
+    definition = QUESTION_DEFINITIONS["preferred_fuel_type"]
     assert "plug_in_hybrid_petrol" in definition.question.constraints.options
     profile, _ = _extract("plug_in_hybrid_petrol", "preferred_fuel_type")
     assert profile.preferred_fuel_type.value == "plug_in_hybrid_petrol"
@@ -397,13 +379,10 @@ def test_infinity_over_http_returns_422(guided_api):
     assert nan.status_code == 422
 
 
-# --- Garage ---------------------------------------------------------------
-
-
 def _partial_garage_profile(**dimensions) -> DecisionProfile:
     return DecisionProfile(
-        parking=_fact("garage"),
-        garage=GarageProfile(**{key: _fact(value) for key, value in dimensions.items()}),
+        parking=decision_fact("garage"),
+        garage=GarageProfile(**{key: decision_fact(value) for key, value in dimensions.items()}),
     )
 
 
@@ -418,7 +397,12 @@ def test_negative_margin_is_incompatible_even_with_a_missing_dimension():
         profile,
         vehicle_id=VEHICLE_ID,
         spec_id=SPEC_ID,
-        vehicle_dimensions=VehicleDimensions(4_400, 1_850, 1_700, None),
+        vehicle={
+            "length_mm": 4_400,
+            "body_width_mm": 1_850,
+            "height_mm": 1_700,
+            "width_mirrors_folded_mm": None,
+        },
     )
     assert check.status == "incompatible"
     assert check.margins.length_mm == -400
@@ -434,7 +418,12 @@ def test_missing_dimension_without_a_misfit_stays_insufficient():
         profile,
         vehicle_id=VEHICLE_ID,
         spec_id=SPEC_ID,
-        vehicle_dimensions=VehicleDimensions(4_400, 1_850, 1_700, 1_950),
+        vehicle={
+            "length_mm": 4_400,
+            "body_width_mm": 1_850,
+            "height_mm": 1_700,
+            "width_mirrors_folded_mm": 1_950,
+        },
     )
     assert check.status == "insufficient_data"
     assert check.missing_data == ["garage.door_width_mm", "garage.door_height_mm"]
@@ -455,8 +444,8 @@ def test_advisor_garage_fit_excludes_a_demonstrated_misfit():
 
 def _hard_garage_profile(**dimensions) -> DecisionProfile:
     return _ready_profile(
-        parking=_fact("garage"),
-        garage=GarageProfile(**{key: _fact(value) for key, value in dimensions.items()}),
+        parking=decision_fact("garage"),
+        garage=GarageProfile(**{key: decision_fact(value) for key, value in dimensions.items()}),
         constraint_modes=AdvisorConstraintModes(garage="hard"),
     )
 
@@ -469,7 +458,7 @@ def _preview(profile: DecisionProfile):
         message="ok",
         advisor_repository=DimensionedAdvisorRepository(),
         as_of=AS_OF,
-    ).response
+    )
 
 
 def test_hard_garage_with_missing_measures_keeps_the_preview_provisional():
@@ -499,9 +488,6 @@ def test_soft_garage_with_missing_measures_is_unchanged():
     items = [item for group in response.preview_ranking.groups for item in group.items]
     assert items
     assert all("garage.door_height_mm" not in item.missing_factors for item in items)
-
-
-# --- D1/D3: Italian messages ------------------------------------------------
 
 
 def test_assumptions_are_italian_and_quote_the_shared_energy_constants():

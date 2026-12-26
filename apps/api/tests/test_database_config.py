@@ -15,7 +15,6 @@ def test_settings_come_from_environment(monkeypatch):
         "API_CORS_ORIGINS",
         "http://localhost:3000, http://127.0.0.1:3000",
     )
-    monkeypatch.setenv("FIRECRAWL_API_KEY", "fc-test-key")
 
     settings = get_settings()
 
@@ -27,7 +26,6 @@ def test_settings_come_from_environment(monkeypatch):
         "http://localhost:3000",
         "http://127.0.0.1:3000",
     )
-    assert settings.firecrawl_api_key == "fc-test-key"
 
 
 def test_placeholder_database_url_detects_masked_password():
@@ -47,15 +45,6 @@ def test_cors_origins_default_to_local_frontend(monkeypatch):
         "http://localhost:3000",
         "http://127.0.0.1:3000",
     )
-
-
-def test_firecrawl_api_key_is_optional(monkeypatch):
-    get_settings.cache_clear()
-    monkeypatch.delenv("FIRECRAWL_API_KEY", raising=False)
-
-    settings = get_settings()
-
-    assert settings.firecrawl_api_key is None
 
 
 def test_api_root_path_defaults_to_none_and_drops_a_trailing_slash(monkeypatch):

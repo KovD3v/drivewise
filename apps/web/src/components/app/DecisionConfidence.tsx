@@ -1,7 +1,7 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { Info } from "lucide-react";
 import { EASE } from "@/lib/motion";
-import { useCountUp } from "@/lib/use-count-up";
+import { useCountUp } from "@/components/motion/use-count-up";
 import {
   Tooltip,
   TooltipContent,
@@ -12,7 +12,7 @@ import {
 /** `value` is the Guided Decision API's confidence in percent; null before the API answers. */
 export function DecisionConfidence({ value }: { value: number | null }) {
   const reduce = useReducedMotion();
-  const shown = useCountUp(value ?? 0, 1200, !!reduce);
+  const shown = useCountUp(value ?? 0, 1200);
 
   return (
     <div className="rounded-2xl border border-primary/25 bg-card p-5 shadow-[var(--shadow-soft)]">

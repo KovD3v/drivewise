@@ -1,9 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { AppHeader } from "@/components/app/AppHeader";
-import { Header } from "@/components/landing/Header";
-import { Footer } from "@/components/landing/Footer";
-import { ScrollWayfinding } from "@/components/nav/ScrollWayfinding";
+import { Header } from "@/components/site/Header";
+import { Footer } from "@/components/site/Footer";
+import { ScrollWayfinding } from "./ScrollWayfinding";
 import { cn } from "@/lib/utils";
 
 export type LegalSection = { id: string; title: string; body: ReactNode };
@@ -16,7 +16,6 @@ export function LegalBadge({ children }: { children: ReactNode }) {
   );
 }
 
-/** Indice sticky: evidenzia la sezione visibile su schermi larghi. */
 function TableOfContents({ sections }: { sections: LegalSection[] }) {
   const [active, setActive] = useState(sections[0]?.id ?? "");
 
@@ -72,7 +71,6 @@ export function LegalPage({
   children,
   updatedAt,
   homeNavigation = false,
-  showWayfinding = true,
 }: {
   badge: string;
   title: string;
@@ -81,7 +79,6 @@ export function LegalPage({
   children?: ReactNode;
   updatedAt?: string;
   homeNavigation?: boolean;
-  showWayfinding?: boolean;
 }) {
   const reduce = useReducedMotion();
   const fade = (delay = 0) => ({
@@ -135,7 +132,7 @@ export function LegalPage({
         </div>
       </main>
       <Footer />
-      {showWayfinding && <ScrollWayfinding />}
+      <ScrollWayfinding />
     </div>
   );
 }

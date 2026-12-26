@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowRight, Check, Minus } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { PastelCar } from "./PastelVehicles";
-import { homeExample as showcase } from "@/lib/home-example";
+import { homeExample as showcase } from "./home-example";
 
 const alternatives = [
   { rank: 2, name: "SUV compatto ibrido", score: 84, note: "più alto, bagagliaio più piccolo" },
@@ -24,10 +24,13 @@ export const REPORT_STEPS = {
 } as const;
 export const REPORT_STEP_COUNT = 6;
 
-/** A part of the report: a soft placeholder until its analysis step completes, then the content fades in. */
+/**
+ * A part of the report: a soft placeholder until its analysis step completes, then the content fades in.
+ * Hidden parts are inert, so their text and links stay out of focus and the accessibility tree.
+ */
 function Part({ on, children, className = "" }: { on: boolean; children: ReactNode; className?: string }) {
   return (
-    <div className={`relative ${className}`}>
+    <div className={`relative ${className}`} inert={!on}>
       <div
         className={`transition-[opacity,translate,filter] duration-500 ease-out ${
           on ? "translate-y-0 opacity-100 blur-0" : "translate-y-1.5 opacity-0 blur-[2px]"
@@ -157,7 +160,7 @@ export function DecisionReport({ stage = REPORT_STEP_COUNT }: { stage?: number }
           asChild
           className="h-auto min-h-12 w-full gap-3 rounded-full px-6 py-3 text-[0.95rem] font-semibold"
         >
-          <Link to="/app/start" tabIndex={on(REPORT_STEPS.score) ? undefined : -1}>
+          <Link to="/app/start">
             Prova con il tuo profilo
             <ArrowRight className="size-4 shrink-0" aria-hidden />
           </Link>

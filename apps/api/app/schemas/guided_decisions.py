@@ -1,21 +1,20 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Generic, Literal, TypeVar
+from typing import Annotated, Any, Generic, Literal, TypeVar
 from uuid import UUID
 
-from pydantic import ConfigDict, Field, field_validator
+from pydantic import ConfigDict, Field, StringConstraints, field_validator
 
+from app.catalog.contract import SUPPORTED_MARKET, BodyStyle, FuelType
 from app.schemas.advisor import (
-    AdvisorBodyStyle,
     AdvisorCondition,
     AdvisorConstraintModes,
-    AdvisorFuelType,
     AdvisorPriority,
     AdvisorRecommendationGroup,
-    PrimaryUse,
 )
 from app.schemas.base import ApiModel
+from app.services.advisor.policy import PrimaryUse
 
 
 def _to_camel(value: str) -> str:
@@ -54,7 +53,7 @@ class GarageProfile(GuidedDecisionWireModel):
 
 class DecisionProfile(GuidedDecisionWireModel):
     vehicle_type: DecisionFact[Literal["car"]] | None = None
-    category: DecisionFact[AdvisorBodyStyle] | None = None
+    category: DecisionFact[BodyStyle] | None = None
     budget_eur: DecisionFact[float] | None = None
     family: DecisionFact[bool] | None = None
     primary_use: DecisionFact[PrimaryUse] | None = None
@@ -63,7 +62,7 @@ class DecisionProfile(GuidedDecisionWireModel):
     passengers_usual: DecisionFact[int] | None = None
     annual_km: DecisionFact[int] | None = None
     condition: DecisionFact[AdvisorCondition] | None = None
-    preferred_fuel_type: DecisionFact[AdvisorFuelType] | None = None
+    preferred_fuel_type: DecisionFact[FuelType] | None = None
     max_mileage_km: DecisionFact[int] | None = None
     priorities: DecisionFact[list[AdvisorPriority]] | None = None
     automatic_required: DecisionFact[bool] | None = None
@@ -87,6 +86,8 @@ class QuestionConstraints(GuidedDecisionWireModel):
     maximum: float | None = None
     unit: str | None = None
     options: list[str] = Field(default_factory=list)
+    # Set on a ranked multi_select: the answer is an ordered top-N of the options.
+    max_selections: int | None = None
 
 
 class NextQuestion(GuidedDecisionWireModel):
@@ -139,15 +140,16 @@ class GarageCompatibility(GuidedDecisionWireModel):
     evaluation_version: str | None = None
 
 
-class CreateGuidedDecisionRequest(GuidedDecisionWireModel):
-    message: str = Field(min_length=1, max_length=2_000)
-    locale: str = Field(default="it-IT", min_length=2, max_length=20)
-    market: str = Field(default="IT", min_length=2, max_length=3)
+# Stripped before the length check, so a blank message is rejected.
+GuidedMessage = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2_000)
+]
 
-    @field_validator("message")
-    @classmethod
-    def strip_message(cls, value: str) -> str:
-        return value.strip()
+
+class CreateGuidedDecisionRequest(GuidedDecisionWireModel):
+    message: GuidedMessage
+    locale: str = Field(default="it-IT", min_length=2, max_length=20)
+    market: str = Field(default=SUPPORTED_MARKET, min_length=2, max_length=3)
 
     @field_validator("locale")
     @classmethod
@@ -158,19 +160,16 @@ class CreateGuidedDecisionRequest(GuidedDecisionWireModel):
     @classmethod
     def normalize_market(cls, value: str) -> str:
         market = value.strip().upper()
-        if market != "IT":
-            raise ValueError("guided-decision-v1 supports only the IT market")
+        if market != SUPPORTED_MARKET:
+            raise ValueError(
+                f"guided-decision-v1 supports only the {SUPPORTED_MARKET} market"
+            )
         return market
 
 
 class AddGuidedDecisionTurnRequest(GuidedDecisionWireModel):
-    message: str = Field(min_length=1, max_length=2_000)
+    message: GuidedMessage
     expected_profile_version: int = Field(ge=1)
-
-    @field_validator("message")
-    @classmethod
-    def strip_message(cls, value: str) -> str:
-        return value.strip()
 
 
 class GuidedDecisionResponse(GuidedDecisionWireModel):

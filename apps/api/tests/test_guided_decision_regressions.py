@@ -1,23 +1,30 @@
 from datetime import datetime, timezone
+from typing import get_args
+from uuid import UUID
 
 import pytest
 
+from app.catalog.contract import BodyStyle
+from app.schemas.advisor import AdvisorPriority
 from app.schemas.guided_decisions import DecisionProfile
-from app.services.guided_decisions.engine import (
-    _advisor_request_from_profile,
-    process_guided_decision_turn,
-)
+from app.services.guided_decisions.engine import process_guided_decision_turn
 from app.services.guided_decisions.interpreter import extract_profile_updates
-from app.services.guided_decisions.questions import QUESTION_DEFINITIONS, next_question
-from test_guided_decisions import (
-    DECISION_ID,
+from app.services.guided_decisions.questions import (
+    BODY_STYLE_OPTIONS,
+    PRIORITY_OPTIONS,
+    QUESTION_DEFINITIONS,
+    next_question,
+)
+from conftest import (
+    GUIDED_AS_OF,
+    CandidateAdvisorRepository,
     EmptyAdvisorRepository,
-    _complete_guided_profile,
-    _fact,
-    guided_client as guided_client,
+    complete_guided_profile,
+    decision_fact,
 )
 
 AS_OF = datetime(2026, 9, 7, tzinfo=timezone.utc)
+DECISION_ID = UUID("60000000-0000-4000-8000-000000000001")
 
 
 @pytest.mark.parametrize(
@@ -42,23 +49,23 @@ AS_OF = datetime(2026, 9, 7, tzinfo=timezone.utc)
         ("usage", "famiglia", ["family"]),
         ("usage", "famiglia e autostrada", ["family", "highway"]),
         *[
-            (q.key, "2500", 2500)
-            for q in QUESTION_DEFINITIONS
-            if q.key.startswith("garage.")
+            (key, "2500", 2500)
+            for key in QUESTION_DEFINITIONS
+            if key.startswith("garage.")
         ],
         *[
-            (q.key, option, [option] if q.question.type == "multi_select" else option)
-            for q in QUESTION_DEFINITIONS
-            if q.key != "constraint_modes" and q.question.constraints
+            (key, option, [option] if q.question.type == "multi_select" else option)
+            for key, q in QUESTION_DEFINITIONS.items()
+            if key != "constraint_modes" and q.question.constraints
             for option in q.question.constraints.options
         ],
     ],
 )
 def test_short_answer_advances_active_question(key, answer, value):
-    profile = _complete_guided_profile()
-    profile.parking = _fact("garage")
+    profile = complete_guided_profile()
+    profile.parking = decision_fact("garage")
     for name in type(profile.garage).model_fields:
-        setattr(profile.garage, name, _fact(5000))
+        setattr(profile.garage, name, decision_fact(5000))
     target = profile.garage if key.startswith("garage.") else profile
     setattr(target, key.split(".")[-1], None)
     assert next_question(profile).id == key
@@ -71,13 +78,13 @@ def test_short_answer_advances_active_question(key, answer, value):
         advisor_repository=EmptyAdvisorRepository(),
         as_of=AS_OF,
     )
-    target = result.profile.garage if key.startswith("garage.") else result.profile
+    target = result.decision_profile.garage if key.startswith("garage.") else result.decision_profile
     assert getattr(target, key.split(".")[-1]).value == value
-    assert key in result.response.updated_fields
+    assert key in result.updated_fields
     assert (
-        result.response.next_question is None or result.response.next_question.id != key
+        result.next_question is None or result.next_question.id != key
     )
-    DecisionProfile.model_validate_json(result.profile.model_dump_json())
+    DecisionProfile.model_validate_json(result.decision_profile.model_dump_json())
 
 
 @pytest.mark.parametrize(
@@ -92,7 +99,7 @@ def test_short_answer_advances_active_question(key, answer, value):
     ],
 )
 def test_no_hard_constraints_is_explicit_and_round_trips(answer):
-    original = _complete_guided_profile()
+    original = complete_guided_profile()
     profile, updated = extract_profile_updates(
         answer,
         original,
@@ -149,7 +156,7 @@ def test_no_hard_constraints_survives_api_get_and_new_session(guided_client):
         "/guided-decisions", json={"message": "SUV per la famiglia, budget 35000 euro"}
     ).json()
     repository.record = repository.record.model_copy(
-        update={"decision_profile": _complete_guided_profile()}
+        update={"decision_profile": complete_guided_profile()}
     )
     response = client.post(
         f"/guided-decisions/{created['decisionId']}/turns",
@@ -171,7 +178,7 @@ def test_no_hard_constraints_survives_api_get_and_new_session(guided_client):
 def test_each_hard_constraint_option_completes_question(answer):
     profile, _ = extract_profile_updates(
         answer,
-        _complete_guided_profile(),
+        complete_guided_profile(),
         expected_question_id="constraint_modes",
         captured_at=AS_OF,
     )
@@ -181,7 +188,7 @@ def test_each_hard_constraint_option_completes_question(answer):
 
 
 def test_no_constraints_can_clear_previous_hard_modes():
-    profile = _complete_guided_profile()
+    profile = complete_guided_profile()
     profile.constraint_modes.budget = "hard"
     profile.constraint_modes.transmission = "hard"
     updated, _ = extract_profile_updates(
@@ -296,27 +303,51 @@ def test_priorities_keep_the_order_the_user_wrote(message, expected):
 
 
 def _with_garage(profile, parking):
-    profile.parking = _fact(parking)
+    profile.parking = decision_fact(parking)
     for field in ("useful_length_mm", "useful_width_mm", "useful_height_mm",
                   "door_width_mm", "door_height_mm"):
-        setattr(profile.garage, field, _fact(2_500))
+        setattr(profile.garage, field, decision_fact(2_500))
     return profile
 
 
-def test_garage_dimensions_only_apply_while_parking_in_a_garage():
-    in_garage = _advisor_request_from_profile(_with_garage(_complete_guided_profile(), "garage"))
-    outdoor = _advisor_request_from_profile(
-        _with_garage(_complete_guided_profile(), "outdoor_space")
+def _preview_garage_fit(parking):
+    result = process_guided_decision_turn(
+        decision_id=DECISION_ID,
+        profile_version=1,
+        current_profile=_with_garage(complete_guided_profile(), parking),
+        message="ok",
+        advisor_repository=CandidateAdvisorRepository(),
+        as_of=GUIDED_AS_OF,
     )
-    assert in_garage.garage is not None
-    assert outdoor.garage is None
+    (item,) = [item for group in result.preview_ranking.groups for item in group.items]
+    return item.evidence["assessments"]["garage_fit"]
+
+
+def test_garage_dimensions_only_apply_while_parking_in_a_garage():
+    assert "request.garage" not in _preview_garage_fit("garage")["missing_data"]
+    assert _preview_garage_fit("outdoor_space")["missing_data"] == ["request.garage"]
 
 
 def test_family_primary_use_makes_children_question_applicable():
-    definition = next(item for item in QUESTION_DEFINITIONS if item.key == "children_count")
-    profile = DecisionProfile(primary_use=_fact("family"))
+    definition = QUESTION_DEFINITIONS["children_count"]
+    profile = DecisionProfile(primary_use=decision_fact("family"))
     assert definition.is_applicable(profile)
-    assert not definition.is_applicable(DecisionProfile(primary_use=_fact("city")))
+    assert not definition.is_applicable(DecisionProfile(primary_use=decision_fact("city")))
+
+
+def test_hand_ordered_options_are_schema_values():
+    assert sorted(BODY_STYLE_OPTIONS) == sorted(get_args(BodyStyle))
+    assert set(PRIORITY_OPTIONS) <= set(get_args(AdvisorPriority))
+
+
+def test_contextual_number_answer_above_the_question_maximum_is_ignored():
+    for key in ("budget_eur", "annual_km"):
+        maximum = QUESTION_DEFINITIONS[key].question.constraints.maximum
+        _, fields = extract_profile_updates(
+            str(int(maximum) + 1), DecisionProfile(),
+            expected_question_id=key, captured_at=AS_OF,
+        )
+        assert key not in fields
 
 
 @pytest.mark.parametrize(
@@ -324,6 +355,7 @@ def test_family_primary_use_makes_children_question_applicable():
     [
         ("guido soprattutto in extraurbano", ["highway"]),
         ("uso urbano e autostrada", ["city", "highway"]),
+        ("tragitti brevi e trasporto merci", ["city", "work"]),
     ],
 )
 def test_usage_matches_whole_terms(message, expected):

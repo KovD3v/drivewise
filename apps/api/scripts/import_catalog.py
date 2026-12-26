@@ -4,12 +4,11 @@ import sys
 from pathlib import Path
 
 import psycopg
-from psycopg.rows import dict_row
 
 from app.core.config import PROJECT_ROOT, load_env_file
-from app.core.database_url import contains_placeholder_database_url
+from app.core.database_url import connect, script_database_url
+from app.catalog.contract import CatalogValidationError
 from app.ingestion.catalog import (
-    CatalogValidationError,
     import_catalog,
     load_catalog,
     validate_catalog,
@@ -64,28 +63,18 @@ def main(
             file=sys.stderr,
         )
         return 1
-    database_url = os.getenv("DATABASE_URL", "").strip()
-    if not database_url:
-        print(
-            "DATABASE_URL is not set. Validation passed, but --write requires "
-            "a configured PostgreSQL database.",
-            file=sys.stderr,
-        )
-        return 1
-    if contains_placeholder_database_url(database_url):
-        print(
-            "DATABASE_URL still contains placeholders. Replace them before "
-            "running --write.",
-            file=sys.stderr,
-        )
+    database_url = script_database_url(
+        env_path,
+        missing="DATABASE_URL is not set. Validation passed, but --write requires "
+        "a configured PostgreSQL database.",
+        placeholder="DATABASE_URL still contains placeholders. Replace them before "
+        "running --write.",
+    )
+    if database_url is None:
         return 1
 
     try:
-        with psycopg.connect(
-            database_url,
-            row_factory=dict_row,
-            autocommit=True,
-        ) as conn:
+        with connect(database_url, autocommit=True) as conn:
             result = import_catalog(conn, payload, file_name=args.path.name)
     except psycopg.OperationalError:
         print(

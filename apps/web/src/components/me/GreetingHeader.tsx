@@ -56,7 +56,6 @@ export function GreetingHeader() {
 
   return (
     <div className="relative isolate overflow-x-clip">
-      {/* ambient gradient */}
       <motion.div
         aria-hidden
         className="pointer-events-none absolute -inset-x-16 -top-20 -bottom-10 -z-10 opacity-70"
@@ -64,7 +63,6 @@ export function GreetingHeader() {
         animate={reduce ? {} : { scale: [1, 1.06, 1], x: [0, 14, 0], y: [0, -10, 0] }}
         transition={{ duration: 26, ease: "easeInOut", repeat: Infinity }}
       />
-      {/* floating blob */}
       <motion.div
         aria-hidden
         className="pointer-events-none absolute -z-10 right-[8%] top-[-2rem] size-64 rounded-full opacity-[0.09]"

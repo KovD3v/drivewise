@@ -1,4 +1,5 @@
 import { useId } from "react";
+import type { StoryVehicle } from "./storyStore";
 
 /**
  * Segnaposto pastello dei veicoli (vista laterale).
@@ -10,6 +11,13 @@ const INK = "#334155";
 const TIRE = "#3B4458";
 const RIM = "#E9EEF4";
 const GLASS = "#D9E8F5";
+
+/** Body colour and shade of each vehicle; StoryBridge's top views use them too. */
+export const PASTEL: Record<StoryVehicle, { color: string; shade: string }> = {
+  auto: { color: "#BFE8DA", shade: "#9ED6C3" },
+  moto: { color: "#D9D1FA", shade: "#BCB0F0" },
+  scooter: { color: "#FFD6C4", shade: "#F4B9A0" },
+};
 
 function Wheel({ cx, cy, r, spokes = 10 }: { cx: number; cy: number; r: number; spokes?: number }) {
   const d = Array.from({ length: spokes }, (_, i) => {
@@ -32,7 +40,8 @@ const CAR_BODY =
 const CAR_GLASS =
   "M246 233 Q224 217 202 210 L176 209 L176 235 Z M168 209 L120 209 L118 235 L168 235 Z M112 209 L102 209 Q88 211 80 220 L72 233 Q71 236 76 236 L112 236 Z";
 
-export function PastelCar({ color = "#BFE8DA", shade = "#9ED6C3" }: { color?: string; shade?: string }) {
+export function PastelCar() {
+  const { color, shade } = PASTEL.auto;
   const gid = `pc-body-${useId().replace(/:/g, "")}`;
   return (
     <svg viewBox="40 190 320 115" width="100%" height="100%" aria-hidden>
@@ -60,7 +69,8 @@ export function PastelCar({ color = "#BFE8DA", shade = "#9ED6C3" }: { color?: st
   );
 }
 
-export function PastelMoto({ color = "#D9D1FA", shade = "#BCB0F0" }: { color?: string; shade?: string }) {
+export function PastelMoto() {
+  const { color, shade } = PASTEL.moto;
   return (
     <svg viewBox="28 178 190 124" width="100%" height="100%" aria-hidden>
       <path d="M58 268 L118 252 L120 262 L62 274 Z" fill="#9AA5B6" />
@@ -83,7 +93,8 @@ export function PastelMoto({ color = "#D9D1FA", shade = "#BCB0F0" }: { color?: s
   );
 }
 
-export function PastelScooter({ color = "#FFD6C4", shade = "#F4B9A0" }: { color?: string; shade?: string }) {
+export function PastelScooter() {
+  const { color, shade } = PASTEL.scooter;
   return (
     <svg viewBox="0 140 176 162" width="100%" height="100%" aria-hidden>
       <path d="M40 282 L70 278 L72 286 L42 288 Z" fill="#C6CEDA" />

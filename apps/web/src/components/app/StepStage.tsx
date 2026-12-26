@@ -1,10 +1,9 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { EASE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { stepThemes, tintClasses } from "@/lib/wizard-theme";
+import { stepThemes, tintClasses, type StepTheme, type StepThemeId, type Tint } from "./wizard-theme";
 
-/** Motivo di sfondo discreto, diverso per tema della domanda. */
-function Motif({ kind, tint }: { kind: string; tint: string }) {
+function Motif({ kind, tint }: { kind: StepTheme["motif"]; tint: Tint }) {
   const stroke = tint === "accent" ? "var(--accent)" : "var(--primary)";
   return (
     <svg
@@ -13,16 +12,6 @@ function Motif({ kind, tint }: { kind: string; tint: string }) {
       preserveAspectRatio="none"
       className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.09]"
     >
-      {kind === "waves" &&
-        [0, 1, 2].map((i) => (
-          <path
-            key={i}
-            d={`M0 ${50 + i * 34} C 80 ${20 + i * 34}, 150 ${86 + i * 34}, 240 ${50 + i * 34} S 360 ${18 + i * 34}, 400 ${46 + i * 34}`}
-            fill="none"
-            stroke={stroke}
-            strokeWidth="1"
-          />
-        ))}
       {kind === "rings" &&
         [30, 56, 82, 108].map((r) => (
           <circle key={r} cx="352" cy="24" r={r} fill="none" stroke={stroke} strokeWidth="1" />
@@ -51,9 +40,8 @@ function Motif({ kind, tint }: { kind: string; tint: string }) {
 }
 
 type Props = {
-  themeId: keyof typeof stepThemes | string;
+  themeId: StepThemeId;
   active?: boolean;
-  fromText?: boolean;
   children: React.ReactNode;
 };
 
@@ -61,10 +49,9 @@ type Props = {
  * Contenitore di uno step: dà al blocco una identità (eyebrow, icona, tinta,
  * micro-illustrazione) senza cambiare il linguaggio grafico del prodotto.
  */
-export function StepStage({ themeId, active = true, fromText = false, children }: Props) {
+export function StepStage({ themeId, active = true, children }: Props) {
   const reduce = useReducedMotion();
-  const theme = stepThemes[themeId] ?? stepThemes["facts"];
-  if (!theme) return null;
+  const theme = stepThemes[themeId];
   const t = tintClasses[theme.tint];
   const Icon = theme.icon;
 
@@ -99,7 +86,7 @@ export function StepStage({ themeId, active = true, fromText = false, children }
             {theme.eyebrow}
           </span>
           <span className="hidden text-[0.75rem] text-muted-foreground sm:inline">
-            · {themeId === "facts" ? (fromText ? "Estratto dal tuo racconto" : "Le tue risposte") : theme.hint}
+            · {theme.hint}
           </span>
         </div>
         <motion.div

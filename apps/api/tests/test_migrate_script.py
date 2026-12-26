@@ -148,9 +148,8 @@ def test_migrate_script_reports_failing_migration_and_error_type(
     module = load_migrate_script()
 
     def fail_migration(database_url):
-        error = module.psycopg.ProgrammingError('syntax error at or near "BROKEN"')
-        error.migration_name = "0004_broken.sql"
-        raise error
+        cause = module.psycopg.ProgrammingError('syntax error at or near "BROKEN"')
+        raise module.MigrationFailed("0004_broken.sql") from cause
 
     monkeypatch.setattr(module, "run_migrations", fail_migration)
 

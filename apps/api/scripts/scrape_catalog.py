@@ -6,14 +6,12 @@ import os
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pydantic import ValidationError
 
-from pydantic import ValidationError  # noqa: E402
-
-from app.core.config import PROJECT_ROOT, load_env_file  # noqa: E402
-from app.ingestion.scraping import Collector, RunPaused  # noqa: E402
-from app.ingestion.scraping_contract import ScrapingConfig  # noqa: E402
-from app.ingestion.scraping_providers import (  # noqa: E402
+from app.core.config import PROJECT_ROOT, load_env_file
+from app.ingestion.scraping import Collector, RunPaused
+from app.ingestion.scraping_contract import ScrapingConfig
+from app.ingestion.scraping_providers import (
     Firecrawl,
     OpenRouter,
     ProviderError,

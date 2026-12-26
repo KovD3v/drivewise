@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithRouter } from '@/test/renderWithRouter';
 import { GuidedCarFlow } from './GuidedCarFlow';
 import { createGuidedDecision, addGuidedDecisionTurn, type GuidedDecisionResponse } from '@/api/drivewise';
 import fixture from '@/test/fixtures/guided-decision.synthetic.json';
 
-vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn(), Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
 // Keep the real error helpers (isApiErrorCode); only the network calls are mocked.
 vi.mock('@/api/drivewise', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/drivewise')>()),
@@ -13,7 +13,7 @@ vi.mock('@/api/drivewise', async (importOriginal) => ({
 beforeEach(() => { vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); });
 afterEach(() => { cleanup(); vi.resetAllMocks(); vi.restoreAllMocks(); vi.unstubAllGlobals(); localStorage.clear(); });
 
-const budgetQuestion = { id: 'budget_eur', type: 'number' as const, label: 'Budget massimo?', reason: 'Serve per il confronto.', constraints: { minimum: 1000, maximum: null, unit: 'EUR', options: [] as string[] } };
+const budgetQuestion = { id: 'budget_eur', type: 'number' as const, label: 'Budget massimo?', reason: 'Serve per il confronto.', constraints: { minimum: 1000, maximum: null, unit: 'EUR', options: [] as string[], maxSelections: null as number | null } };
 const response = {
   ...(fixture as unknown as GuidedDecisionResponse),
   decisionId: 'decision-123', profileVersion: 1, profileCompletion: 0.42, decisionConfidence: 0.61,
@@ -25,7 +25,7 @@ const response = {
 test('reference category intake preserves selected category, retry and versioned backend turns', async () => {
   vi.mocked(createGuidedDecision).mockRejectedValueOnce(new Error('Servizio non disponibile')).mockResolvedValueOnce(response);
   vi.mocked(addGuidedDecisionTurn).mockResolvedValue({ ...response, profileVersion: 2 });
-  render(<GuidedCarFlow initialQuery="Auto per la città" />);
+  renderWithRouter(<GuidedCarFlow initialQuery="Auto per la città" />);
   expect(createGuidedDecision).not.toHaveBeenCalled();
   expect(screen.queryByPlaceholderText('Descrivi liberamente cosa cerchi')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Hatchback' }));
@@ -42,7 +42,7 @@ test('reference category intake preserves selected category, retry and versioned
 });
 
 test('unknown category adds no invented category and oversized requests never reach the API', async () => {
-  render(<GuidedCarFlow initialQuery="" />);
+  renderWithRouter(<GuidedCarFlow initialQuery="" />);
   fireEvent.click(screen.getByRole('button', { name: 'Non lo so ancora' }));
   const input = await screen.findByPlaceholderText('Descrivi liberamente cosa cerchi');
   fireEvent.change(input, { target: { value: 'a'.repeat(2001) } });
@@ -62,7 +62,7 @@ test.each([
   const next = { ...response, nextQuestion: { ...budgetQuestion, id, type, constraints: { ...budgetQuestion.constraints, options: ['none'] } } };
   vi.mocked(createGuidedDecision).mockResolvedValue(next);
   vi.mocked(addGuidedDecisionTurn).mockResolvedValue({ ...response, profileVersion: 2 });
-  render(<GuidedCarFlow initialQuery="Auto per la città" />);
+  renderWithRouter(<GuidedCarFlow initialQuery="Auto per la città" />);
   fireEvent.click(screen.getByRole('button', { name: 'Non lo so ancora' }));
   await screen.findByPlaceholderText('Descrivi liberamente cosa cerchi');
   fireEvent.click(screen.getByRole('button', { name: 'Invia risposta' }));
@@ -72,13 +72,28 @@ test.each([
   expect(await screen.findByText(label)).toBeInTheDocument();
 });
 
+test.each([
+  ['priorities', ['price', 'efficiency_range', 'space', 'running_cost'], 3, ['Prezzo', 'Autonomia', 'Spazio', 'Costi di gestione'], ['1°Prezzo', '2°Autonomia', '3°Spazio']],
+  ['usage', ['city', 'highway', 'family', 'work', 'new_driver'], null, ['Città', 'Autostrada', 'Famiglia', 'Lavoro', 'Neopatentato'], ['Città', 'Autostrada', 'Famiglia', 'Lavoro', 'Neopatentato']],
+] as const)('%s takes its pick cap and ranking from the question constraints', async (id, options, maxSelections, labels, picked) => {
+  const next = { ...response, nextQuestion: { ...budgetQuestion, id, type: 'multi_select' as const, constraints: { ...budgetQuestion.constraints, options: [...options], maxSelections } } };
+  vi.mocked(createGuidedDecision).mockResolvedValue(next);
+  renderWithRouter(<GuidedCarFlow initialQuery="Auto per la città" />);
+  fireEvent.click(screen.getByRole('button', { name: 'Non lo so ancora' }));
+  await screen.findByPlaceholderText('Descrivi liberamente cosa cerchi');
+  fireEvent.click(screen.getByRole('button', { name: 'Invia risposta' }));
+  await screen.findByRole('button', { name: 'Conferma selezione' });
+  for (const label of labels) fireEvent.click(screen.getByRole('button', { name: label }));
+  expect(screen.getAllByRole('button', { pressed: true }).map(b => b.textContent)).toEqual([...picked]);
+});
+
 test('a failed turn whose resync brings a newer question never resends the old answer', async () => {
   const { fetchGuidedDecision } = await import('@/api/drivewise');
   vi.mocked(createGuidedDecision).mockResolvedValue(response);
   vi.mocked(addGuidedDecisionTurn).mockRejectedValueOnce(new Error('Conflitto di versione'));
   const newer = { ...response, profileVersion: 2, nextQuestion: { ...budgetQuestion, id: 'annual_km', label: 'Quanti km fai?' } };
   vi.mocked(fetchGuidedDecision).mockResolvedValue(newer);
-  render(<GuidedCarFlow initialQuery="Auto per la città" />);
+  renderWithRouter(<GuidedCarFlow initialQuery="Auto per la città" />);
   fireEvent.click(screen.getByRole('button', { name: 'Non lo so ancora' }));
   await screen.findByPlaceholderText('Descrivi liberamente cosa cerchi');
   fireEvent.click(screen.getByRole('button', { name: 'Invia risposta' }));
@@ -94,7 +109,7 @@ test('a failed turn on an unchanged question still offers the retry', async () =
   vi.mocked(createGuidedDecision).mockResolvedValue(response);
   vi.mocked(addGuidedDecisionTurn).mockRejectedValueOnce(new Error('Servizio non disponibile')).mockResolvedValueOnce({ ...response, profileVersion: 2 });
   vi.mocked(fetchGuidedDecision).mockResolvedValue(response);
-  render(<GuidedCarFlow initialQuery="Auto per la città" />);
+  renderWithRouter(<GuidedCarFlow initialQuery="Auto per la città" />);
   fireEvent.click(screen.getByRole('button', { name: 'Non lo so ancora' }));
   await screen.findByPlaceholderText('Descrivi liberamente cosa cerchi');
   fireEvent.click(screen.getByRole('button', { name: 'Invia risposta' }));
@@ -113,7 +128,7 @@ test('a capped session explains the turn limit, offers the report and restarts c
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail: { code: 'max_turns_reached' } }), { status: 409 })));
   const actual = await vi.importActual<typeof import('@/api/drivewise')>('@/api/drivewise');
   vi.mocked(addGuidedDecisionTurn).mockImplementation(actual.addGuidedDecisionTurn);
-  render(<GuidedCarFlow initialQuery="Auto per la città" />);
+  renderWithRouter(<GuidedCarFlow initialQuery="Auto per la città" />);
   fireEvent.click(screen.getByRole('button', { name: 'Non lo so ancora' }));
   await screen.findByPlaceholderText('Descrivi liberamente cosa cerchi');
   fireEvent.click(screen.getByRole('button', { name: 'Invia risposta' }));
